@@ -1,5 +1,16 @@
 ﻿# Visualizer Projection Mapping Plan (Research + Implementation)
 
+**Status:** research note. The shipped behavior is
+[projection-mapping.md](projection-mapping.md). Do not treat the data model or
+the phased plan below as the current app.
+
+What shipped is a per-visual-scene keystone of one shared visualizer frame:
+crop rect, four corners, several outputs, a WebGL mesh (CSS `matrix3d`
+fallback). Opacity, blend, feather, masks, per-output gamma, and a separate
+projector output are not implemented. The warp is a second canvas, not a
+Three.js render-target pass. The Helios panel is compiled out of the
+visualizer (`showLaserOutput = false`).
+
 ## Goal
 Add an optional projection-mapping mode to the built-in visualizer so users can:
 - resize output regions

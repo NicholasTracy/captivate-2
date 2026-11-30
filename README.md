@@ -69,7 +69,11 @@ More walkthroughs: **[Wiki](https://github.com/NicholasTracy/captivate-2/wiki)**
 
 **[Atmospherics](docs/atmospherics.md)** — fog / FX arming, pyro gate, emergency stop, and trigger timing.
 
-**[Show control hub](docs/show-control.md)** — MIDI/OSC bidirectional control, MIDI clock out, Ableton Link tempo roles.
+**[Show control hub](docs/show-control.md)** — MIDI/OSC bidirectional control, MIDI clock out, Ableton Link tempo roles, performance pads.
+
+**[One-shots](docs/one-shots.md)** — timed DMX overrides on the current light scene, and what a shot does and does not take over.
+
+**[Projection mapping](docs/projection-mapping.md)** — visualizer keystone outputs, what is saved per visual scene, and the Helios trace path that is not in the UI.
 
 **[MIDI and keyboard mapping](docs/midi-mapping.md)** — MIDI learn, MIDI out assign, slider/encoder modes, keyboard chords, and MIDI clock in/out.
 
