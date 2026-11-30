@@ -88,9 +88,16 @@ can learn directly onto a performance control (`setPerformanceValue` /
 `firePerformancePad`). Each **light scene** stores a **list** of destinations for
 a control (master, base param, group intensity, bombacity, and so on). Moving a
 slider writes every continuous destination on the **active** scene only. Firing
-a pad runs every button destination on the active scene only. Inactive scenes
-keep their own lists and are not written. Older saves that stored a single
-destination object are wrapped into a one-element list on load.
+a pad writes every continuous destination at **1**, then runs button
+destinations on that scene: scene index, auto scene, blackout, tap tempo,
+atmos trigger, page change, and one-shot. A nested `firePerformancePad`
+destination is not run from that path. Inactive scenes keep their own lists
+and are not written. Older saves that stored a single destination object are
+wrapped into a one-element list on load.
+
+About 120 ms later the pad value returns to 0 so note-out and the pad's own
+OSC path go idle. That reset does **not** write destinations again. A pad
+bound to master or a base param leaves those values at the pressed level.
 
 Pads also publish **MIDI note out** when a note is assigned in upload mode
 (note on while the pad value is high, note off when it returns to 0). Sliders
@@ -109,6 +116,8 @@ Direct `setBaseParam` MIDI still writes the **active scene only**. To use the
 same CC for **different** params per scene, bind MIDI → a performance control,
 then add a different destination on each light scene.
 
+One-shot programs are a separate page. See [One-shots](one-shots.md).
+
 ## OSC clock
 
 The OSC clock for this release is the existing `/captivate/time` namespace,
@@ -126,6 +135,8 @@ There is no discrete OSC tick protocol.
 
 ## Related
 
+- [One-shots](one-shots.md)
+- [Projection mapping](projection-mapping.md)
 - [MIDI input, learn, out, and keyboard shortcuts](midi-mapping.md)
 - [OSC input and auto-publish](osc-mapping.md)
 - [Audio input, beat clock, and music energy](audio-input-sync.md)

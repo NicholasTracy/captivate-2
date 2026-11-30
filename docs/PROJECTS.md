@@ -61,11 +61,13 @@ sections:
 |---------|----------|
 | DMX Settings | Universes, patched fixtures, fixture types, and DMX editor state. |
 | Light Scenes | Light scenes, splits, auto-scene settings, modulation mappings, and scene parameters. |
-| Visual Scenes | Visual scene state and visual parameters. |
+| Visual Scenes | Visual scene state, visual parameters, and each scene's projection-mapping keystone. Editing one scene does not change the others until **Copy To All**. See [Projection mapping](projection-mapping.md). |
 | Visualizer Streaming Defaults | Streaming output defaults such as FFmpeg / NDI runtime settings when available. |
 | Serial Device Settings (MIDI & DMX) | MIDI/DMX connection state, audio input settings (including Advanced Music Energy), MIDI learn maps (`buttonActions` / `sliderActions`), keyboard shortcuts, and MIDI clock / Link flags. |
 | App UI Settings | A profile subset: active page, blackout, LED/video toggles, depth view, and LED sidebar visibility. |
 | DMX Mixer State | Mixer values and related live mixer state. |
+| Performance Controls | Performance-bank pads and sliders (layout, values, OSC-out paths). Destinations for each control are stored on light scenes, not in this section. |
+| One-shots | One-shot programs (splits, modulators, beat length). In-progress plays are cleared on load and do not resume. See [One-shots](one-shots.md). |
 
 The paired `.cfx` file contains serialized fixture definitions from the current
 fixture library.
@@ -116,6 +118,7 @@ list, and **Clear Recent Projects** removes the stored list.
 | Loading a project changes only part of the show | Reopen the load dialog and verify the section checkboxes. Unchecked sections are intentionally left unchanged. |
 | Green MIDI/keyboard overlays appear after load | Learn-mode flags are saved with Serial Device Settings. Exit mapping (**Esc**) and save again, or uncheck that section on load. Bindings: [MIDI and keyboard mapping](midi-mapping.md). |
 | A legacy save reports an incompatible format | Start a new project and import the fixture database when prompted. Modern supported project files use the `captivate.project` schema. |
+| A one-shot that was running is idle after load | Plays are runtime state. `normalizeOneShots` clears them. Trigger the shot again. The program itself is in the One-shots section. |
 
 ## Implementation map
 
