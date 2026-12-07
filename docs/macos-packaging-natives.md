@@ -35,6 +35,7 @@ check-build-env
   → clean dist
   → prepare:projectm-bridge
   → prepare:projectm-runtime
+  → prepare:projectm-presets
   → prepare:node-link
   → rebuild
   → tools/rebuild-darwin-universal-natives.cjs
@@ -65,10 +66,14 @@ Skip with `CAPTIVATE_SKIP_DARWIN_UNIVERSAL_NATIVE=1`.
 
 ## afterPack arch fixups
 
-`.erb/scripts/macAdhocSign.js` (afterPack / ad-hoc sign when
-`CAPTIVATE_MAC_ADHOC_SIGN` is set) reinstalls **arch-correct** `ffmpeg-static`
-and projectM runtime into each DMG. Host `npm install` alone is not enough for
-the opposite architecture.
+`.erb/scripts/macAdhocSign.js` reinstalls **arch-correct** `ffmpeg-static`
+and the projectM runtime into each Darwin app before it decides whether to
+ad-hoc sign. The runtime swap uses
+`.captivate-darwin-runtime-staging/<arch>` when that folder exists. Ad-hoc
+signing runs when `CAPTIVATE_MAC_ADHOC_SIGN=1` or `CSC_IDENTITY=-`, and is
+skipped when `CSC_LINK` or another `CSC_IDENTITY` is set. Host `npm install`
+alone is not enough for the opposite architecture. Preset files and the
+download flags are covered in [projectM runtime and presets](projectm.md).
 
 ## Runtime koffi loading
 
@@ -115,10 +120,11 @@ On darwin (or CI) it especially asserts:
 | Asset assertions | `tools/verify-release-assets.js` |
 | afterPack / ffmpeg / projectM | `.erb/scripts/macAdhocSign.js` |
 | Lazy koffi loader | `src/main/engine/koffiNative.ts` |
-| projectM prepare | `tools/prepare_projectm_runtime.js`, `tools/projectm_runtime_fetch.mjs` |
+| projectM prepare | `tools/prepare_projectm_runtime.js`, `tools/projectm_runtime_fetch.mjs`, `tools/prepare_projectm_presets.js` |
 
 ## Related
 
 - [macOS install guide](MACOS-INSTALL.md) — end-user DMG / Gatekeeper steps
 - [RELEASE-NOTES-1.1.3](RELEASE-NOTES-1.1.3.md) — packaging fix summary
 - [Visualizer streaming](visualizer-streaming.md) — NDI path that uses koffi
+- [projectM runtime and presets](projectm.md) — bridge, runtime download, and preset pack
