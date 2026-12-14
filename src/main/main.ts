@@ -89,6 +89,31 @@ dialog.showErrorBox = (title: string, content: string) => {
 let mainWindow: BrowserWindow | null = null
 const detachedWindows = new Set<BrowserWindow>()
 const detachedCloseApprovedWebContentsIds = new Set<number>()
+const detachedWindowsMarkedUnresponsive = new Set<number>()
+const detachedClosePromptPending = new Map<
+  number,
+  { acknowledged: boolean; timer: ReturnType<typeof setTimeout> | null }
+>()
+
+function clearDetachedClosePrompt(webContentsId: number) {
+  const pending = detachedClosePromptPending.get(webContentsId)
+  if (pending?.timer) {
+    clearTimeout(pending.timer)
+  }
+  detachedClosePromptPending.delete(webContentsId)
+}
+
+ipcMain.on(ipcChannels.detached_window_close_prompt_ack, (event) => {
+  const pending = detachedClosePromptPending.get(event.sender.id)
+  if (!pending) {
+    return
+  }
+  pending.acknowledged = true
+  if (pending.timer) {
+    clearTimeout(pending.timer)
+    pending.timer = null
+  }
+})
 const detachedWindowPagesById = new Map<number, Page | undefined>()
 let detachedVisualizerFullscreenIpcRegistered = false
 let isClosing = false
@@ -811,10 +836,29 @@ function createAppWindow({
         url: window.webContents.getURL(),
       },
     })
+    if (!isMain) {
+      try {
+        detachedWindowsMarkedUnresponsive.add(window.webContents.id)
+        if (detachedClosePromptPending.has(window.webContents.id)) {
+          detachedCloseApprovedWebContentsIds.add(window.webContents.id)
+          clearDetachedClosePrompt(window.webContents.id)
+          if (!window.isDestroyed()) {
+            window.close()
+          }
+        }
+      } catch {
+        // Window can disappear while the unresponsive handler runs.
+      }
+    }
     attemptRendererRecovery('window-unresponsive')
   })
 
   window.on('responsive', () => {
+    try {
+      detachedWindowsMarkedUnresponsive.delete(window.webContents.id)
+    } catch {
+      // Window can disappear while the responsive handler runs.
+    }
     telemetryCounter(isMain ? 'window.main' : 'window.detached', 'responsive')
     telemetryHealth(
       isMain ? 'window.main' : 'window.detached',
@@ -875,10 +919,21 @@ function createAppWindow({
     window.on('close', (event) => {
       if (isClosing) {
         detachedCloseApprovedWebContentsIds.delete(webContentsId)
+        clearDetachedClosePrompt(webContentsId)
         return
       }
       if (detachedCloseApprovedWebContentsIds.has(webContentsId)) {
         detachedCloseApprovedWebContentsIds.delete(webContentsId)
+        clearDetachedClosePrompt(webContentsId)
+        return
+      }
+      if (detachedWindowsMarkedUnresponsive.has(webContentsId)) {
+        clearDetachedClosePrompt(webContentsId)
+        return
+      }
+      const pendingClose = detachedClosePromptPending.get(webContentsId)
+      if (pendingClose && !pendingClose.acknowledged) {
+        clearDetachedClosePrompt(webContentsId)
         return
       }
 
@@ -886,6 +941,18 @@ function createAppWindow({
       try {
         if (!window.isDestroyed() && !window.webContents.isDestroyed()) {
           window.webContents.send(ipcChannels.detached_window_close_prompt)
+          if (!pendingClose) {
+            const timer = setTimeout(() => {
+              const current = detachedClosePromptPending.get(webContentsId)
+              if (current && !current.acknowledged) {
+                current.timer = null
+              }
+            }, 2000)
+            detachedClosePromptPending.set(webContentsId, {
+              acknowledged: false,
+              timer,
+            })
+          }
         }
       } catch {
         // Window can be mid-destroy while the close prompt is requested.
@@ -898,6 +965,8 @@ function createAppWindow({
         const wasVisualizerDetached = isVisualizerDetachedPage(defaultPage)
         detachedWindows.delete(window)
         detachedCloseApprovedWebContentsIds.delete(webContentsId)
+        detachedWindowsMarkedUnresponsive.delete(webContentsId)
+        clearDetachedClosePrompt(webContentsId)
         detachedWindowPagesById.delete(webContentsId)
         if (window === visualizerContainer.visualizer) {
           bindVisualizerContainerWindow(

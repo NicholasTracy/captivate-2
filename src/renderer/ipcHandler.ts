@@ -256,6 +256,11 @@ export async function requestWindowClose() {
   )) as boolean
 }
 
+/** Tell the main process that this detached window received a close prompt. */
+export function send_detached_window_close_prompt_ack() {
+  ipcRenderer.send(ipc_channels.detached_window_close_prompt_ack)
+}
+
 export async function queryVisualizerDetachedFullscreen(): Promise<boolean> {
   const { full } = (await ipcRenderer.invoke(
     ipc_channels.visualizer_detached_fullscreen,

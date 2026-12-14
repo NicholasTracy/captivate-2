@@ -35,6 +35,7 @@ export default {
   sync_autosave_menu: 'sync_autosave_menu',
   app_close_prompt: 'app_close_prompt',
   detached_window_close_prompt: 'detached_window_close_prompt',
+  detached_window_close_prompt_ack: 'detached_window_close_prompt_ack',
   request_app_quit: 'request_app_quit',
   request_window_close: 'request_window_close',
   /** Detached VideoViewport (minimal popout) window: toggle or query OS fullscreen. */

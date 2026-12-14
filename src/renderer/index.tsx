@@ -48,6 +48,7 @@ import {
   send_sync_led_sidebar_menu,
   send_sync_autosave_menu,
   send_open_page_window,
+  send_detached_window_close_prompt_ack,
 } from './ipcHandler'
 import { registerHostTransport } from '../shared/hostTransport'
 import ipc_channels from '../shared/ipc_channels'
@@ -462,7 +463,7 @@ ipc_setup({
       )
     }
     if (isDetachedPageWindow) {
-      applyTransportRealtimeToStore(newRealtimeState)
+      scheduleDetachedRealtimeApply()
       return
     }
     _ipcRealtimeDirty = true
@@ -736,6 +737,7 @@ ipc_setup({
       })
   },
   on_detached_window_close_prompt: () => {
+    send_detached_window_close_prompt_ack()
     if (_detachedClosePromptOpen && store.getState().gui.appDialog === null) {
       _detachedClosePromptOpen = false
     }
@@ -896,6 +898,19 @@ function applyTransportRealtimeToStore(anchor: ReturnType<typeof initRealtimeSta
   realtimeStore.dispatch(updateRealtimeStore(anchor))
   flushDmxMixerOutputSync()
   flushBeatMeterEngineSync()
+}
+
+let _detachedRealtimeFrame: number | null = null
+
+/** Detached windows used to apply every engine snapshot immediately. Coalesce to one apply per frame. */
+function scheduleDetachedRealtimeApply() {
+  if (_detachedRealtimeFrame !== null) {
+    return
+  }
+  _detachedRealtimeFrame = requestAnimationFrame(() => {
+    _detachedRealtimeFrame = null
+    applyTransportRealtimeToStore(_frequentlyUpdatedRealtimeState)
+  })
 }
 
 function publishRealtimeStateFromIpc() {

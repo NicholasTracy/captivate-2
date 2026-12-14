@@ -40,13 +40,32 @@ interface Props {
   id: string
 }
 
-export function Scene({ sceneType, index, id }: Props) {
+export function Scene(props: Props) {
+  if (props.sceneType === 'light') {
+    return <LightScene {...props} />
+  }
+  return <SceneRow {...props} isCued={false} />
+}
+
+function LightScene(props: Props) {
   const isActive = useControlSelector(
-    (control) => control[sceneType].active === id
+    (control) => control[props.sceneType].active === props.id
   )
   const lightAutoCueId = useLightAutoSceneCueId()
   const isCued =
-    sceneType === 'light' && !isActive && lightAutoCueId !== null && lightAutoCueId === id
+    !isActive && lightAutoCueId !== null && lightAutoCueId === props.id
+  return <SceneRow {...props} isCued={isCued} />
+}
+
+function SceneRow({
+  sceneType,
+  index,
+  id,
+  isCued,
+}: Props & { isCued: boolean }) {
+  const isActive = useControlSelector(
+    (control) => control[sceneType].active === id
+  )
   const dispatch = useDispatch()
 
   useEffect(() => {

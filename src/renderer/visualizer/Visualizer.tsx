@@ -425,7 +425,14 @@ export default function Visualizer({
   const visualSceneConfig = useActiveVisualScene((scene) => scene.config)
   const aspectRatioRef = useRef(visualSceneConfig.previewAspectRatio)
   aspectRatioRef.current = visualSceneConfig.previewAspectRatio
-  const projectionMapping = sanitizeProjectionMapping(visualSceneConfig.projectionMapping)
+  const projectionMapping = useMemo(
+    () => sanitizeProjectionMapping(visualSceneConfig.projectionMapping),
+    [visualSceneConfig.projectionMapping]
+  )
+  const projectionMappingSignature = useMemo(
+    () => JSON.stringify(projectionMapping),
+    [projectionMapping]
+  )
   const [mappingDraft, setMappingDraft] = useState<ProjectionMappingConfig>(projectionMapping)
   const mappingDraftRef = useRef<ProjectionMappingConfig>(projectionMapping)
   const mappingClipboardRef = useRef<ProjectionMappingConfig | null>(null)
@@ -550,9 +557,15 @@ export default function Visualizer({
 
   useEffect(() => {
     if (dragStateRef.current !== null) return
-    setMappingDraft(projectionMapping)
-    mappingDraftRef.current = projectionMapping
-  }, [projectionMapping])
+    setMappingDraft((current) =>
+      JSON.stringify(current) === projectionMappingSignature
+        ? current
+        : projectionMapping
+    )
+    if (JSON.stringify(mappingDraftRef.current) !== projectionMappingSignature) {
+      mappingDraftRef.current = projectionMapping
+    }
+  }, [projectionMapping, projectionMappingSignature])
 
   useEffect(() => {
     const validIds = new Set(mappingDraft.outputs.map((output) => output.id))
