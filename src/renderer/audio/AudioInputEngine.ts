@@ -545,16 +545,19 @@ export default class AudioInputEngine {
       return
     }
 
-    const frame = () => {
-      this.rafHandle = requestAnimationFrame(frame)
+    // Analysis runs in the main window. requestAnimationFrame pauses while that
+    // window is hidden, which is the usual state while the visualizer is in
+    // front, and the generators then keep reading the last audio sample.
+    // A timer keeps level, energy, beat, and spectrum updating in that case.
+    this.rafHandle = window.setInterval(() => {
       this.analyze()
-    }
-    this.rafHandle = requestAnimationFrame(frame)
+    }, 16)
+    this.analyze()
   }
 
   private stopAnalysisLoop() {
     if (this.rafHandle !== null) {
-      cancelAnimationFrame(this.rafHandle)
+      window.clearInterval(this.rafHandle)
       this.rafHandle = null
     }
   }
