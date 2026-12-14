@@ -26,7 +26,10 @@ jobs:
       fail-fast: false
       matrix:
         # windows-2022: stable MSVC 2022 for node-gyp/electron-rebuild (windows-latest is VS 2026).
-        os: [macos-latest, windows-2022, ubuntu-latest]
+        # macos-26-intel: GitHub-hosted Intel runner. macos-latest is arm64, and those
+        # jobs were cancelled after about 15 minutes when no arm64 runner was acquired.
+        # The macOS package still builds universal natives and both arm64 and x64 DMGs.
+        os: [macos-26-intel, windows-2022, ubuntu-latest]
 
     steps:
       - name: Check out Git repository
