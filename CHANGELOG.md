@@ -10,6 +10,7 @@
 - Unpackaged About shows the application version.
 - Tour copy points autosave at File > Autosave.
 - sACN (E1.31) output can be enabled in Connections and sends selected universes by multicast or unicast.
+- The unfinished Share page for sharing scenes and fixtures is removed. Share to Library stays available on fixtures.
 
 ## 1.3.0
 

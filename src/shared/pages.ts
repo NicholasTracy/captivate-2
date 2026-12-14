@@ -9,6 +9,5 @@ export type Page =
   | 'Video'
   | 'VideoViewport'
   | 'Streaming'
-  | 'Share'
   | 'Mixer'
   | 'Led'

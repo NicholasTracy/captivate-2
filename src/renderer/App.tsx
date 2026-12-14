@@ -11,7 +11,6 @@ import Movers from './pages/Movers'
 import Lighting3DPage from './pages/Lighting3D'
 import Lighting3DProxy from './pages/Lighting3DProxy'
 import AtmosphericsPage from './pages/Atmospherics'
-import Share from './pages/Share'
 import Mixer from './pages/Mixer'
 import MenuBar from './menu/MenuBar'
 import VisualizerMirror from './visualizer/VisualizerMirror'
@@ -81,7 +80,6 @@ export default function App() {
     if (activePage == 'Video') return <VisualizerProxy />
     if (activePage == 'VideoViewport') return <VisualizerProxy />
     if (activePage == 'Streaming') return <VisualizerProxy />
-    if (activePage == 'Share') return <Share />
     if (activePage == 'Mixer') return <Mixer />
     if (activePage == 'Led') return <LedPage />
     console.error(`Bad activePage value: ${activePage}`)

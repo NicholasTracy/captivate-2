@@ -97,7 +97,9 @@ export function mergeProjectSave(
           activePage:
             info.state.gui.activePage === 'Streaming'
               ? 'Video'
-              : (info.state.gui.activePage ?? state.gui.activePage),
+              : (info.state.gui.activePage as string | undefined) === 'Share'
+                ? 'Universe'
+                : (info.state.gui.activePage ?? state.gui.activePage),
           saving: false,
           loading: null,
           connectionMenu: false,

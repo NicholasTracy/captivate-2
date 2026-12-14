@@ -330,7 +330,6 @@ function parsePageFromLocation(): Page | null {
     'Video',
     'VideoViewport',
     'Streaming',
-    'Share',
     'Mixer',
     'Led',
   ]
