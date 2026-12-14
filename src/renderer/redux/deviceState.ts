@@ -24,6 +24,12 @@ import {
   normAtmosTriggerChConfig,
 } from '../../shared/atmospherics'
 import {
+  clampSacnPriority,
+  defaultSacnRoute,
+  normalizeSacnRoutes,
+  type SacnUniverseRoute,
+} from '../../shared/sacn'
+import {
   clampOscPort,
   DEFAULT_OSC_PORT,
   DEFAULT_OSC_SEND_HOST,
@@ -168,6 +174,11 @@ interface ConnectionSettings {
    */
   dmxUsbUseWidgetProtocolByDevice?: { [connectionId: string]: boolean }
   artNetIpByUniverse: { [universe: number]: string }
+  /** Send E1.31 sACN universes. Off by default. */
+  sacnEnabled: boolean
+  /** sACN priority, 0–200. */
+  sacnPriority: number
+  sacnByUniverse: { [universe: number]: SacnUniverseRoute }
   audioInput: AudioInputSettings
   /** Follow MIDI timing clock (0xF8) from enabled MIDI inputs for master BPM. */
   midiClockBpmEnabled: boolean
@@ -542,6 +553,9 @@ export function initDeviceState(): DeviceState {
       dmxUniverseByDevice: {},
       dmxUsbUseWidgetProtocolByDevice: {},
       artNetIpByUniverse: {},
+      sacnEnabled: false,
+      sacnPriority: 100,
+      sacnByUniverse: {},
       audioInput: initAudioInputSettings(),
       midiClockBpmEnabled: false,
       midiClockOutEnabled: false,
@@ -785,6 +799,10 @@ export const midiActions = {
       state.connectionSettings.artNetIpByUniverse,
       universeCount
     )
+    state.connectionSettings.sacnByUniverse = normalizeSacnRoutes(
+      state.connectionSettings.sacnByUniverse,
+      universeCount
+    )
   },
   setDmxDeviceUniverse: (
     state: DeviceState,
@@ -813,6 +831,57 @@ export const midiActions = {
     } else {
       delete m[payload.connectionId]
     }
+  },
+  setSacnEnabled: (
+    state: DeviceState,
+    { payload }: PayloadAction<boolean>
+  ) => {
+    state.connectionSettings.sacnEnabled = payload === true
+  },
+  setSacnPriority: (
+    state: DeviceState,
+    { payload }: PayloadAction<number>
+  ) => {
+    state.connectionSettings.sacnPriority = clampSacnPriority(payload)
+  },
+  setSacnUniverseRoute: (
+    state: DeviceState,
+    {
+      payload,
+    }: PayloadAction<{
+      universe: number
+      enabled?: boolean
+      sacnUniverse?: number
+      destination?: string
+    }>
+  ) => {
+    const universe = clampUniverseIndex(
+      payload.universe,
+      state.connectionSettings.universeCount
+    )
+    if (state.connectionSettings.sacnByUniverse === undefined) {
+      state.connectionSettings.sacnByUniverse = {}
+    }
+    const current =
+      state.connectionSettings.sacnByUniverse[universe] ??
+      defaultSacnRoute(universe)
+    state.connectionSettings.sacnByUniverse[universe] = normalizeSacnRoutes(
+      {
+        [universe]: {
+          enabled:
+            payload.enabled === undefined ? current.enabled : payload.enabled,
+          universe:
+            payload.sacnUniverse === undefined
+              ? current.universe
+              : payload.sacnUniverse,
+          destination:
+            payload.destination === undefined
+              ? current.destination
+              : payload.destination,
+        },
+      },
+      state.connectionSettings.universeCount
+    )[universe] ?? defaultSacnRoute(universe)
   },
   setArtNetUniverseRoute: (
     state: DeviceState,

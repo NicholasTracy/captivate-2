@@ -516,6 +516,43 @@ function buildAboutLinks(pkg: PackageJsonShape): AboutLinkInfo[] {
   ]
 }
 
+async function readPackageVersion(packagePath: string): Promise<string | null> {
+  try {
+    const serialized = await promises.readFile(packagePath, 'utf8')
+    const parsed = JSON.parse(serialized) as { name?: string; version?: string }
+    if (typeof parsed.version === 'string' && parsed.version.trim().length > 0) {
+      return parsed.version.trim()
+    }
+  } catch (_error) {
+    // Keep trying fallback paths.
+  }
+  return null
+}
+
+/** Prefer the packaged app version. Unpackaged Electron reports its own version when the loaded package has none. */
+async function resolveAppVersion(): Promise<string> {
+  const candidates = [
+    path.join(app.getAppPath(), 'package.json'),
+    path.join(app.getAppPath(), 'release', 'app', 'package.json'),
+    path.join(process.cwd(), 'release', 'app', 'package.json'),
+    path.resolve(__dirname, '../../../package.json'),
+    path.resolve(__dirname, '../../../release/app/package.json'),
+    path.resolve(__dirname, '../../../../release/app/package.json'),
+    path.join(process.cwd(), 'package.json'),
+  ]
+  for (const candidate of candidates) {
+    const version = await readPackageVersion(candidate)
+    if (version !== null && version !== process.versions.electron) {
+      return version
+    }
+  }
+  const reported = app.getVersion()
+  if (reported && reported !== process.versions.electron) {
+    return reported
+  }
+  return reported
+}
+
 async function getAppAboutInfo(): Promise<AppAboutInfo> {
   const pkg = await readPackageJson()
   const rootPkg = await readRootPackageJson()
@@ -533,7 +570,7 @@ async function getAppAboutInfo(): Promise<AppAboutInfo> {
 
   return {
     appName: 'Captivate 2',
-    appVersion: app.getVersion(),
+    appVersion: await resolveAppVersion(),
     tagline: 'Visual & Lighting Synth',
     description:
       pkg?.description ??

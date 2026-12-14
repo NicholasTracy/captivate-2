@@ -17,7 +17,7 @@ This release adds show control, a performance bank, projection keystone output, 
 ### Projection
 
 - **Keystone** — The preview and the point map share one homography.
-- **Helios** — One DAC traces the visualizer through that keystone.
+- **Helios** — Laser output is not enabled in this release. The visualizer keeps Helios tracing off until that output is finished.
 
 ### Installing
 

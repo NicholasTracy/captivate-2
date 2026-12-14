@@ -115,7 +115,7 @@ list, and **Clear Recent Projects** removes the stored list.
 | A copied project is missing custom fixture definitions | Copy the sibling `.cfx` file with the `.cap`, or use **Load Fixture Database...** to merge a saved fixture database. |
 | Loading a project changes only part of the show | Reopen the load dialog and verify the section checkboxes. Unchecked sections are intentionally left unchanged. |
 | Green MIDI/keyboard overlays appear after load | Learn-mode flags are saved with Serial Device Settings. Exit mapping (**Esc**) and save again, or uncheck that section on load. Bindings: [MIDI and keyboard mapping](midi-mapping.md). |
-| A legacy save reports an incompatible format | Start a new project and import the fixture database when prompted. Modern supported project files use the `captivate.project` schema. |
+| A legacy save reports an incompatible format | Unversioned `.captivate` samples still open. If a file is rejected, start a new project and import the fixture database when prompted. Modern supported project files use the `captivate.project` schema. |
 
 ## Implementation map
 

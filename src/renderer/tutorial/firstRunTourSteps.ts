@@ -503,7 +503,7 @@ export const FIRST_RUN_TOUR_STEPS: TourStep[] = [
     body: [
       'Save writes a project file (typically .cap) plus a paired fixture database. That pair is your show — looks and light definitions travel together.',
       'Load brings a project back. Prefer Save As when spinning off a festival variant so you do not overwrite last weekend’s file.',
-      'Autosave can be enabled in Preferences (Ctrl+,). Still hit Save before you unplug and leave the venue.',
+      'Autosave can be enabled from File > Autosave. Still hit Save before you unplug and leave the venue.',
     ],
     tip: 'Save once after your first successful look — future-you will thank you.',
     target: TOUR_IDS.saveLoad,

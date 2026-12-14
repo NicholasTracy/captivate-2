@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import styled from 'styled-components'
 import { useDispatch } from 'react-redux'
 import initState from '../redux/initState'
@@ -10,6 +10,8 @@ import { projectFileFilters } from '../../shared/projectFiles'
 import { saveFile } from '../project/fileIO'
 import { createNewProjectAtPath } from '../menu/projectSaveLoadActions'
 import { openAppAlert } from './appDialogService'
+import OverlayPortal from './OverlayPortal'
+import zIndexes from '../zIndexes'
 
 type Step = 'choose-template' | 'choose-location'
 
@@ -22,6 +24,17 @@ export default function NewProjectDialog() {
   function onCancel() {
     dispatch(setNewProjectDialog(false))
   }
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        dispatch(setNewProjectDialog(false))
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [dispatch])
 
   function onChooseTemplate(useDefault: boolean) {
     setUseDefaultScenes(useDefault)
@@ -77,7 +90,14 @@ export default function NewProjectDialog() {
   }
 
   return (
-    <Root>
+    <OverlayPortal>
+    <Root
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) {
+          onCancel()
+        }
+      }}
+    >
       <Modal>
         {step === 'choose-template' ? (
           <>
@@ -133,16 +153,19 @@ export default function NewProjectDialog() {
         )}
       </Modal>
     </Root>
+    </OverlayPortal>
   )
 }
 
 const Root = styled.div`
-  width: 100%;
-  height: 100%;
+  position: fixed;
+  inset: 0;
+  z-index: ${zIndexes.overlay.appModal};
   display: flex;
   align-items: center;
   justify-content: center;
   background-color: #0007;
+  pointer-events: auto;
 `
 
 const Modal = styled.div`

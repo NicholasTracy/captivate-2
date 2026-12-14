@@ -8,6 +8,7 @@ import {
 import { DmxConnection, createDmxConnection } from './dmx/DmxConnection'
 import { getDmxDevice } from './dmx/DmxDevice_t'
 import { ArtNetManager } from './art-net/ArtNetManager'
+import { SacnManager } from './sacn/SacnManager'
 import { DmxConnectionUsb } from './dmx/DmxConnectionUsb'
 import { EngineContext } from '../engineContext'
 
@@ -15,10 +16,12 @@ export class ConnectionManager {
   private c: EngineContext
   private dmxConnections: { [key: ConnectionId]: DmxConnection } = {}
   private artNet: ArtNetManager
+  private sacn: SacnManager
 
   constructor(c: EngineContext) {
     this.c = c
     this.artNet = new ArtNetManager(this.c)
+    this.sacn = new SacnManager(this.c)
   }
 
   async updateConnections(
@@ -132,7 +135,7 @@ export class ConnectionManager {
     }
   }
 
-  /** Close DMX/USB connections and stop Art-Net send loop (shutdown / app quit). */
+  /** Close DMX/USB connections and stop Art-Net and sACN send loops (shutdown / app quit). */
   shutdown(): void {
     for (const [id, connection] of Object.entries(this.dmxConnections)) {
       try {
@@ -144,6 +147,11 @@ export class ConnectionManager {
     }
     try {
       this.artNet.destroy()
+    } catch {
+      /* ignore */
+    }
+    try {
+      this.sacn.destroy()
     } catch {
       /* ignore */
     }

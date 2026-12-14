@@ -36,6 +36,7 @@ import {
 import { normalizeOneShots } from './oneShots'
 import type { CleanReduxState } from '../renderer/redux/store'
 import { normalizeFixtureChannelPreviewOverride } from './fixtureChannelPreview'
+import { clampSacnPriority, normalizeSacnRoutes } from './sacn'
 import { MixerState } from 'renderer/redux/mixerSlice'
 import { ColorChannel, inferColorKind } from './dmxColors'
 import {
@@ -1233,6 +1234,9 @@ export function fixDeviceState(deviceState: DeviceState) {
       dmxUniverseByDevice: {},
       dmxUsbUseWidgetProtocolByDevice: {},
       artNetIpByUniverse: {},
+      sacnEnabled: false,
+      sacnPriority: 100,
+      sacnByUniverse: {},
       audioInput: initAudioInputSettings(),
       midiClockBpmEnabled: false,
       midiClockOutEnabled: false,
@@ -1333,6 +1337,16 @@ export function fixDeviceState(deviceState: DeviceState) {
   if (deviceState.connectionSettings.artNetIpByUniverse === undefined) {
     deviceState.connectionSettings.artNetIpByUniverse = {}
   }
+
+  deviceState.connectionSettings.sacnEnabled =
+    deviceState.connectionSettings.sacnEnabled === true
+  deviceState.connectionSettings.sacnPriority = clampSacnPriority(
+    deviceState.connectionSettings.sacnPriority
+  )
+  deviceState.connectionSettings.sacnByUniverse = normalizeSacnRoutes(
+    deviceState.connectionSettings.sacnByUniverse,
+    deviceState.connectionSettings.universeCount
+  )
 
   deviceState.connectionSettings.audioInput = normalizeAudioInputSettings(
     deviceState.connectionSettings.audioInput

@@ -40,7 +40,8 @@ export function fixtureDmxFootprintChannelCount(fixtureType: FixtureType): numbe
 export function zeroUnpatchedDmxChannels(
   universeFixtures: Fixture[],
   fixtureTypesByID: { [id: string]: FixtureType | undefined },
-  channels: number[]
+  channels: number[],
+  keepChannel?: (index: number) => boolean
 ): void {
   const patched = new Uint8Array(DMX_NUM_CHANNELS)
   for (const fixture of universeFixtures) {
@@ -58,7 +59,7 @@ export function zeroUnpatchedDmxChannels(
     }
   }
   for (let i = 0; i < DMX_NUM_CHANNELS; i++) {
-    if (!patched[i]) channels[i] = 0
+    if (!patched[i] && keepChannel?.(i) !== true) channels[i] = 0
   }
   if (channels.length > DMX_NUM_CHANNELS) {
     channels.length = DMX_NUM_CHANNELS

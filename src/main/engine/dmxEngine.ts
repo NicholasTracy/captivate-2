@@ -926,7 +926,8 @@ function calculateDmxForUniverse(
   zeroUnpatchedDmxChannels(
     universeFixtures,
     state.dmx.fixtureTypesByID,
-    channels
+    channels,
+    (index) => overwrites[index] !== undefined
   )
 
   return normalizeDmxUniverseChannels(channels)
@@ -975,7 +976,13 @@ export function finalizeDmxUniverses(
     const normalized = normalizeDmxUniverseChannels(
       dmxOutByUniverse[idx] ?? Array(DMX_NUM_CHANNELS).fill(0)
     )
-    zeroUnpatchedDmxChannels(universeFixtures, types, normalized)
+    const overwrites = getUniverseOverwrites(state.mixer, universeIndex)
+    zeroUnpatchedDmxChannels(
+      universeFixtures,
+      types,
+      normalized,
+      (index) => overwrites[index] !== undefined
+    )
     dmxOutByUniverse[idx] = normalized
   }
 }

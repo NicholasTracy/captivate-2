@@ -142,7 +142,7 @@ export default function StatusBar() {
           <AudioInputMenu />
           <IconButton
             data-tour={TOUR_IDS.connections}
-            title="Devices & output settings (DMX, Art-Net, MIDI, OSC, audio)"
+            title="Devices & output settings (DMX, Art-Net, sACN, MIDI, OSC, audio)"
             onClick={() => dispatch(setConnectionsMenu(!connectionMenu))}
             size="small"
             sx={statusBarMuiIconButtonSx}

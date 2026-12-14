@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.2
+
+- Linux starts when the ALSA sequencer cannot be opened. MIDI stays unavailable until a sequencer is present.
+- Mixer overrides on unpatched addresses stay in the DMX output, including channels shown by All channels.
+- Unversioned legacy `.captivate` project samples open again.
+- Clicking a performance pad body selects it while Edit is unlocked.
+- Cancel closes the New Project dialog.
+- Unpackaged About shows the application version.
+- Tour copy points autosave at File > Autosave.
+- sACN (E1.31) output can be enabled in Connections and sends selected universes by multicast or unicast.
+
 ## 1.3.0
 
 ### Show control
@@ -18,7 +29,7 @@
 ### Projection
 
 - One keystone homography shared by the projection preview and point mapping.
-- Single Helios output traces the visualizer through that keystone.
+- Helios tracing through the projection keystone is present in the codebase and stays off in the shipped visualizer until that output is finished.
 
 ## 1.2.1
 

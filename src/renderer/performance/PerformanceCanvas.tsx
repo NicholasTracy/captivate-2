@@ -557,7 +557,8 @@ function ControlCard({
           $color={accent}
           onClick={(e) => {
             e.stopPropagation()
-            if (!editUnlocked) onPad()
+            if (editUnlocked) onSelect()
+            else onPad()
           }}
         >
           {control.label}
@@ -578,8 +579,17 @@ function ControlCard({
       onPointerDown={
         editUnlocked
           ? (e) => {
-              if ((e.target as HTMLElement).closest('button,a')) return
+              const target = e.target as HTMLElement
+              if (target.closest('a, input')) return
               onSelect()
+              // Slider bodies keep pointer events so the fader can still move.
+              if (
+                control.kind === 'slider' &&
+                target.closest('[data-performance-header]') === null &&
+                target !== e.currentTarget
+              ) {
+                return
+              }
               dragOrigin.current = {
                 startX: e.clientX,
                 startY: e.clientY,
@@ -617,7 +627,7 @@ function ControlCard({
       }
     >
       {control.kind === 'slider' ? (
-        <CardHeader>
+        <CardHeader data-performance-header="">
           <Name title={control.label}>{control.label}</Name>
           {routeLabel ? (
             <RouteChip title={routeLabel}>{routeLabel}</RouteChip>

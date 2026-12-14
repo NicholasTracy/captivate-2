@@ -22,6 +22,9 @@ import {
   setDmxDeviceUniverse,
   setDmxUsbWidgetProtocol,
   setArtNetUniverseRoute,
+  setSacnEnabled,
+  setSacnPriority,
+  setSacnUniverseRoute,
 } from '../redux/controlSlice'
 import type { LinkRole } from '../redux/deviceState'
 import {
@@ -186,6 +189,24 @@ export default function Devices({
             </HelpList>
           </SectionHeader>
           <ArtNetDevices />
+        </ConnectionSection>
+        <ConnectionSection>
+          <SectionHeader title="sACN" helpAriaLabel="How to send sACN">
+            <HelpTitle>How to send sACN</HelpTitle>
+            <HelpIntro>
+              Enable E1.31 output, then choose which universes to send. A blank
+              destination uses the universe multicast address on UDP port 5568.
+            </HelpIntro>
+            <HelpList>
+              <li>Turn on Enable sACN to start sending.</li>
+              <li>
+                Each universe can use its own sACN universe number and an
+                optional unicast address.
+              </li>
+              <li>Clear Send to stop output for that universe.</li>
+            </HelpList>
+          </SectionHeader>
+          <SacnDevices />
         </ConnectionSection>
         <div data-tour="tour-show-control" style={{ display: 'contents' }}>
         <ConnectionSection>
@@ -991,6 +1012,118 @@ const ProDjTempo = styled.div`
 const ProDjPitch = styled.div`
   font-size: 0.66rem;
   color: ${(p) => p.theme.colors.text.secondary};
+`
+
+function SacnDevices() {
+  const dispatch = useDispatch()
+  const universeCount = useControlSelector(
+    (state) => state.device.connectionSettings.universeCount
+  )
+  const sacnEnabled =
+    useControlSelector((state) => state.device.connectionSettings.sacnEnabled) ===
+    true
+  const sacnPriority = useControlSelector(
+    (state) => state.device.connectionSettings.sacnPriority
+  )
+  const sacnByUniverse = useControlSelector(
+    (state) => state.device.connectionSettings.sacnByUniverse
+  )
+  const universes = Array.from({ length: universeCount }, (_, i) => i + 1)
+
+  return (
+    <>
+      <SettingRow>
+        <SettingLabel>Enable sACN</SettingLabel>
+        <input
+          type="checkbox"
+          checked={sacnEnabled}
+          aria-label="Enable sACN output"
+          onChange={(event) => dispatch(setSacnEnabled(event.target.checked))}
+        />
+      </SettingRow>
+      <SettingRow>
+        <SettingLabel>Priority</SettingLabel>
+        <Tooltip title="sACN priority from 0 to 200">
+          <div>
+            <DraggableNumber
+              value={sacnPriority ?? 100}
+              min={0}
+              max={200}
+              onChange={(newVal) => dispatch(setSacnPriority(newVal))}
+            />
+          </div>
+        </Tooltip>
+      </SettingRow>
+      {universes.map((universe) => {
+        const route = sacnByUniverse?.[universe]
+        const enabled = route?.enabled !== false
+        return (
+          <SacnRouteRow key={universe}>
+            <ArtNetUniverseTag>U{universe}</ArtNetUniverseTag>
+            <label>
+              <input
+                type="checkbox"
+                checked={enabled}
+                disabled={!sacnEnabled}
+                aria-label={`Send sACN universe ${universe}`}
+                onChange={(event) =>
+                  dispatch(
+                    setSacnUniverseRoute({
+                      universe,
+                      enabled: event.target.checked,
+                    })
+                  )
+                }
+              />
+              Send
+            </label>
+            <Tooltip title={`sACN universe number for Captivate universe ${universe}`}>
+              <div style={{ width: '4.5rem' }}>
+                <DraggableNumber
+                  value={route?.universe ?? universe}
+                  min={1}
+                  max={63999}
+                  onChange={(newVal) =>
+                    dispatch(
+                      setSacnUniverseRoute({
+                        universe,
+                        sacnUniverse: newVal,
+                      })
+                    )
+                  }
+                />
+              </div>
+            </Tooltip>
+            <Tooltip title={`Unicast address for sACN universe ${universe}. Blank uses multicast.`}>
+              <div style={{ flex: '1 0 0' }}>
+                <Input
+                  value={route?.destination ?? ''}
+                  onChange={(newVal) =>
+                    dispatch(
+                      setSacnUniverseRoute({
+                        universe,
+                        destination: newVal,
+                      })
+                    )
+                  }
+                  placeholder="multicast"
+                />
+              </div>
+            </Tooltip>
+          </SacnRouteRow>
+        )
+      })}
+    </>
+  )
+}
+
+const SacnRouteRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.35rem;
+  font-size: 0.72rem;
+  color: ${(props) => props.theme.colors.text.secondary};
 `
 
 function ArtNetDevices() {

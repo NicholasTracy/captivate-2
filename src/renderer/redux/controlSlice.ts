@@ -1446,6 +1446,12 @@ const scenesSlice = createSlice({
       midiActions.setDmxUsbWidgetProtocol(state.device, action),
     setArtNetUniverseRoute: (state, action) =>
       midiActions.setArtNetUniverseRoute(state.device, action),
+    setSacnEnabled: (state, action) =>
+      midiActions.setSacnEnabled(state.device, action),
+    setSacnPriority: (state, action) =>
+      midiActions.setSacnPriority(state.device, action),
+    setSacnUniverseRoute: (state, action) =>
+      midiActions.setSacnUniverseRoute(state.device, action),
     setAudioInputEnabled: (state, action) =>
       midiActions.setAudioInputEnabled(state.device, action),
     setAudioInputDeviceId: (state, action) =>
@@ -1658,6 +1664,9 @@ export const {
   setDmxDeviceUniverse,
   setDmxUsbWidgetProtocol,
   setArtNetUniverseRoute,
+  setSacnEnabled,
+  setSacnPriority,
+  setSacnUniverseRoute,
   setAudioInputEnabled,
   setAudioInputDeviceId,
   setAudioInputGain,

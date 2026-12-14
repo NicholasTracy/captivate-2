@@ -13,11 +13,41 @@ interface Config {
   getConnectable: () => ConnectionId[]
 }
 
-const refOutput = new Output()
 const outputs: Outputs = {}
 type Outputs = { [portName: string]: Output }
 
+let refOutput: Output | null = null
+let midiOutputUnavailable = false
+let midiOutputUnavailableLogged = false
 let maintainInterval: ReturnType<typeof setInterval> | null = null
+
+function noteMidiOutputUnavailable(err: unknown) {
+  midiOutputUnavailable = true
+  refOutput = null
+  if (!midiOutputUnavailableLogged) {
+    midiOutputUnavailableLogged = true
+    console.warn(
+      'MIDI output is unavailable; continuing without MIDI output.',
+      err
+    )
+  }
+}
+
+function getRefOutput(): Output | null {
+  if (midiOutputUnavailable) {
+    return null
+  }
+  if (refOutput !== null) {
+    return refOutput
+  }
+  try {
+    refOutput = new Output()
+    return refOutput
+  } catch (err) {
+    noteMidiOutputUnavailable(err)
+    return null
+  }
+}
 
 export function maintain(config: Config) {
   if (maintainInterval !== null) {
@@ -71,20 +101,42 @@ export function hasOpenOutput(): boolean {
 }
 
 function updateOutputs(config: Config) {
-  const portCount = refOutput.getPortCount()
+  const outputRef = getRefOutput()
+  if (outputRef === null) {
+    config.onUpdate({ available: [], connected: [] })
+    return
+  }
+
+  let portCount = 0
+  try {
+    portCount = outputRef.getPortCount()
+  } catch (err) {
+    noteMidiOutputUnavailable(err)
+    config.onUpdate({ available: [], connected: [] })
+    return
+  }
+
   const available: MidiDevice_t[] = []
   const connected: ConnectionId[] = []
   const connectable = config.getConnectable()
 
   for (let i = 0; i < portCount; i++) {
-    const portName = refOutput.getPortName(i)
+    let portName = ''
+    try {
+      portName = outputRef.getPortName(i)
+    } catch {
+      continue
+    }
     available.push({
       connectionId: portName,
       name: portName,
     })
     if (outputs[portName] === undefined) {
       if (connectable.find((c) => c === portName)) {
-        outputs[portName] = newOutput(i)
+        const opened = newOutput(i)
+        if (opened !== null) {
+          outputs[portName] = opened
+        }
       }
     }
   }
@@ -118,8 +170,13 @@ function updateOutputs(config: Config) {
   })
 }
 
-function newOutput(index: number) {
-  const output = new Output()
-  output.openPort(index)
-  return output
+function newOutput(index: number): Output | null {
+  try {
+    const output = new Output()
+    output.openPort(index)
+    return output
+  } catch (err) {
+    console.warn('MIDI output port could not be opened.', err)
+    return null
+  }
 }

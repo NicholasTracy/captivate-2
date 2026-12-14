@@ -230,6 +230,50 @@ export function createVersionedProjectSave(state: SaveState): VersionedProjectSa
   }
 }
 
+function looksLikeLegacySaveState(value: unknown): value is SaveState {
+  if (value === null || typeof value !== 'object') {
+    return false
+  }
+  const source = value as SaveState
+  return (
+    source.light !== undefined ||
+    source.visual !== undefined ||
+    source.dmx !== undefined ||
+    source.device !== undefined ||
+    source.mixer !== undefined ||
+    source.gui !== undefined
+  )
+}
+
+function finishParsedSave(
+  rawState: unknown,
+  extraNotes: string[] = []
+): ParsedProjectSave {
+  if (rawState === null || typeof rawState !== 'object') {
+    return {
+      compatible: false,
+      save: null,
+      reason: 'Save payload is missing state data.',
+    }
+  }
+
+  const { state, normalization } = normalizeSaveStatePayload(rawState)
+  normalization.unshift(...extraNotes)
+  if (state.dmx) {
+    state.dmx = JSON.parse(
+      migrateLegacyFixturePersistedJson(JSON.stringify(state.dmx))
+    ) as DmxState
+    normalization.push('migrate_legacy_dmx')
+  }
+
+  return {
+    compatible: true,
+    save: state,
+    reason: null,
+    normalization: normalization.length > 0 ? normalization : undefined,
+  }
+}
+
 export function parseVersionedProjectSave(raw: unknown): ParsedProjectSave {
   if (raw === null || typeof raw !== 'object') {
     return {
@@ -245,10 +289,17 @@ export function parseVersionedProjectSave(raw: unknown): ParsedProjectSave {
     state?: unknown
   }
 
-  if (
-    typeof source.schema !== 'string' ||
-    !Number.isFinite(Number(source.version))
-  ) {
+  const hasSchema = typeof source.schema === 'string'
+  const hasVersion = Number.isFinite(Number(source.version))
+  if (!hasSchema || !hasVersion) {
+    const legacyState = looksLikeLegacySaveState(source.state)
+      ? source.state
+      : looksLikeLegacySaveState(raw)
+        ? raw
+        : null
+    if (legacyState !== null) {
+      return finishParsedSave(legacyState, ['legacy_unversioned'])
+    }
     return {
       compatible: false,
       save: null,
@@ -277,26 +328,5 @@ export function parseVersionedProjectSave(raw: unknown): ParsedProjectSave {
     }
   }
 
-  if (source.state === null || typeof source.state !== 'object') {
-    return {
-      compatible: false,
-      save: null,
-      reason: 'Save payload is missing state data.',
-    }
-  }
-
-  const { state, normalization } = normalizeSaveStatePayload(source.state)
-  if (state.dmx) {
-    state.dmx = JSON.parse(
-      migrateLegacyFixturePersistedJson(JSON.stringify(state.dmx))
-    ) as DmxState
-    normalization.push('migrate_legacy_dmx')
-  }
-
-  return {
-    compatible: true,
-    save: state,
-    reason: null,
-    normalization: normalization.length > 0 ? normalization : undefined,
-  }
+  return finishParsedSave(source.state)
 }

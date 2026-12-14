@@ -8,6 +8,7 @@ export interface DmxOutputRateDeviceState {
   }
   connectionSettings: {
     openDmxRefreshRateHz?: number
+    sacnEnabled?: boolean
   }
 }
 
@@ -25,6 +26,10 @@ export function getConfiguredDmxOutputRateHz(
 
   const artNetTarget = (device.connectable.artNet[0] ?? '').trim()
   if (artNetTarget.length > 0) {
+    rateHz = Math.max(rateHz, 1000 / ARTNET_DMX_PERIOD_MS)
+  }
+
+  if (device.connectionSettings.sacnEnabled === true) {
     rateHz = Math.max(rateHz, 1000 / ARTNET_DMX_PERIOD_MS)
   }
 
