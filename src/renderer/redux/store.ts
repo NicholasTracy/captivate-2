@@ -152,10 +152,13 @@ export function mergeProjectSave(
         info.config.performance && info.state.performance !== undefined
           ? normalizePerformanceBank(info.state.performance)
           : normalizePerformanceBank(control.performance),
+      // Always clone before normalizeOneShots — reusing frozen Redux oneShots
+      // (saves that omit the section, or a selective load that leaves it
+      // unchecked) mutates Immer-frozen state and breaks project load.
       oneShots:
         info.config.oneShots && info.state.oneShots !== undefined
           ? cloneDeep(info.state.oneShots)
-          : control.oneShots,
+          : cloneDeep(control.oneShots),
     },
     gui: sanitizeGuiTransientState(loadedGui),
     mixer:

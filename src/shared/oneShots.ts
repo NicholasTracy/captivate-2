@@ -1,3 +1,4 @@
+import cloneDeep from 'lodash.clonedeep'
 import { nanoid } from 'nanoid'
 import { initChaseOptions } from './chase'
 import { ALL_GROUP_NAME } from './fixtureGroups'
@@ -171,8 +172,12 @@ function normalizeOneShot(raw: OneShot_t): OneShot_t {
 /** Fill missing banks and drop in-progress plays so a reload does not resume them. */
 export function normalizeOneShots(raw: unknown): OneShotsState {
   if (!raw || typeof raw !== 'object') return initOneShotsState()
-  const src = raw as OneShotsState
-  if (!src.byId || typeof src.byId !== 'object') return initOneShotsState()
+  const incoming = raw as OneShotsState
+  if (!incoming.byId || typeof incoming.byId !== 'object') {
+    return initOneShotsState()
+  }
+  // Copy first so frozen Redux banks and shared save objects stay unchanged.
+  const src = cloneDeep(incoming)
   const ids = Array.isArray(src.ids) ? src.ids : []
   src.ids = ids.filter((id) => typeof id === 'string' && !!src.byId[id])
   for (const id of src.ids) {
