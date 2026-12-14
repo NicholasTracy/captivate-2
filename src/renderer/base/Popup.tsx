@@ -4,6 +4,7 @@ import CloseIcon from '@mui/icons-material/Close'
 import zIndexes, { overlayZIndex } from '../zIndexes'
 import OverlayPortal from '../overlays/OverlayPortal'
 import { useTypedSelector } from '../redux/store'
+import { useCloseOnTourAdvance } from '../tutorial/useCloseOnTourAdvance'
 
 interface Props {
   title: React.ReactNode
@@ -26,6 +27,7 @@ export default function Popup({
   dataTour,
 }: Props) {
   const tourActive = useTypedSelector((s) => s.gui.interactiveTourActive)
+  useCloseOnTourAdvance(true, onClose)
 
   return (
     <OverlayPortal>

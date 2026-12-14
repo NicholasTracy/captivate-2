@@ -23,6 +23,49 @@ import {
   readTourProjectProgress,
   type TourProjectProgress,
 } from './tourProjectProgress'
+import { closeOpenTourModals } from './tourModalRegistry'
+
+const TOUR_FLASH_STYLE_ID = 'tour-required-click-style'
+
+function ensureTourFlashStyle() {
+  if (document.getElementById(TOUR_FLASH_STYLE_ID)) {
+    return
+  }
+  const style = document.createElement('style')
+  style.id = TOUR_FLASH_STYLE_ID
+  style.textContent = `
+    .tour-required-click {
+      animation: tour-required-click-flash 1s ease-in-out infinite !important;
+      outline: 3px solid #ffd166 !important;
+      outline-offset: 3px !important;
+    }
+    @keyframes tour-required-click-flash {
+      0%, 100% {
+        outline-color: #ffd166;
+        box-shadow: 0 0 0 3px #ffd166cc, 0 0 0 8px #ffd16655;
+      }
+      50% {
+        outline-color: #ffffff;
+        box-shadow: 0 0 0 7px #ffffffaa, 0 0 18px #ffd166cc;
+      }
+    }
+  `
+  document.head.appendChild(style)
+}
+
+function stepRequiresClick(
+  step: TourStep,
+  progress: TourProjectProgress
+): boolean {
+  if (step.whenAlreadyDone?.(progress)) {
+    return false
+  }
+  return (
+    step.advance.kind === 'click' ||
+    (step.advance.kind === 'or' &&
+      step.advance.of.some((item) => item.kind === 'click'))
+  )
+}
 
 function holeClipPath(rect: TargetRect): string {
   const x = rect.left
@@ -321,6 +364,37 @@ export default function InteractiveTour() {
     goToStep,
   ])
 
+  const requiresClickNow =
+    !!step && active && stepRequiresClick(step, progress)
+
+  useEffect(() => {
+    if (!requiresClickNow || !targetId) {
+      return
+    }
+    ensureTourFlashStyle()
+    let current: HTMLElement | null = null
+    const apply = () => {
+      const el = document.querySelector(tourSelector(targetId))
+      if (!(el instanceof HTMLElement)) {
+        return
+      }
+      if (current !== null && current !== el) {
+        current.classList.remove('tour-required-click')
+      }
+      current = el
+      el.classList.add('tour-required-click')
+    }
+    apply()
+    const timer = window.setInterval(apply, 300)
+    return () => {
+      window.clearInterval(timer)
+      current?.classList.remove('tour-required-click')
+      document
+        .querySelector(tourSelector(targetId))
+        ?.classList.remove('tour-required-click')
+    }
+  }, [requiresClickNow, targetId, stepIndex, rect])
+
   useEffect(() => {
     if (!active || !step || !targetId) return
     const listenForClick =
@@ -342,8 +416,14 @@ export default function InteractiveTour() {
     return () => document.removeEventListener('pointerdown', onPointerDown, true)
   }, [active, step, targetId, stepIndex, goToStep])
 
+  const closeTourModals = useCallback(() => {
+    closeOpenTourModals()
+    dispatch(setConnectionsMenu(false))
+  }, [dispatch])
+
   const finish = useCallback(
     async (markComplete: boolean) => {
+      closeOpenTourModals()
       dispatch(setInteractiveTourActive(false))
       dispatch(setConnectionsMenu(false))
       if (markComplete && !appSettings.firstRunTutorialCompleted) {
@@ -362,14 +442,30 @@ export default function InteractiveTour() {
     [appSettings, dispatch]
   )
 
-  const onNext = useCallback(() => {
+  const advanceTour = useCallback(() => {
     if (!step) return
+    closeTourModals()
     if (stepIndex >= steps.length - 1) {
       void finish(true)
       return
     }
     goToStep(stepIndex, 1)
-  }, [step, stepIndex, steps.length, finish, goToStep])
+  }, [step, stepIndex, steps.length, finish, goToStep, closeTourModals])
+
+  const onNext = useCallback(() => {
+    if (!step) return
+    if (stepRequiresClick(step, progress)) return
+    advanceTour()
+  }, [step, progress, advanceTour])
+
+  const onSkipStep = useCallback(() => {
+    advanceTour()
+  }, [advanceTour])
+
+  const onBack = useCallback(() => {
+    closeTourModals()
+    goToStep(stepIndex, -1)
+  }, [closeTourModals, goToStep, stepIndex])
 
   const content = step ? resolveStepContent(step, progress) : null
   const suppressDim =
@@ -393,8 +489,10 @@ export default function InteractiveTour() {
     step.advance.kind === 'click' ||
     (step.advance.kind === 'or' &&
       step.advance.of.some((item) => item.kind === 'click'))
+  const requiresClick = stepRequiresClick(step, progress)
   const waitingOnState = isWaitingAdvance(step.advance)
   const showContinue =
+    requiresClick ||
     step.advance.kind === 'next' ||
     step.allowContinue === true ||
     (!needsClick && !waitingOnState) ||
@@ -443,30 +541,36 @@ export default function InteractiveTour() {
           )}
           <CoachActions>
             {stepIndex > 0 && (
-              <Ghost type="button" onClick={() => goToStep(stepIndex, -1)}>
+              <Ghost type="button" onClick={onBack}>
                 Back
               </Ghost>
             )}
             <Sp />
-            {needsClick && !suppressDim && !showContinue && (
+            {requiresClick && (
               <Hint>Click the highlighted control</Hint>
             )}
             {waitingOnState && step.advance.kind === 'connections' && (
               <Hint>Waiting for Connections to close…</Hint>
             )}
             {showContinue && (
-              <Primary type="button" onClick={onNext}>
+              <Primary
+                type="button"
+                onClick={onNext}
+                disabled={requiresClick}
+                aria-disabled={requiresClick}
+                $muted={requiresClick}
+              >
                 {content.nextLabel ??
                   (stepIndex >= steps.length - 1 ? 'Finish' : 'Continue')}
               </Primary>
             )}
             {(needsClick || waitingOnState) && !showContinue && (
-              <Ghost type="button" onClick={onNext}>
+              <Ghost type="button" onClick={onSkipStep}>
                 Skip step
               </Ghost>
             )}
             {(needsClick || waitingOnState) && showContinue && (
-              <Ghost type="button" onClick={onNext}>
+              <Ghost type="button" onClick={onSkipStep}>
                 Skip step
               </Ghost>
             )}
@@ -579,14 +683,20 @@ const Hint = styled.span`
   opacity: 0.75;
 `
 
-const Primary = styled.button`
+const Primary = styled.button<{ $muted?: boolean }>`
   border: none;
   border-radius: 0.35rem;
   padding: 0.4rem 0.85rem;
-  background: #3d74c4;
+  background: ${(p) => (p.$muted ? '#6b7280' : '#3d74c4')};
   color: #fff;
   font-weight: 600;
-  cursor: pointer;
+  cursor: ${(p) => (p.$muted ? 'not-allowed' : 'pointer')};
+  opacity: ${(p) => (p.$muted ? 0.55 : 1)};
+  filter: ${(p) => (p.$muted ? 'grayscale(1)' : 'none')};
+
+  &:disabled {
+    cursor: not-allowed;
+  }
 `
 
 const Ghost = styled.button`

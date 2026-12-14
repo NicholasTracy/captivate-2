@@ -1,6 +1,7 @@
 import styled from 'styled-components'
 import zIndexes, { type AppModalStack } from '../zIndexes'
 import OverlayPortal from './OverlayPortal'
+import { useCloseOnTourAdvance } from '../tutorial/useCloseOnTourAdvance'
 
 export type AppModalTone = 'default' | 'danger'
 
@@ -52,6 +53,7 @@ export default function AppModal({
   height,
   stack = 'appModal',
 }: Props) {
+  useCloseOnTourAdvance(open, onClose)
   if (!open) {
     return null
   }

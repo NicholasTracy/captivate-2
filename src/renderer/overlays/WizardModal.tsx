@@ -1,6 +1,7 @@
 import styled from 'styled-components'
 import zIndexes from '../zIndexes'
 import OverlayPortal from './OverlayPortal'
+import { useCloseOnTourAdvance } from '../tutorial/useCloseOnTourAdvance'
 
 const wizardZ = zIndexes.overlay.wizard
 
@@ -45,6 +46,7 @@ export default function WizardModal({
   minHeight = 'min(30rem, calc(100dvh - 2rem))',
   footerSlot,
 }: Props) {
+  useCloseOnTourAdvance(open, onClose)
   if (!open) {
     return null
   }

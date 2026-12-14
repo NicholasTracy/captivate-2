@@ -26,6 +26,7 @@ import FixtureChannelTemplatePicker from './FixtureChannelTemplatePicker'
 import SubfixtureSuggestionBanner from './SubfixtureSuggestionBanner'
 import FixtureWizardHelpLink from './FixtureWizardHelpLink'
 import { openAppConfirm } from 'renderer/overlays/appDialogService'
+import { isTourClosingModals } from '../tutorial/tourModalRegistry'
 import { store } from '../redux/store'
 
 const STEPS: WizardStepDef[] = [
@@ -114,6 +115,11 @@ export default function CustomFixtureCreationWizard({
 
   async function handleClose() {
     if (draftFixtureId === null) {
+      onClose()
+      return
+    }
+    if (isTourClosingModals()) {
+      dispatch(deleteFixtureType(draftFixtureId))
       onClose()
       return
     }

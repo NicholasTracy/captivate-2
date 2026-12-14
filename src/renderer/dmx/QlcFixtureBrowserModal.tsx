@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useCloseOnTourAdvance } from '../tutorial/useCloseOnTourAdvance'
 import CloseIcon from '@mui/icons-material/Close'
 import {
   AppBar,
@@ -111,6 +112,7 @@ export default function QlcFixtureBrowserModal({
   onClose,
   onImportFixtures,
 }: Props) {
+  useCloseOnTourAdvance(open, onClose)
   const [source, setSource] = useState<FixtureSourceId>('captivate')
   const [manufacturersBySource, setManufacturersBySource] = useState<
     Partial<Record<FixtureSourceId, ManufacturerOption[]>>
