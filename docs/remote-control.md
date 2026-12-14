@@ -23,8 +23,11 @@ The **Performance** tab shares the host snap-grid bank: unlock **Edit** to add/r
 
 ## Security
 
-- Intended for **trusted local networks** only.
-- Use a strong PIN; regenerate if shared with too many people.
+- Remote control stays **off** until it is enabled in Connections.
+- Intended for **trusted local networks** only. Traffic is plain HTTP.
+- The PIN is shown in Connections on the show computer. It is not sent to browsers that connect to the remote server.
+- New PINs are six digits generated with a cryptographic random source. Use a strong PIN; regenerate if shared with too many people.
+- After 5 failed PIN attempts from the same address, further attempts from that address are rejected for 60 seconds.
 - Firewall may need to allow inbound TCP on the chosen port (default **8765**).
 
 ## Not available on remote

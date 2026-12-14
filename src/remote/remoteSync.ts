@@ -7,7 +7,7 @@ import {
   isRemoteDispatchAllowed,
   isRemoteUserCommandAllowed,
   type RemoteClientMessage,
-  type RemoteControlRuntimeStatus,
+  type RemoteControlClientStatus,
   type RemoteServerMessage,
 } from '../shared/remoteControl'
 
@@ -17,7 +17,7 @@ export type RemoteSyncHandlers = {
   onDmxConnection: (payload: DmxConnectionInfo) => void
   onMidiConnection: (payload: MidiConnections) => void
   onDispatch: (action: PayloadAction<unknown>) => void
-  onStatus: (status: RemoteControlRuntimeStatus) => void
+  onStatus: (status: RemoteControlClientStatus) => void
   onAuthOk: () => void
   onAuthFail: (message: string) => void
 }
