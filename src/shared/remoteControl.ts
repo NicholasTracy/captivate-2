@@ -26,6 +26,15 @@ export type RemoteControlRuntimeStatus = {
   lastError?: string
 }
 
+/** Status sent to remote browsers. The PIN stays on the show computer. */
+export type RemoteControlClientStatus = Omit<RemoteControlRuntimeStatus, 'pin'>
+
+/** Failed PIN guesses allowed from one address before a temporary lockout. */
+export const REMOTE_CONTROL_MAX_FAILED_ATTEMPTS = 5
+
+/** How long an address stays locked out after too many failed PIN guesses. */
+export const REMOTE_CONTROL_LOCKOUT_MS = 60_000
+
 export function defaultRemoteControlSettings(): RemoteControlSettings {
   return {
     enabled: false,
@@ -35,7 +44,19 @@ export function defaultRemoteControlSettings(): RemoteControlSettings {
 }
 
 export function generateRemotePin(): string {
-  return String(Math.floor(100000 + Math.random() * 900000))
+  const cryptoObj = globalThis.crypto
+  if (!cryptoObj || typeof cryptoObj.getRandomValues !== 'function') {
+    throw new Error('Cryptographic random source is unavailable')
+  }
+  const span = 900000
+  const limit = Math.floor(0x100000000 / span) * span
+  const buf = new Uint32Array(1)
+  let sample = 0
+  do {
+    cryptoObj.getRandomValues(buf)
+    sample = buf[0] ?? 0
+  } while (sample >= limit)
+  return String(100000 + (sample % span))
 }
 
 export function clampRemotePort(port: number): number {
@@ -65,7 +86,7 @@ export type RemoteServerMessage =
       payload: MidiConnections
     }
   | { type: 'dispatch'; action: PayloadAction<unknown> }
-  | { type: 'status'; status: RemoteControlRuntimeStatus }
+  | { type: 'status'; status: RemoteControlClientStatus }
   | { type: 'pong' }
 
 const LOCAL_ONLY_ACTION_TYPES = new Set<string>([
