@@ -105,6 +105,25 @@ export function initVisualScene(): VisualScene_t {
   }
 }
 
+/** Append any starter visualizer presets whose names are not already present. */
+export function includeMissingVjLookScenes(visual: VisualScenes_t): void {
+  const existing = new Set(
+    visual.ids
+      .map((id) => visual.byId[id]?.name)
+      .filter((name): name is string => typeof name === 'string' && name.length > 0)
+  )
+  for (const scene of createVjLookScenes()) {
+    if (existing.has(scene.name)) continue
+    const id = nanoid()
+    visual.ids.push(id)
+    visual.byId[id] = scene
+    existing.add(scene.name)
+  }
+  if (visual.ids.length > 0 && visual.byId[visual.active] === undefined) {
+    visual.active = visual.ids[0]
+  }
+}
+
 export function initVisualScenesState(): VisualScenes_t {
   const ids: string[] = []
   const byId: { [key: string]: VisualScene_t } = {}
