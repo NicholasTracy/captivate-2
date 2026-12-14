@@ -11,6 +11,11 @@
 - Tour copy points autosave at File > Autosave.
 - sACN (E1.31) output can be enabled in Connections and sends selected universes by multicast or unicast.
 - The unfinished Share page for sharing scenes and fixtures is removed. Share to Library stays available on fixtures.
+- VJ pattern generators cover color wash, gradient, noise, checkerboard, stripes, metaballs, Lissajous, fire, rain, rings, moire, waveform, smoke, grid, ripple, dots, and color bars. They use the existing density, speed, scale, variety, mix, color, beat, and visual slider controls.
+- Layer blend modes include Subtract, Lighten, and Darken.
+- Picture effects include Solarize, Threshold, Sharpen, Emboss, Tile, Twirl, Fisheye, Kaleidoscope, Slice, VHS, Duotone, Contrast, and Saturation. Amount follows the effect slider and can be linked to a visual slider.
+- Layer sources include animated images (GIF, WebP, APNG) and screen capture.
+- Starter looks include Wash Bed, Metaball Drift, Rain Grid, and Tape Rings.
 
 ## 1.3.0
 

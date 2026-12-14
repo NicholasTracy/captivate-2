@@ -392,6 +392,45 @@ export function createVjLookScenes(): VisualScene_t[] {
       camera: [cam('beatPunch', 1)],
     }),
     look({
+      name: 'Wash Bed',
+      epicness: 0.08,
+      transition: fade(1200),
+      layers: [
+        layer('colorWash', 0, { density: 0.4, speed: 0.22, scale: 0.5, variety: 0.35, hueShift: 0.58, mix: 1 }),
+      ],
+      effects: [fx('vignette', 0.28), fx('saturation', 0.25)],
+    }),
+    look({
+      name: 'Metaball Drift',
+      epicness: 0.44,
+      transition: fade(640),
+      layers: [
+        layer('gradient', 0, { density: 0.4, speed: 0.24, scale: 0.5, variety: 0.6, hueShift: 0.7, mix: 0.85 }),
+        layer('metaballs', 1, { density: 0.55, speed: 0.4, scale: 0.55, variety: 0.45, hueShift: 0.74, mix: 0.8, blend: 'lighten' }),
+      ],
+      effects: [fx('bloom', 0.34), fx('contrast', 0.22)],
+    }),
+    look({
+      name: 'Rain Grid',
+      epicness: 0.64,
+      transition: dissolve(360),
+      layers: [
+        layer('grid', 0, { density: 0.48, speed: 0.3, scale: 0.5, variety: 0.3, hueShift: 0.55, mix: 1 }),
+        layer('rain', 1, { density: 0.6, speed: 0.55, scale: 0.5, variety: 0.4, hueShift: 0.5, mix: 0.55, blend: 'add' }),
+      ],
+      effects: [fx('bloom', 0.28), fx('sharpen', 0.2)],
+    }),
+    look({
+      name: 'Tape Rings',
+      epicness: 0.82,
+      transition: dissolve(240),
+      layers: [
+        layer('rings', 0, { density: 0.55, speed: 0.5, scale: 0.48, variety: 0.4, hueShift: 0.08, mix: 1 }),
+        layer('noise', 1, { density: 0.4, speed: 0.5, scale: 0.5, variety: 0.2, hueShift: 0.1, mix: 0.18, blend: 'screen' }),
+      ],
+      effects: [fx('vhs', 0.42), fx('slice', 0.18), fx('bloom', 0.22)],
+    }),
+    look({
       name: 'Drop',
       epicness: 1,
       transition: flash(120),

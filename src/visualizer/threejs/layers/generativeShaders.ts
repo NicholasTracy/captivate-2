@@ -492,6 +492,325 @@ void main() {
 }
 `
 
+const COLOR_WASH_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+${COMMON_UNIFORMS}
+${HSL}
+void main() {
+  float drift = 0.5 + 0.5 * sin(uTime * (0.15 + uSpeed * 0.8) + vUv.x * mix(1.0, 4.0, uDensity));
+  vec3 low = hsl2rgb(uHue, 0.72, 0.16 + uScale * 0.2);
+  vec3 high = hsl2rgb(fract(uHue + 0.12 + uVariety * 0.25), 0.8, 0.38 + uDensity * 0.28 + uBeat * 0.16);
+  vec3 col = mix(low, high, mix(vUv.y, drift, uVariety));
+  gl_FragColor = vec4(col, uMix);
+}
+`
+
+const GRADIENT_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+${COMMON_UNIFORMS}
+${HSL}
+void main() {
+  vec2 p = vUv - 0.5;
+  float ang = uTime * (0.1 + uSpeed * 0.7) + uVariety * 6.2831853;
+  float linear = dot(p, vec2(cos(ang), sin(ang))) + 0.5;
+  float radial = length(p) * mix(1.2, 2.4, uScale);
+  float t = mix(linear, radial, uVariety);
+  t = fract(t * mix(1.0, 3.0, uDensity) + uTime * uSpeed * 0.15);
+  vec3 a = hsl2rgb(uHue, 0.78, 0.18 + uBeat * 0.1);
+  vec3 b = hsl2rgb(fract(uHue + 0.33), 0.7, 0.55);
+  vec3 col = mix(a, b, smoothstep(0.0, 1.0, t));
+  gl_FragColor = vec4(col, uMix);
+}
+`
+
+const NOISE_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+${COMMON_UNIFORMS}
+${HSL}
+${NOISE}
+void main() {
+  float cells = mix(40.0, 180.0, uDensity);
+  vec2 cell = floor(vUv * vec2(cells, cells * 0.5625));
+  float tick = floor(uTime * mix(6.0, 28.0, uSpeed));
+  float n = hash(cell + vec2(tick, tick * 0.37));
+  float flash = step(0.92, n) * uBeat;
+  vec3 tint = hsl2rgb(uHue, mix(0.05, 0.7, uVariety), 0.15 + n * 0.7);
+  vec3 col = mix(vec3(n), tint, uVariety);
+  col += vec3(flash);
+  gl_FragColor = vec4(col, uMix);
+}
+`
+
+const CHECKER_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+${COMMON_UNIFORMS}
+${HSL}
+void main() {
+  vec2 p = vUv * mix(4.0, 18.0, uDensity);
+  p *= mix(1.3, 0.65, uScale);
+  p += vec2(uTime * (0.05 + uSpeed * 0.4), uTime * uSpeed * 0.12);
+  float check = mod(floor(p.x) + floor(p.y), 2.0);
+  float pulse = 0.5 + 0.5 * sin(uTime * (0.6 + uSpeed) + uBeat * 3.0);
+  vec3 a = hsl2rgb(uHue, 0.7, 0.12 + pulse * 0.1);
+  vec3 b = hsl2rgb(fract(uHue + 0.08 + uVariety * 0.3), 0.55, 0.42 + uBeat * 0.2);
+  vec3 col = mix(a, b, check);
+  gl_FragColor = vec4(col, uMix);
+}
+`
+
+const STRIPES_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+${COMMON_UNIFORMS}
+${HSL}
+void main() {
+  float ang = uVariety * 3.14159265;
+  vec2 p = vUv - 0.5;
+  float axis = p.x * cos(ang) + p.y * sin(ang);
+  float bars = mix(6.0, 28.0, uDensity);
+  float v = 0.5 + 0.5 * sin((axis * bars + uTime * (0.2 + uSpeed * 1.6)) * 6.2831853);
+  v = smoothstep(0.35, 0.65, v);
+  vec3 a = hsl2rgb(uHue, 0.65, 0.1);
+  vec3 b = hsl2rgb(fract(uHue + 0.16), 0.8, 0.48 + uBeat * 0.18 + uScale * 0.1);
+  gl_FragColor = vec4(mix(a, b, v), uMix);
+}
+`
+
+const METABALLS_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+${COMMON_UNIFORMS}
+${HSL}
+void main() {
+  vec2 p = (vUv - 0.5) * vec2(1.777, 1.0) * mix(1.6, 0.8, uScale);
+  float field = 0.0;
+  float count = mix(3.0, 9.0, uDensity);
+  float t = uTime * (0.2 + uSpeed * 1.1);
+  for (int i = 0; i < 9; i++) {
+    if (float(i) >= count) break;
+    float fi = float(i);
+    vec2 c = vec2(
+      sin(t * (0.7 + fi * 0.13) + fi) * mix(0.18, 0.42, uVariety),
+      cos(t * (0.55 + fi * 0.11) + fi * 1.7) * 0.32
+    );
+    vec2 d = p - c;
+    field += (0.018 + uBeat * 0.012) / (dot(d, d) + 0.004);
+  }
+  float body = smoothstep(0.85, 1.35, field);
+  float rim = smoothstep(0.7, 1.05, field) - body;
+  vec3 col = hsl2rgb(uHue, 0.75, 0.08 + body * 0.5 + rim * 0.35);
+  gl_FragColor = vec4(col, uMix);
+}
+`
+
+const LISSAJOUS_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+${COMMON_UNIFORMS}
+${HSL}
+void main() {
+  vec2 p = (vUv - 0.5) * mix(2.4, 1.2, uScale);
+  float a = mix(1.0, 5.0, uDensity);
+  float b = mix(1.0, 6.0, uVariety);
+  float t = uTime * (0.3 + uSpeed * 1.4);
+  float best = 10.0;
+  for (int i = 0; i < 48; i++) {
+    float u = float(i) / 48.0 * 6.2831853;
+    vec2 q = vec2(sin(a * u + t), sin(b * u)) * 0.42;
+    best = min(best, length(p - q));
+  }
+  float line = smoothstep(0.035 + uBeat * 0.02, 0.0, best);
+  vec3 col = hsl2rgb(fract(uHue + best), 0.7, 0.05 + line * 0.7);
+  col += hsl2rgb(uHue, 0.4, 0.7) * line;
+  gl_FragColor = vec4(col, uMix);
+}
+`
+
+const FIRE_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+${COMMON_UNIFORMS}
+${HSL}
+${NOISE}
+void main() {
+  vec2 p = vUv;
+  p.x += (fbm(vec2(p.x * 3.0, p.y * 2.0 - uTime * (0.3 + uSpeed))) - 0.5) * 0.25;
+  float n = fbm(vec2(p.x * mix(2.0, 7.0, uDensity), p.y * 3.0 - uTime * (0.4 + uSpeed * 1.4)));
+  float flame = smoothstep(0.15, 0.95, n + (1.0 - p.y) * 0.55 + uBeat * 0.12);
+  flame *= smoothstep(1.05, 0.15, p.y + n * 0.2);
+  vec3 hot = hsl2rgb(fract(uHue + 0.08), 0.95, 0.55 + uBeat * 0.15);
+  vec3 cool = hsl2rgb(uHue, 0.9, 0.22);
+  vec3 col = mix(vec3(0.02, 0.01, 0.01), mix(cool, hot, flame), flame);
+  col = mix(col, hot, flame * uVariety * 0.4);
+  gl_FragColor = vec4(col, uMix);
+}
+`
+
+const RAIN_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+${COMMON_UNIFORMS}
+${HSL}
+${NOISE}
+void main() {
+  float cols = mix(12.0, 48.0, uDensity);
+  float colId = floor(vUv.x * cols);
+  float seed = hash(vec2(colId, 2.3));
+  float fall = fract(vUv.y + uTime * (0.25 + uSpeed * 1.3) + seed);
+  float streak = smoothstep(0.0, 0.08, fall) * smoothstep(mix(0.18, 0.55, uVariety), 0.0, fall);
+  float x = abs(fract(vUv.x * cols) - 0.5);
+  streak *= smoothstep(0.18, 0.02, x);
+  vec3 col = hsl2rgb(fract(uHue + seed * 0.08), 0.55, 0.04 + streak * (0.65 + uBeat * 0.2));
+  gl_FragColor = vec4(col, uMix);
+}
+`
+
+const RINGS_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+${COMMON_UNIFORMS}
+${HSL}
+void main() {
+  vec2 p = (vUv - 0.5) * vec2(1.777, 1.0) * mix(1.8, 0.7, uScale);
+  float r = length(p);
+  float rings = mix(6.0, 22.0, uDensity);
+  float travel = r * rings - uTime * (0.4 + uSpeed * 1.8);
+  float v = pow(abs(sin(travel * 3.14159265)), mix(1.2, 4.0, uVariety));
+  float beatRing = smoothstep(0.08, 0.0, abs(r - fract(uTime * 0.35) * 0.7)) * uBeat;
+  vec3 col = hsl2rgb(fract(uHue + r * 0.25), 0.75, 0.06 + v * 0.55 + beatRing);
+  gl_FragColor = vec4(col, uMix);
+}
+`
+
+const MOIRE_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+${COMMON_UNIFORMS}
+${HSL}
+void main() {
+  vec2 p = (vUv - 0.5) * mix(8.0, 22.0, uDensity);
+  float a = sin(p.x) * sin(p.y);
+  float ang = 0.15 + uVariety * 0.8 + uTime * (0.05 + uSpeed * 0.25);
+  vec2 q = vec2(cos(ang) * p.x - sin(ang) * p.y, sin(ang) * p.x + cos(ang) * p.y);
+  q *= mix(0.92, 1.12, uScale);
+  float b = sin(q.x) * sin(q.y);
+  float v = abs(a - b);
+  vec3 col = hsl2rgb(fract(uHue + v * 0.2), 0.7, 0.08 + v * 0.6 + uBeat * 0.1);
+  gl_FragColor = vec4(col, uMix);
+}
+`
+
+const WAVEFORM_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+${COMMON_UNIFORMS}
+${HSL}
+void main() {
+  float t = uTime * (0.4 + uSpeed * 1.6);
+  float wave = sin(vUv.x * mix(8.0, 28.0, uDensity) + t) * mix(0.08, 0.28, uScale);
+  wave += sin(vUv.x * mix(14.0, 40.0, uVariety) - t * 1.3) * 0.06;
+  wave += uBeat * 0.08 * sin(vUv.x * 18.0 + t);
+  float d = abs(vUv.y - 0.5 - wave);
+  float line = smoothstep(0.03, 0.0, d);
+  float glow = exp(-d * 28.0) * 0.45;
+  vec3 col = hsl2rgb(uHue, 0.7, 0.04 + line * 0.7 + glow);
+  gl_FragColor = vec4(col, uMix);
+}
+`
+
+const SMOKE_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+${COMMON_UNIFORMS}
+${HSL}
+${NOISE}
+void main() {
+  vec2 uv = vUv * mix(1.6, 4.2, uDensity);
+  float t = uTime * (0.04 + uSpeed * 0.16);
+  float n = fbm(uv + vec2(t * 0.4, -t));
+  float n2 = fbm(uv * (1.7 + uVariety) + vec2(-t, t * 0.6));
+  float v = smoothstep(0.28, 0.78, n * 0.65 + n2 * 0.45 + uBeat * 0.06);
+  vec3 col = mix(hsl2rgb(uHue, 0.25, 0.06), hsl2rgb(fract(uHue + 0.05), 0.2, 0.62), v);
+  gl_FragColor = vec4(col, uMix);
+}
+`
+
+const GRID_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+${COMMON_UNIFORMS}
+${HSL}
+void main() {
+  vec2 p = vUv * mix(6.0, 24.0, uDensity);
+  p *= mix(1.25, 0.7, uScale);
+  p += vec2(uTime * uSpeed * 0.15, 0.0);
+  vec2 g = abs(fract(p) - 0.5);
+  float line = 1.0 - smoothstep(0.0, mix(0.02, 0.08, uVariety), min(g.x, g.y));
+  float cell = step(0.5, fract(floor(p.x) * 0.13 + floor(p.y) * 0.07 + uTime * 0.05));
+  vec3 col = hsl2rgb(uHue, 0.55, 0.05 + cell * 0.06);
+  col = mix(col, hsl2rgb(fract(uHue + 0.08), 0.4, 0.7 + uBeat * 0.2), line);
+  gl_FragColor = vec4(col, uMix);
+}
+`
+
+const RIPPLE_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+${COMMON_UNIFORMS}
+${HSL}
+void main() {
+  vec2 p = (vUv - 0.5) * vec2(1.777, 1.0);
+  float r = length(p) * mix(1.6, 0.8, uScale);
+  float t = uTime * (0.35 + uSpeed * 1.2);
+  float wave = sin(r * mix(10.0, 28.0, uDensity) - t * 4.0);
+  wave += sin(r * mix(6.0, 16.0, uVariety) - t * 2.2 + uBeat * 2.0) * 0.45;
+  float v = clamp(wave * 0.5 + 0.5, 0.0, 1.0);
+  float fade = smoothstep(1.1, 0.05, r);
+  vec3 col = hsl2rgb(fract(uHue + r * 0.3), 0.72, 0.06 + v * 0.55 * fade + uBeat * 0.08);
+  gl_FragColor = vec4(col, uMix);
+}
+`
+
+const DOTS_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+${COMMON_UNIFORMS}
+${HSL}
+void main() {
+  vec2 p = vUv * mix(8.0, 28.0, uDensity);
+  p.x *= 1.777;
+  vec2 cell = floor(p);
+  vec2 f = fract(p) - 0.5;
+  float pulse = 0.5 + 0.5 * sin(uTime * (0.8 + uSpeed * 2.0) + cell.x * 0.4 + cell.y * 0.3);
+  float radius = mix(0.08, 0.32, uVariety) * (0.7 + pulse * 0.3 + uBeat * 0.25) * mix(0.7, 1.2, uScale);
+  float dotMask = smoothstep(radius, radius - 0.04, length(f));
+  vec3 col = hsl2rgb(fract(uHue + pulse * 0.08), 0.7, 0.05 + dotMask * 0.62);
+  gl_FragColor = vec4(col, uMix);
+}
+`
+
+const COLOR_BARS_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+${COMMON_UNIFORMS}
+${HSL}
+void main() {
+  float x = fract(vUv.x + uTime * uSpeed * 0.08);
+  float bar = floor(x * 8.0);
+  float hue = fract(uHue + bar / 8.0);
+  float level = vUv.y > mix(0.18, 0.42, uVariety) ? 0.55 : 0.22;
+  vec3 col = hsl2rgb(hue, mix(0.35, 0.9, uDensity), level + uBeat * 0.12);
+  float edge = step(0.985, fract(x * 8.0));
+  col += vec3(edge * (0.2 + uBeat * 0.5));
+  col *= mix(0.75, 1.15, uScale);
+  gl_FragColor = vec4(col, uMix);
+}
+`
+
 const MAX_PARTICLES = 20
 
 export type ParticleSimMode = 'fluid' | 'solid'
@@ -515,6 +834,23 @@ export const fullFrameGenerators: BuiltinGeneratorType[] = [
   'vortex',
   'clouds',
   'rays',
+  'colorWash',
+  'gradient',
+  'noise',
+  'checker',
+  'stripes',
+  'metaballs',
+  'lissajous',
+  'fire',
+  'rain',
+  'rings',
+  'moire',
+  'waveform',
+  'smoke',
+  'grid',
+  'ripple',
+  'dots',
+  'colorBars',
 ]
 
 export function isGenerativePlate(generator: BuiltinGeneratorType) {
@@ -644,6 +980,40 @@ function fragmentFor(generator: BuiltinGeneratorType) {
       return CLOUDS_FRAGMENT
     case 'rays':
       return RAYS_FRAGMENT
+    case 'colorWash':
+      return COLOR_WASH_FRAGMENT
+    case 'gradient':
+      return GRADIENT_FRAGMENT
+    case 'noise':
+      return NOISE_FRAGMENT
+    case 'checker':
+      return CHECKER_FRAGMENT
+    case 'stripes':
+      return STRIPES_FRAGMENT
+    case 'metaballs':
+      return METABALLS_FRAGMENT
+    case 'lissajous':
+      return LISSAJOUS_FRAGMENT
+    case 'fire':
+      return FIRE_FRAGMENT
+    case 'rain':
+      return RAIN_FRAGMENT
+    case 'rings':
+      return RINGS_FRAGMENT
+    case 'moire':
+      return MOIRE_FRAGMENT
+    case 'waveform':
+      return WAVEFORM_FRAGMENT
+    case 'smoke':
+      return SMOKE_FRAGMENT
+    case 'grid':
+      return GRID_FRAGMENT
+    case 'ripple':
+      return RIPPLE_FRAGMENT
+    case 'dots':
+      return DOTS_FRAGMENT
+    case 'colorBars':
+      return COLOR_BARS_FRAGMENT
     default:
       return FIELD_FRAGMENT
   }

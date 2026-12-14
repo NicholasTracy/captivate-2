@@ -70,6 +70,23 @@ export type BuiltinGeneratorType =
   | 'clouds'
   | 'rays'
   | 'text'
+  | 'colorWash'
+  | 'gradient'
+  | 'noise'
+  | 'checker'
+  | 'stripes'
+  | 'metaballs'
+  | 'lissajous'
+  | 'fire'
+  | 'rain'
+  | 'rings'
+  | 'moire'
+  | 'waveform'
+  | 'smoke'
+  | 'grid'
+  | 'ripple'
+  | 'dots'
+  | 'colorBars'
   | 'customModule'
 
 export type BuiltinEffectType =
@@ -99,6 +116,19 @@ export type BuiltinEffectType =
   | 'ascii'
   | 'rimLight'
   | 'stageLightMap'
+  | 'solarize'
+  | 'threshold'
+  | 'sharpen'
+  | 'emboss'
+  | 'tile'
+  | 'twirl'
+  | 'fisheye'
+  | 'kaleido'
+  | 'slice'
+  | 'vhs'
+  | 'duotone'
+  | 'contrast'
+  | 'saturation'
   | 'customModule'
 
 export type BuiltinEffectLinkSource =
@@ -136,6 +166,9 @@ export type BuiltinBlendMode =
   | 'overlay'
   | 'dodge'
   | 'dissolve'
+  | 'subtract'
+  | 'lighten'
+  | 'darken'
 
 export type BuiltinLayerSourceType =
   | 'procedural'
@@ -145,6 +178,8 @@ export type BuiltinLayerSourceType =
   | 'ndiStream'
   | 'usbCamera'
   | 'projectM'
+  | 'animatedImage'
+  | 'screenCapture'
 
 export type BuiltinMediaFitMode = 'fill' | 'object3d'
 
@@ -286,6 +321,23 @@ export const builtinGeneratorTypeList: BuiltinGeneratorType[] = [
   'clouds',
   'rays',
   'text',
+  'colorWash',
+  'gradient',
+  'noise',
+  'checker',
+  'stripes',
+  'metaballs',
+  'lissajous',
+  'fire',
+  'rain',
+  'rings',
+  'moire',
+  'waveform',
+  'smoke',
+  'grid',
+  'ripple',
+  'dots',
+  'colorBars',
   'customModule',
 ]
 
@@ -328,6 +380,23 @@ export const proceduralLayerControlSupport: Record<
   clouds: { density: true, speed: true, scale: true },
   rays: { density: true, speed: true, scale: true },
   text: { density: false, speed: false, scale: true },
+  colorWash: { density: true, speed: true, scale: true },
+  gradient: { density: true, speed: true, scale: true },
+  noise: { density: true, speed: true, scale: true },
+  checker: { density: true, speed: true, scale: true },
+  stripes: { density: true, speed: true, scale: true },
+  metaballs: { density: true, speed: true, scale: true },
+  lissajous: { density: true, speed: true, scale: true },
+  fire: { density: true, speed: true, scale: true },
+  rain: { density: true, speed: true, scale: true },
+  rings: { density: true, speed: true, scale: true },
+  moire: { density: true, speed: true, scale: true },
+  waveform: { density: true, speed: true, scale: true },
+  smoke: { density: true, speed: true, scale: true },
+  grid: { density: true, speed: true, scale: true },
+  ripple: { density: true, speed: true, scale: true },
+  dots: { density: true, speed: true, scale: true },
+  colorBars: { density: true, speed: true, scale: true },
   customModule: { density: true, speed: true, scale: true },
 }
 
@@ -366,6 +435,23 @@ export const builtinGeneratorDisplayName: Record<BuiltinGeneratorType, string> =
   clouds: 'Clouds',
   rays: 'Light Rays',
   text: 'Text',
+  colorWash: 'Color Wash',
+  gradient: 'Gradient',
+  noise: 'Noise',
+  checker: 'Checkerboard',
+  stripes: 'Stripes',
+  metaballs: 'Metaballs',
+  lissajous: 'Lissajous',
+  fire: 'Fire',
+  rain: 'Rain',
+  rings: 'Rings',
+  moire: 'Moire',
+  waveform: 'Waveform',
+  smoke: 'Smoke',
+  grid: 'Grid',
+  ripple: 'Ripple',
+  dots: 'Dots',
+  colorBars: 'Color Bars',
   customModule: 'Custom Module',
 }
 
@@ -389,6 +475,28 @@ export const builtinGeneratorGroups: {
       'fluid',
       'solid',
       'text',
+    ],
+  },
+  {
+    label: 'VJ Patterns',
+    types: [
+      'colorWash',
+      'gradient',
+      'noise',
+      'checker',
+      'stripes',
+      'metaballs',
+      'lissajous',
+      'fire',
+      'rain',
+      'rings',
+      'moire',
+      'waveform',
+      'smoke',
+      'grid',
+      'ripple',
+      'dots',
+      'colorBars',
     ],
   },
   {
@@ -444,6 +552,23 @@ export const generativeLayerHelp: Partial<Record<BuiltinGeneratorType, string>> 
   fluid: 'A body of water that sloshes in the frame. The beat drops into it and each hit spreads as ripples. Density is how many drops, Speed is the slosh, Scale is the wave size, Variety is how long the ripples last.',
   solid: 'A soft body held by springs. Variety is stiffness.',
   text: 'A text plate. Mix, color, and place it with the other layers.',
+  colorWash: 'A full-frame color bed. Hue follows the layer color. The beat lifts the level.',
+  gradient: 'A moving gradient. Variety turns it from linear to radial.',
+  noise: 'Video snow. Density is grain size. Speed changes how fast it flickers.',
+  checker: 'A checkerboard that scrolls and pulses on the beat. Density is cell count.',
+  stripes: 'Scrolling bars. Variety tilts them. Density is how many bars.',
+  metaballs: 'Soft blobs that merge. Density is how many blobs. The beat swells them.',
+  lissajous: 'A drawn XY figure. Variety changes the frequency ratio.',
+  fire: 'Rising flame. Density is detail. The beat flares the tips.',
+  rain: 'Falling streaks. Density is how many columns. Speed is the fall.',
+  rings: 'Concentric rings that travel outward. The beat launches a brighter ring.',
+  moire: 'Two grids that interfere. Variety offsets the second grid.',
+  waveform: 'A line across the frame that rides the beat and the speed.',
+  smoke: 'Drifting smoke. Density is the grain. Speed is the drift.',
+  grid: 'A flat grid. Density is cell count. The beat brightens the lines.',
+  ripple: 'Rings that leave the center. The beat starts a new ring.',
+  dots: 'A dot field. Density is spacing. Variety changes the dot size.',
+  colorBars: 'Color bars for alignment and looks. Speed scrolls them. The beat flashes the edges.',
   spheres: 'A glowing swarm. Speed orbits it. The beat swells each sphere.',
   cubes: 'A tumbling field of light cubes. Speed orbits and rolls them.',
   triangles: 'A swarm of glowing pyramids. Speed orbits them with the beat.',
@@ -481,6 +606,19 @@ export const builtinEffectTypeList: BuiltinEffectType[] = [
   'ascii',
   'rimLight',
   'stageLightMap',
+  'solarize',
+  'threshold',
+  'sharpen',
+  'emboss',
+  'tile',
+  'twirl',
+  'fisheye',
+  'kaleido',
+  'slice',
+  'vhs',
+  'duotone',
+  'contrast',
+  'saturation',
   'customModule',
 ]
 
@@ -511,6 +649,19 @@ export const builtinEffectDisplayName: Record<BuiltinEffectType, string> = {
   ascii: 'ASCII',
   rimLight: 'Rim Light (behind camera)',
   stageLightMap: 'Stage light map (DMX)',
+  solarize: 'Solarize',
+  threshold: 'Threshold',
+  sharpen: 'Sharpen',
+  emboss: 'Emboss',
+  tile: 'Tile',
+  twirl: 'Twirl',
+  fisheye: 'Fisheye',
+  kaleido: 'Kaleidoscope',
+  slice: 'Slice',
+  vhs: 'VHS',
+  duotone: 'Duotone',
+  contrast: 'Contrast',
+  saturation: 'Saturation',
   customModule: 'Custom Module',
 }
 
@@ -587,6 +738,9 @@ export const builtinBlendModeList: BuiltinBlendMode[] = [
   'overlay',
   'dodge',
   'dissolve',
+  'subtract',
+  'lighten',
+  'darken',
 ]
 
 export const builtinLayerSourceTypeList: BuiltinLayerSourceType[] = [
@@ -597,6 +751,8 @@ export const builtinLayerSourceTypeList: BuiltinLayerSourceType[] = [
   'ndiStream',
   'usbCamera',
   'projectM',
+  'animatedImage',
+  'screenCapture',
 ]
 
 export const builtinLayerSourceDisplayName: Record<BuiltinLayerSourceType, string> = {
@@ -607,6 +763,8 @@ export const builtinLayerSourceDisplayName: Record<BuiltinLayerSourceType, strin
   ndiStream: 'NDI Source',
   usbCamera: 'USB Camera',
   projectM: 'projectM Preset',
+  animatedImage: 'Animated Image',
+  screenCapture: 'Screen Capture',
 }
 
 export const builtinBlendDisplayName: Record<BuiltinBlendMode, string> = {
@@ -617,6 +775,9 @@ export const builtinBlendDisplayName: Record<BuiltinBlendMode, string> = {
   overlay: 'Overlay',
   dodge: 'Dodge',
   dissolve: 'Dissolve',
+  subtract: 'Subtract',
+  lighten: 'Lighten',
+  darken: 'Darken',
 }
 
 export const builtinTextFontList: BuiltinTextFont[] = [
@@ -782,7 +943,20 @@ export function createBuiltinEffect(type: BuiltinEffectType): BuiltinEffectItem 
           type === 'pixelate' ||
           type === 'radialBlur' ||
           type === 'edge' ||
-          type === 'beatFlash'
+          type === 'beatFlash' ||
+          type === 'solarize' ||
+          type === 'threshold' ||
+          type === 'sharpen' ||
+          type === 'emboss' ||
+          type === 'tile' ||
+          type === 'twirl' ||
+          type === 'fisheye' ||
+          type === 'kaleido' ||
+          type === 'slice' ||
+          type === 'vhs' ||
+          type === 'duotone' ||
+          type === 'contrast' ||
+          type === 'saturation'
         ? 0.45
         : type === 'rimLight'
         ? 0.7
@@ -1270,6 +1444,19 @@ export default class BuiltinVisualizer extends LayerBase {
       }
       if (runtimeLayer.media?.image && runtimeLayer.media.texture) {
         runtimeLayer.media.texture.needsUpdate = true
+        const canvas = runtimeLayer.scratch.animatedCanvas as HTMLCanvasElement | undefined
+        const ctx = canvas?.getContext('2d')
+        if (canvas && ctx && runtimeLayer.media.image.naturalWidth > 0) {
+          if (
+            canvas.width !== runtimeLayer.media.image.naturalWidth ||
+            canvas.height !== runtimeLayer.media.image.naturalHeight
+          ) {
+            canvas.width = runtimeLayer.media.image.naturalWidth
+            canvas.height = runtimeLayer.media.image.naturalHeight
+          }
+          ctx.clearRect(0, 0, canvas.width, canvas.height)
+          ctx.drawImage(runtimeLayer.media.image, 0, 0)
+        }
       }
       if (runtimeLayer.media?.projectM) {
         this.updateProjectMMediaBinding(runtimeLayer, res.audio)
@@ -1511,7 +1698,7 @@ export default class BuiltinVisualizer extends LayerBase {
         }
 
         if ('blending' in material) {
-          material.blending = mapBlendMode(layer.blend)
+          applyLayerBlend(material, layer.blend)
         }
 
         if (material instanceof THREE.ShaderMaterial && material.uniforms.uMix) {
@@ -1781,7 +1968,11 @@ export default class BuiltinVisualizer extends LayerBase {
     runtimeLayer.media = media
 
     const source = layer.source.trim()
-    if (layer.sourceType !== 'projectM' && source.length === 0) {
+    if (
+      layer.sourceType !== 'projectM' &&
+      layer.sourceType !== 'screenCapture' &&
+      source.length === 0
+    ) {
       return
     }
 
@@ -1843,6 +2034,61 @@ export default class BuiltinVisualizer extends LayerBase {
     }
 
     try {
+      if (layer.sourceType === 'screenCapture') {
+        if (
+          typeof navigator === 'undefined' ||
+          typeof navigator.mediaDevices?.getDisplayMedia !== 'function'
+        ) {
+          return
+        }
+        let stream: MediaStream
+        try {
+          stream = await navigator.mediaDevices.getDisplayMedia({
+            video: true,
+            audio: false,
+          })
+        } catch (err) {
+          runtimeLayer.scratch.captureFailed = true
+          console.error(`Screen capture failed`, err)
+          return
+        }
+        if (this.disposed || runtimeLayer.media !== media) {
+          stream.getTracks().forEach((track) => track.stop())
+          return
+        }
+        const video = document.createElement('video')
+        video.muted = true
+        video.playsInline = true
+        video.srcObject = stream
+        await video.play()
+        if (this.disposed || runtimeLayer.media !== media) {
+          stream.getTracks().forEach((track) => track.stop())
+          video.srcObject = null
+          return
+        }
+        const texture = new THREE.VideoTexture(video)
+        texture.minFilter = THREE.LinearFilter
+        texture.magFilter = THREE.LinearFilter
+        texture.generateMipmaps = false
+        media.video = video
+        media.texture = texture
+        runtimeLayer.scratch.captureStream = stream
+        this.applyLayerTexture(runtimeLayer, texture)
+        return
+      }
+      if (layer.sourceType === 'animatedImage') {
+        const loaded = await loadAnimatedImage(normalizeMediaUrl(target))
+        if (this.disposed || runtimeLayer.media !== media) {
+          loaded.image.remove()
+          loaded.texture.dispose()
+          return
+        }
+        media.image = loaded.image
+        media.texture = loaded.texture
+        runtimeLayer.scratch.animatedCanvas = loaded.canvas
+        this.applyLayerTexture(runtimeLayer, loaded.texture)
+        return
+      }
       if (isMjpegRelayUrl(target)) {
         await this.loadMjpegTexture(media, target)
         if (media.texture) {
@@ -2330,12 +2576,19 @@ export default class BuiltinVisualizer extends LayerBase {
       media.texture.dispose()
       media.texture = null
     }
+    const captureStream = runtimeLayer.scratch.captureStream as MediaStream | undefined
+    if (captureStream) {
+      captureStream.getTracks().forEach((track) => track.stop())
+      runtimeLayer.scratch.captureStream = undefined
+    }
     if (media.video) {
+      media.video.srcObject = null
       releaseVideo(media.video)
       media.video = null
     }
     if (media.image) {
       media.image.src = ''
+      media.image.remove()
       media.image = null
     }
     if (media.imageBitmap) {
@@ -2978,12 +3231,17 @@ function isVisBackdropSrc(sourceType: BuiltinLayerSourceType) {
     sourceType === 'projectM' ||
     sourceType === 'ndiStream' ||
     sourceType === 'rtspStream' ||
-    sourceType === 'usbCamera'
+    sourceType === 'usbCamera' ||
+    sourceType === 'screenCapture'
   )
 }
 
 export function isMediaFileSourceType(sourceType: BuiltinLayerSourceType) {
-  return sourceType === 'imageFile' || sourceType === 'videoFile'
+  return (
+    sourceType === 'imageFile' ||
+    sourceType === 'videoFile' ||
+    sourceType === 'animatedImage'
+  )
 }
 
 export function layerUsesVisBackdropLayout(layer: {
@@ -4108,7 +4366,24 @@ function buildLayerGeometry(layer: BuiltinLayerItem, index: number): RuntimeLaye
     case 'clouds':
     case 'rays':
     case 'fluid':
-    case 'solid': {
+    case 'solid':
+    case 'colorWash':
+    case 'gradient':
+    case 'noise':
+    case 'checker':
+    case 'stripes':
+    case 'metaballs':
+    case 'lissajous':
+    case 'fire':
+    case 'rain':
+    case 'rings':
+    case 'moire':
+    case 'waveform':
+    case 'smoke':
+    case 'grid':
+    case 'ripple':
+    case 'dots':
+    case 'colorBars': {
       const material = createGenerativeMaterial(layer.generator)
       materials.push(material)
       const mesh = new THREE.Mesh(createGenerativePlate(), material)
@@ -4603,7 +4878,32 @@ function mapBlendMode(mode: BuiltinBlendMode) {
   if (mode === 'multiply' || mode === 'overlay') {
     return THREE.MultiplyBlending
   }
+  if (mode === 'subtract') {
+    return THREE.SubtractiveBlending
+  }
+  if (mode === 'lighten' || mode === 'darken') {
+    return THREE.CustomBlending
+  }
   return THREE.NormalBlending
+}
+
+function applyLayerBlend(material: THREE.Material, mode: BuiltinBlendMode) {
+  material.blending = mapBlendMode(mode)
+  material.blendEquation = THREE.AddEquation
+  material.blendSrc = THREE.SrcAlphaFactor
+  material.blendDst = THREE.OneMinusSrcAlphaFactor
+  material.blendSrcAlpha = null
+  material.blendDstAlpha = null
+  material.blendEquationAlpha = null
+  if (mode === 'lighten') {
+    material.blendEquation = THREE.MaxEquation
+    material.blendSrc = THREE.OneFactor
+    material.blendDst = THREE.OneFactor
+  } else if (mode === 'darken') {
+    material.blendEquation = THREE.MinEquation
+    material.blendSrc = THREE.OneFactor
+    material.blendDst = THREE.OneFactor
+  }
 }
 
 function isQuantitySensitiveGenerator(generator: BuiltinGeneratorType) {
@@ -6095,13 +6395,21 @@ function layerMediaReady(runtimeLayer: RuntimeLayer): boolean {
   }
 
   const source = layer.source.trim()
-  if (layer.sourceType !== 'projectM' && source.length === 0) {
+  if (
+    layer.sourceType !== 'projectM' &&
+    layer.sourceType !== 'screenCapture' &&
+    source.length === 0
+  ) {
     return true
   }
 
   const media = runtimeLayer.media
   if (!media) {
     return false
+  }
+
+  if (runtimeLayer.scratch.captureFailed === true) {
+    return true
   }
 
   if (layer.sourceType === 'projectM') {
@@ -6125,6 +6433,32 @@ function layerMediaReady(runtimeLayer: RuntimeLayer): boolean {
   }
 
   return texHasDims(media.texture)
+}
+
+async function loadAnimatedImage(src: string) {
+  const image = new Image()
+  image.crossOrigin = 'anonymous'
+  image.src = src
+  await image.decode()
+  image.style.position = 'fixed'
+  image.style.left = '-10000px'
+  image.style.top = '0'
+  image.style.width = `${Math.max(1, image.naturalWidth)}px`
+  image.style.height = `${Math.max(1, image.naturalHeight)}px`
+  image.setAttribute('aria-hidden', 'true')
+  document.body.appendChild(image)
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, image.naturalWidth)
+  canvas.height = Math.max(1, image.naturalHeight)
+  const ctx = canvas.getContext('2d')
+  ctx?.drawImage(image, 0, 0)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.minFilter = THREE.LinearFilter
+  texture.magFilter = THREE.LinearFilter
+  texture.generateMipmaps = false
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.needsUpdate = true
+  return { image, canvas, texture }
 }
 
 function normalizeMediaUrl(input: string) {
@@ -6284,6 +6618,19 @@ function createEmptyEffectAmountMap(): Record<BuiltinResolvedEffectType, number>
     ascii: 0,
     rimLight: 0,
     stageLightMap: 0,
+    solarize: 0,
+    threshold: 0,
+    sharpen: 0,
+    emboss: 0,
+    tile: 0,
+    twirl: 0,
+    fisheye: 0,
+    kaleido: 0,
+    slice: 0,
+    vhs: 0,
+    duotone: 0,
+    contrast: 0,
+    saturation: 0,
   }
 }
 

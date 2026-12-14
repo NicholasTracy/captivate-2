@@ -81,6 +81,19 @@ uniform float mirrorAmount;
 uniform float hueAmount;
 uniform float strobeAmount;
 uniform float rimAmount;
+uniform float solarizeAmount;
+uniform float thresholdAmount;
+uniform float sharpenAmount;
+uniform float embossAmount;
+uniform float tileAmount;
+uniform float twirlAmount;
+uniform float fisheyeAmount;
+uniform float kaleidoAmount;
+uniform float sliceAmount;
+uniform float vhsAmount;
+uniform float duotoneAmount;
+uniform float contrastAmount;
+uniform float saturationAmount;
 varying vec2 vUv;
 
 float hash(vec2 p) {
@@ -170,6 +183,38 @@ vec3 hueRotate(vec3 color, float angle) {
 
 void main() {
   vec2 uv = vUv;
+  if (tileAmount > 0.001) {
+    float tiles = mix(1.0, 5.0, clamp(tileAmount, 0.0, 1.0));
+    uv = fract(uv * tiles);
+  }
+  if (twirlAmount > 0.001) {
+    vec2 p = uv - 0.5;
+    float r = length(p);
+    float ang = atan(p.y, p.x) + twirlAmount * (1.0 - smoothstep(0.0, 0.7, r)) * 3.2;
+    uv = clamp(vec2(cos(ang), sin(ang)) * r + 0.5, 0.0, 1.0);
+  }
+  if (fisheyeAmount > 0.001) {
+    vec2 p = uv - 0.5;
+    float r = length(p);
+    float bend = 1.0 + fisheyeAmount * r * r * 1.8;
+    uv = clamp(p / bend + 0.5, 0.0, 1.0);
+  }
+  if (kaleidoAmount > 0.001) {
+    vec2 p = uv - 0.5;
+    float sides = mix(3.0, 10.0, clamp(kaleidoAmount, 0.0, 1.0));
+    float slice = 6.2831853 / sides;
+    float ang = atan(p.y, p.x);
+    ang = abs(mod(ang, slice) - slice * 0.5);
+    float r = length(p);
+    vec2 folded = vec2(cos(ang), sin(ang)) * r + 0.5;
+    uv = mix(uv, clamp(folded, 0.0, 1.0), clamp(kaleidoAmount, 0.0, 1.0));
+  }
+  if (sliceAmount > 0.001) {
+    float rows = mix(8.0, 36.0, clamp(sliceAmount, 0.0, 1.0));
+    float row = floor(uv.y * rows);
+    float shift = (hash(vec2(row, floor(timeSec * 8.0))) - 0.5) * sliceAmount * 0.35;
+    uv.x = fract(uv.x + shift);
+  }
   float mirror = clamp(mirrorAmount, 0.0, 1.0);
   if (mirror > 0.001) {
     float xFolds = mix(1.0, 2.0, mirror);
@@ -367,6 +412,68 @@ void main() {
     result.rgb += rim * rimAmount * vec3(0.72, 0.86, 1.0);
   }
 
+  if (sharpenAmount > 0.001) {
+    vec3 blur = (
+      blendAt(clamp(uv + vec2(0.003, 0.0), 0.0, 1.0)).rgb +
+      blendAt(clamp(uv - vec2(0.003, 0.0), 0.0, 1.0)).rgb +
+      blendAt(clamp(uv + vec2(0.0, 0.003), 0.0, 1.0)).rgb +
+      blendAt(clamp(uv - vec2(0.0, 0.003), 0.0, 1.0)).rgb
+    ) * 0.25;
+    result.rgb = mix(result.rgb, result.rgb + (result.rgb - blur) * 1.8, clamp(sharpenAmount, 0.0, 1.0));
+  }
+
+  if (embossAmount > 0.001) {
+    vec3 luma = vec3(0.299, 0.587, 0.114);
+    float a = dot(blendAt(clamp(uv + vec2(-0.003, -0.003), 0.0, 1.0)).rgb, luma);
+    float b = dot(blendAt(clamp(uv + vec2(0.003, 0.003), 0.0, 1.0)).rgb, luma);
+    vec3 emb = vec3(0.5 + (a - b) * 2.4);
+    result.rgb = mix(result.rgb, emb, clamp(embossAmount, 0.0, 1.0));
+  }
+
+  if (solarizeAmount > 0.001) {
+    vec3 solar = mix(result.rgb, vec3(1.0) - result.rgb, step(vec3(0.5), result.rgb));
+    result.rgb = mix(result.rgb, solar, clamp(solarizeAmount, 0.0, 1.0));
+  }
+
+  if (thresholdAmount > 0.001) {
+    float luma = dot(result.rgb, vec3(0.299, 0.587, 0.114));
+    float cut = mix(0.25, 0.75, clamp(thresholdAmount, 0.0, 1.0));
+    vec3 binary = vec3(step(cut, luma));
+    result.rgb = mix(result.rgb, binary, clamp(thresholdAmount, 0.0, 1.0));
+  }
+
+  if (contrastAmount > 0.001) {
+    float gain = mix(1.0, 2.4, clamp(contrastAmount, 0.0, 1.0));
+    result.rgb = clamp((result.rgb - 0.5) * gain + 0.5, 0.0, 1.0);
+  }
+
+  if (saturationAmount > 0.001) {
+    float luma = dot(result.rgb, vec3(0.299, 0.587, 0.114));
+    float sat = mix(1.0, 2.2, clamp(saturationAmount, 0.0, 1.0));
+    vec3 boosted = mix(vec3(luma), result.rgb, sat);
+    result.rgb = mix(result.rgb, boosted, clamp(saturationAmount, 0.0, 1.0));
+  }
+
+  if (duotoneAmount > 0.001) {
+    float luma = dot(result.rgb, vec3(0.299, 0.587, 0.114));
+    vec3 tone = mix(vec3(0.05, 0.02, 0.12), vec3(1.0, 0.72, 0.28), luma);
+    result.rgb = mix(result.rgb, tone, clamp(duotoneAmount, 0.0, 1.0));
+  }
+
+  if (vhsAmount > 0.001) {
+    float wobble = sin(uv.y * 80.0 + timeSec * 9.0) * vhsAmount * 0.012;
+    vec3 tape = vec3(
+      blendAt(clamp(uv + vec2(wobble + vhsAmount * 0.008, 0.0), 0.0, 1.0)).r,
+      result.g,
+      blendAt(clamp(uv - vec2(wobble, 0.0), 0.0, 1.0)).b
+    );
+    float scan = step(0.5, fract(uv.y * 140.0 + timeSec * 2.0));
+    tape *= 1.0 - scan * vhsAmount * 0.25;
+    float snow = hash(vec2(uv.x * 90.0, floor(timeSec * 18.0) + uv.y * 40.0));
+    tape = mix(tape, vec3(snow), vhsAmount * 0.08);
+    result.rgb = mix(result.rgb, tape, clamp(vhsAmount, 0.0, 1.0));
+  }
+
   result.rgb = clamp(result.rgb, 0.0, 1.0);
   result.rgb = mix(result.rgb, vec3(1.0) - result.rgb, clamp(negativeAmount, 0.0, 1.0));
   gl_FragColor = result;
@@ -454,6 +561,19 @@ export default class VisualizerManager {
         hueAmount: { value: 0 },
         strobeAmount: { value: 0 },
         rimAmount: { value: 0 },
+        solarizeAmount: { value: 0 },
+        thresholdAmount: { value: 0 },
+        sharpenAmount: { value: 0 },
+        embossAmount: { value: 0 },
+        tileAmount: { value: 0 },
+        twirlAmount: { value: 0 },
+        fisheyeAmount: { value: 0 },
+        kaleidoAmount: { value: 0 },
+        sliceAmount: { value: 0 },
+        vhsAmount: { value: 0 },
+        duotoneAmount: { value: 0 },
+        contrastAmount: { value: 0 },
+        saturationAmount: { value: 0 },
       },
       vertexShader: compositeVertexShader,
       fragmentShader: compositeFragmentShader,
@@ -885,6 +1005,19 @@ export default class VisualizerManager {
       hueShift: number
       strobe: number
       rimLight: number
+      solarize: number
+      threshold: number
+      sharpen: number
+      emboss: number
+      tile: number
+      twirl: number
+      fisheye: number
+      kaleido: number
+      slice: number
+      vhs: number
+      duotone: number
+      contrast: number
+      saturation: number
     },
     beatTime: number,
     beatPulse: number,
@@ -925,6 +1058,19 @@ export default class VisualizerManager {
     this.compositeMaterial.uniforms.hueAmount.value = overlayFx.hueShift
     this.compositeMaterial.uniforms.strobeAmount.value = overlayFx.strobe
     this.compositeMaterial.uniforms.rimAmount.value = overlayFx.rimLight
+    this.compositeMaterial.uniforms.solarizeAmount.value = overlayFx.solarize
+    this.compositeMaterial.uniforms.thresholdAmount.value = overlayFx.threshold
+    this.compositeMaterial.uniforms.sharpenAmount.value = overlayFx.sharpen
+    this.compositeMaterial.uniforms.embossAmount.value = overlayFx.emboss
+    this.compositeMaterial.uniforms.tileAmount.value = overlayFx.tile
+    this.compositeMaterial.uniforms.twirlAmount.value = overlayFx.twirl
+    this.compositeMaterial.uniforms.fisheyeAmount.value = overlayFx.fisheye
+    this.compositeMaterial.uniforms.kaleidoAmount.value = overlayFx.kaleido
+    this.compositeMaterial.uniforms.sliceAmount.value = overlayFx.slice
+    this.compositeMaterial.uniforms.vhsAmount.value = overlayFx.vhs
+    this.compositeMaterial.uniforms.duotoneAmount.value = overlayFx.duotone
+    this.compositeMaterial.uniforms.contrastAmount.value = overlayFx.contrast
+    this.compositeMaterial.uniforms.saturationAmount.value = overlayFx.saturation
 
     if (overlayFx.afterImage > 0.001 && this.feedbackWrite !== null) {
       this.renderer.setRenderTarget(this.feedbackWrite)
@@ -1149,6 +1295,19 @@ export default class VisualizerManager {
         hueShift: 0,
         strobe: 0,
         rimLight: 0,
+        solarize: 0,
+        threshold: 0,
+        sharpen: 0,
+        emboss: 0,
+        tile: 0,
+        twirl: 0,
+        fisheye: 0,
+        kaleido: 0,
+        slice: 0,
+        vhs: 0,
+        duotone: 0,
+        contrast: 0,
+        saturation: 0,
       }
     }
 
@@ -1172,6 +1331,19 @@ export default class VisualizerManager {
     let hueShift = 0
     let strobe = 0
     let rimLight = 0
+    let solarize = 0
+    let threshold = 0
+    let sharpen = 0
+    let emboss = 0
+    let tile = 0
+    let twirl = 0
+    let fisheye = 0
+    let kaleido = 0
+    let slice = 0
+    let vhs = 0
+    let duotone = 0
+    let contrast = 0
+    let saturation = 0
     for (const effect of layerConfig.builtin.effects) {
       if (!effect.enabled) continue
       const linkValue = getBuiltinEffectLinkValue(effect.linkSource, params)
@@ -1216,6 +1388,32 @@ export default class VisualizerManager {
         strobe += weighted
       } else if (effect.type === 'rimLight') {
         rimLight += weighted
+      } else if (effect.type === 'solarize') {
+        solarize += weighted
+      } else if (effect.type === 'threshold') {
+        threshold += weighted
+      } else if (effect.type === 'sharpen') {
+        sharpen += weighted
+      } else if (effect.type === 'emboss') {
+        emboss += weighted
+      } else if (effect.type === 'tile') {
+        tile += weighted
+      } else if (effect.type === 'twirl') {
+        twirl += weighted
+      } else if (effect.type === 'fisheye') {
+        fisheye += weighted
+      } else if (effect.type === 'kaleido') {
+        kaleido += weighted
+      } else if (effect.type === 'slice') {
+        slice += weighted
+      } else if (effect.type === 'vhs') {
+        vhs += weighted
+      } else if (effect.type === 'duotone') {
+        duotone += weighted
+      } else if (effect.type === 'contrast') {
+        contrast += weighted
+      } else if (effect.type === 'saturation') {
+        saturation += weighted
       }
     }
 
@@ -1240,6 +1438,19 @@ export default class VisualizerManager {
       hueShift: Math.min(1, Math.max(0, hueShift)),
       strobe: Math.min(1, Math.max(0, strobe)),
       rimLight: Math.min(1, Math.max(0, rimLight)),
+      solarize: Math.min(1, Math.max(0, solarize)),
+      threshold: Math.min(1, Math.max(0, threshold)),
+      sharpen: Math.min(1, Math.max(0, sharpen)),
+      emboss: Math.min(1, Math.max(0, emboss)),
+      tile: Math.min(1, Math.max(0, tile)),
+      twirl: Math.min(1, Math.max(0, twirl)),
+      fisheye: Math.min(1, Math.max(0, fisheye)),
+      kaleido: Math.min(1, Math.max(0, kaleido)),
+      slice: Math.min(1, Math.max(0, slice)),
+      vhs: Math.min(1, Math.max(0, vhs)),
+      duotone: Math.min(1, Math.max(0, duotone)),
+      contrast: Math.min(1, Math.max(0, contrast)),
+      saturation: Math.min(1, Math.max(0, saturation)),
     }
   }
 }

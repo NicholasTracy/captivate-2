@@ -98,6 +98,23 @@ const generativeAddOrder: BuiltinGeneratorType[] = [
   'fluid',
   'solid',
   'text',
+  'colorWash',
+  'gradient',
+  'noise',
+  'checker',
+  'stripes',
+  'metaballs',
+  'lissajous',
+  'fire',
+  'rain',
+  'rings',
+  'moire',
+  'waveform',
+  'smoke',
+  'grid',
+  'ripple',
+  'dots',
+  'colorBars',
 ]
 const effectCreateTypes = builtinEffectTypeList.filter(
   (type) => type !== 'customModule'
@@ -1277,6 +1294,10 @@ export default function BuiltinVisualizerEditor({ config, onChange }: Props) {
                             ? 'rtsp://...'
                             : layer.sourceType === 'videoFile'
                             ? 'Local video path or URL'
+                            : layer.sourceType === 'animatedImage'
+                            ? 'Local GIF, WebP, or APNG path'
+                            : layer.sourceType === 'screenCapture'
+                            ? 'Leave blank to capture the screen'
                             : 'Local image path or URL'
                         }
                       />
@@ -1330,7 +1351,8 @@ export default function BuiltinVisualizerEditor({ config, onChange }: Props) {
                         </SmallButton>
                       )}
                       {(layer.sourceType === 'imageFile' ||
-                        layer.sourceType === 'videoFile') && (
+                        layer.sourceType === 'videoFile' ||
+                        layer.sourceType === 'animatedImage') && (
                         <SmallButton
                           onClick={() =>
                             void browseMediaFile(layer.sourceType, (value) =>
@@ -1419,7 +1441,8 @@ export default function BuiltinVisualizerEditor({ config, onChange }: Props) {
                   layer.sourceType !== 'projectM' &&
                   layer.sourceType !== 'ndiStream' &&
                   layer.sourceType !== 'rtspStream' &&
-                  layer.sourceType !== 'usbCamera' && (
+                  layer.sourceType !== 'usbCamera' &&
+                  layer.sourceType !== 'screenCapture' && (
                   <FieldRow>
                     <Label>Fit</Label>
                     <Select
@@ -2326,6 +2349,13 @@ async function browseMediaFile(
           {
             name: 'Images',
             extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'],
+          },
+        ]
+      : sourceType === 'animatedImage'
+      ? [
+          {
+            name: 'Animated Images',
+            extensions: ['gif', 'webp', 'apng', 'png'],
           },
         ]
       : sourceType === 'projectM'

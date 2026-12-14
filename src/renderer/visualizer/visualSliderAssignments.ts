@@ -110,6 +110,10 @@ export function sumBuiltinVisSliders(
         ? 'NDI'
         : layer.sourceType === 'usbCamera'
         ? 'USB'
+        : layer.sourceType === 'animatedImage'
+        ? 'Animated Image'
+        : layer.sourceType === 'screenCapture'
+        ? 'Screen'
         : 'RTSP'
     const prefix = `Layer ${i + 1} ${layerName}`
     const linkKeys: LayerLinkKey[] = [
