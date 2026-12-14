@@ -63,6 +63,7 @@ import {
   type AutoSaveRestoreStatus,
   setFileAutosaveEnabled,
   flushAutoSaveForQuit,
+  restoreAudioInputFromProjectIfNewer,
 } from './autosave'
 import { loadFixtureLibraryFromDefaultPath, getDefaultFixtureLibraryPath } from './autosave'
 import { getUndoGroup, undoAction, redoAction } from './controls/UndoRedo'
@@ -1079,6 +1080,9 @@ void fetchAppSettings().then((settings) => {
       settings.lastProjectFilePath,
       settings.lastFixtureLibraryFilePath
     )
+    if (pageFromLocation === null) {
+      void restoreAudioInputFromProjectIfNewer(settings.lastProjectFilePath)
+    }
   }
 })
 _telemetry.start()

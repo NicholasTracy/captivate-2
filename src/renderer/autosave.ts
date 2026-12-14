@@ -233,6 +233,9 @@ async function flushFileAutosave() {
       fixturePath,
       'autosave'
     )
+    // File autosave pauses the periodic startup snapshot. Keep that snapshot
+    // current so a restart restores the latest audio input and capture state.
+    autoSavedVal?.flush()
     lastFileAutosaveFingerprint = snapshot
   } catch {
     // Background autosave failures are logged in writeWorkspaceFilesSilent.
@@ -350,6 +353,95 @@ export const autoSave = (reduxStore: ReduxStore) => {
 
 export function getAutoSaveRestoreStatus() {
   return lastRestoreStatus
+}
+
+function readStartupSnapshotTimeMs(): number | null {
+  try {
+    const raw = localStorage.getItem('state-cache-0')
+    if (raw === null) {
+      return null
+    }
+    const parsed = JSON.parse(raw) as { dateStamp?: unknown; data?: { savedAt?: unknown } }
+    const dateStamp = Number(parsed.dateStamp)
+    if (Number.isFinite(dateStamp) && dateStamp > 0) {
+      return dateStamp
+    }
+    const savedAt = Number(parsed.data?.savedAt)
+    return Number.isFinite(savedAt) && savedAt > 0 ? savedAt : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * File autosave keeps the project file current, while startup restores the
+ * local snapshot. When that snapshot is older, reapply the project's audio
+ * input settings so capture stays enabled on the source that was last used.
+ */
+export async function restoreAudioInputFromProjectIfNewer(
+  projectFilePath: string
+): Promise<boolean> {
+  const { readTextFile } = await import('./project/fileIO')
+  const { parseProjectSaveFromJson } = await import('./menu/SaveLoad')
+  const { setAudioInputSettings } = await import('./redux/controlSlice')
+  const { normalizeAudioInputSettings } = await import('../shared/audioEngine')
+
+  let serialized = ''
+  try {
+    serialized = await readTextFile(projectFilePath)
+  } catch {
+    return false
+  }
+  if (serialized.trim().length === 0) {
+    return false
+  }
+
+  let savedAt = 0
+  let audioInput: unknown = null
+  try {
+    const parsed = JSON.parse(serialized) as {
+      savedAt?: unknown
+      state?: {
+        device?: {
+          connectionSettings?: {
+            audioInput?: unknown
+          }
+        }
+      }
+    }
+    savedAt = Number(parsed.savedAt)
+    audioInput = parsed.state?.device?.connectionSettings?.audioInput ?? null
+  } catch {
+    return false
+  }
+  if (audioInput === null || typeof audioInput !== 'object') {
+    return false
+  }
+
+  const snapshotTime = readStartupSnapshotTimeMs()
+  if (
+    snapshotTime !== null &&
+    Number.isFinite(savedAt) &&
+    savedAt > 0 &&
+    savedAt <= snapshotTime
+  ) {
+    return false
+  }
+
+  // Parse once so an incompatible project is left untouched.
+  try {
+    parseProjectSaveFromJson(serialized, projectFilePath)
+  } catch {
+    return false
+  }
+
+  store.dispatch(
+    setAudioInputSettings(
+      normalizeAudioInputSettings(audioInput as Partial<import('../shared/audioEngine').AudioInputSettings>)
+    )
+  )
+  autoSavedVal?.flush()
+  return true
 }
 
 export type QuitFlushResult = 'ok' | 'timeout' | 'error'

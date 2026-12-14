@@ -1452,6 +1452,8 @@ const scenesSlice = createSlice({
       midiActions.setSacnPriority(state.device, action),
     setSacnUniverseRoute: (state, action) =>
       midiActions.setSacnUniverseRoute(state.device, action),
+    setAudioInputSettings: (state, action) =>
+      midiActions.setAudioInputSettings(state.device, action),
     setAudioInputEnabled: (state, action) =>
       midiActions.setAudioInputEnabled(state.device, action),
     setAudioInputDeviceId: (state, action) =>
@@ -1667,6 +1669,7 @@ export const {
   setSacnEnabled,
   setSacnPriority,
   setSacnUniverseRoute,
+  setAudioInputSettings,
   setAudioInputEnabled,
   setAudioInputDeviceId,
   setAudioInputGain,

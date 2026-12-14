@@ -898,6 +898,12 @@ export const midiActions = {
       state.connectionSettings.artNetIpByUniverse[universe] = ip
     }
   },
+  setAudioInputSettings: (
+    state: DeviceState,
+    { payload }: PayloadAction<Partial<AudioInputSettings>>
+  ) => {
+    state.connectionSettings.audioInput = normalizeAudioInputSettings(payload)
+  },
   setAudioInputEnabled: (
     state: DeviceState,
     { payload }: PayloadAction<boolean>
