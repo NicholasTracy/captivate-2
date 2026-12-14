@@ -26,7 +26,7 @@ Captivate 2 builds on the original [Captivate](https://github.com/spensbot/capti
 
 - **DMX lighting** — fixture library, community online fixtures (QLC+, Open Fixture Library, Captivate library), import/export, multi-universe USB and Art-Net, spatial fixture layout
 - **Synth-style control** — LFOs, modulation, pads, randomizers, [MIDI / OSC / Link show control](docs/show-control.md)
-- **Visuals** — built-in visualizers and effects, synced to the active light scene
+- **Visuals** — built-in visualizers and effects ([visual scenes](docs/visual-scenes.md))
 - **Multi-window UI** — detached pages for mixer, 3D lighting preview, and more
 - **Ableton Link** — BPM and phase sync with [supported apps](https://www.ableton.com/en/link/products/)
 - **LAN remote** — optional browser UI for scenes, modulation, and mixer ([docs](docs/remote-control.md))
@@ -76,6 +76,8 @@ More walkthroughs: **[Wiki](https://github.com/NicholasTracy/captivate-2/wiki)**
 **[OSC mapping](docs/osc-mapping.md)** — OSC listen/learn and `/captivate` auto-publish namespace.
 
 **[Scene generation](docs/scene-generation.md)** — Extras → Generate Scenes…, rig profiling, and what is replaced vs preserved.
+
+**[Visual scenes](docs/visual-scenes.md)** — starter VJ looks, full-frame generators, effect amounts, and scene transitions.
 
 ## Download
 
@@ -172,6 +174,7 @@ macOS packaging keeps per-arch natives (koffi, usb/serialport, lipo’d node-gyp
 - [MIDI and keyboard mapping](docs/midi-mapping.md)
 - [OSC mapping](docs/osc-mapping.md)
 - [Scene generation](docs/scene-generation.md)
+- [Visual scenes](docs/visual-scenes.md)
 - [macOS packaging and native modules](docs/macos-packaging-natives.md)
 
 ---
