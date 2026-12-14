@@ -1980,18 +1980,12 @@ function Lighting3DViewport({
       if (cancelled || frameHandle !== null) {
         return
       }
-      frameHandle = requestAnimationFrame(frame)
+      frameHandle = window.setTimeout(frame, 16) as unknown as number
     }
     const frame = () => {
       frameHandle = null
       const frameStartedAt = performance.now()
       if (cancelled) return
-      if (document.visibilityState !== 'visible') {
-        // Keep timers stable while hidden/minimized without burning render CPU.
-        clock.getDelta()
-        queueNextFrame()
-        return
-      }
       try {
         const delta = Math.min(0.05, clock.getDelta())
         const nowMs = performance.now()
@@ -2242,13 +2236,13 @@ function Lighting3DViewport({
       if (cancelled) {
         return
       }
-      if (document.visibilityState === 'visible') {
-        clock.getDelta()
-        queueNextFrame()
-      } else if (frameHandle !== null) {
+      if (frameHandle !== null) {
         cancelAnimationFrame(frameHandle)
+        window.clearTimeout(frameHandle)
         frameHandle = null
       }
+      clock.getDelta()
+      queueNextFrame()
     }
 
     document.addEventListener('visibilitychange', handleVisibilityChange)
@@ -2259,6 +2253,7 @@ function Lighting3DViewport({
       document.removeEventListener('visibilitychange', handleVisibilityChange)
       if (frameHandle !== null) {
         cancelAnimationFrame(frameHandle)
+        window.clearTimeout(frameHandle)
         frameHandle = null
       }
       resizeObserver.disconnect()

@@ -49,7 +49,7 @@ import {
 
 interface VisualizerProps {
   viewportOnly?: boolean
-  /** Keep drawing when this window is unfocused so preview frames keep going out. */
+  /** Kept for callers that already ask the preview to paint while hidden. */
   paintWhenHidden?: boolean
   /** JPEG this canvas for the other screen and the outgoing stream. */
   publishPreview?: boolean
@@ -364,7 +364,6 @@ const showLaserOutput = false
 
 export default function Visualizer({
   viewportOnly = false,
-  paintWhenHidden = false,
   publishPreview = false,
 }: VisualizerProps) {
   const dispatch = useDispatch()
@@ -388,8 +387,6 @@ export default function Visualizer({
   const mappingGpuRef = useRef<ProjectionMappingGpuCompositor | null>(null)
   const [gpuMappingActive, setGpuMappingActive] = useState(false)
   const dt = useRef<number>(60)
-  const paintWhenHiddenRef = useRef(viewportOnly || paintWhenHidden)
-  paintWhenHiddenRef.current = viewportOnly || paintWhenHidden
   const publishPreviewRef = useRef(publishPreview)
   publishPreviewRef.current = publishPreview
   const previewDemandRef = useRef(false)
@@ -1070,16 +1067,12 @@ export default function Visualizer({
     const resize = () => applyOutputSize()
     const schedule = () => {
       if (disposed || frameHandle !== null) return
-      const hidden = document.visibilityState !== 'visible'
-      if (hidden && paintWhenHiddenRef.current) {
-        // rAF is paused for unfocused windows. A timer keeps the preview
-        // painting so its picture can keep feeding the other screen and stream.
-        frameHandle = window.setTimeout(() => {
-          animate()
-        }, 16) as unknown as number
-        return
-      }
-      frameHandle = requestAnimationFrame(animate)
+      // requestAnimationFrame pauses when the window is hidden or minimized,
+      // and Chromium can leave visibilityState as visible in that state.
+      // A timer keeps frames going regardless of focus.
+      frameHandle = window.setTimeout(() => {
+        animate()
+      }, 16) as unknown as number
     }
     const cancel = () => {
       if (frameHandle === null) return
@@ -1134,12 +1127,6 @@ export default function Visualizer({
     const animate = () => {
       frameHandle = null
       if (disposed) return
-      if (
-        document.visibilityState !== 'visible' &&
-        !paintWhenHiddenRef.current
-      ) {
-        return
-      }
       const now = performance.now()
       if (lastUpdateTime === null) lastUpdateTime = now
       const elapsed = now - lastUpdateTime
@@ -1302,13 +1289,10 @@ export default function Visualizer({
     }
 
     const onVisibility = () => {
-      if (document.visibilityState === 'visible' || paintWhenHiddenRef.current) {
-        lastUpdateTime = null
-        lastFpsCommitRef.current = 0
-        schedule()
-      } else {
-        cancel()
-      }
+      cancel()
+      lastUpdateTime = null
+      lastFpsCommitRef.current = 0
+      schedule()
     }
 
     const observer = new ResizeObserver(resize)
@@ -1380,9 +1364,15 @@ export default function Visualizer({
     const useGpu = gpu !== null && gpu.ok
     setGpuMappingActive(useGpu)
 
+    const scheduleDraw = () => {
+      if (disposed || frameHandle !== null) return
+      frameHandle = window.setTimeout(() => {
+        draw()
+      }, 16) as unknown as number
+    }
     const draw = () => {
       frameHandle = null
-      if (disposed || document.visibilityState !== 'visible') return
+      if (disposed) return
       const source = frameSnapshotRef.current ?? sourceCanvasRef.current
       if (source !== null && source.width > 0 && source.height > 0) {
         if (useGpu && gpu !== null) {
@@ -1416,12 +1406,25 @@ export default function Visualizer({
           }
         }
       }
-      frameHandle = requestAnimationFrame(draw)
+      scheduleDraw()
     }
-    frameHandle = requestAnimationFrame(draw)
+    const onMappingVisibility = () => {
+      if (frameHandle !== null) {
+        cancelAnimationFrame(frameHandle)
+        window.clearTimeout(frameHandle)
+        frameHandle = null
+      }
+      scheduleDraw()
+    }
+    document.addEventListener('visibilitychange', onMappingVisibility)
+    scheduleDraw()
     return () => {
       disposed = true
-      if (frameHandle !== null) cancelAnimationFrame(frameHandle)
+      document.removeEventListener('visibilitychange', onMappingVisibility)
+      if (frameHandle !== null) {
+        cancelAnimationFrame(frameHandle)
+        window.clearTimeout(frameHandle)
+      }
     }
   }, [mappingDraft.enabled, mappingDraft.outputs, viewportSize.height, viewportSize.width])
 

@@ -201,7 +201,10 @@ function scheduleRemoteStateApply() {
   if (_pendingRemoteStateRaf !== null) {
     return
   }
-  _pendingRemoteStateRaf = requestAnimationFrame(flushPendingRemoteState)
+  _pendingRemoteStateRaf = window.setTimeout(
+    flushPendingRemoteState,
+    16
+  ) as unknown as number
 }
 
 const LOCAL_ONLY_ACTION_TYPES = new Set<string>([
@@ -857,10 +860,6 @@ function mergeStoppedTransportLiveFields(
 }
 
 function applyTransportRealtimeToStore(anchor: ReturnType<typeof initRealtimeState>) {
-  if (document.visibilityState !== 'visible') {
-    return
-  }
-
   const playing = anchor.time.isPlaying === true
   if (!playing) {
     if (_stoppedTransportFrameLocked) {
@@ -907,10 +906,11 @@ function scheduleDetachedRealtimeApply() {
   if (_detachedRealtimeFrame !== null) {
     return
   }
-  _detachedRealtimeFrame = requestAnimationFrame(() => {
+  const apply = () => {
     _detachedRealtimeFrame = null
     applyTransportRealtimeToStore(_frequentlyUpdatedRealtimeState)
-  })
+  }
+  _detachedRealtimeFrame = window.setTimeout(apply, 16) as unknown as number
 }
 
 function publishRealtimeStateFromIpc() {
@@ -933,7 +933,7 @@ function realtimeModulationChanged(
 }
 
 function dispatchDisplayRealtimeFrame() {
-  if (!isPrimaryWindow || document.visibilityState !== 'visible') {
+  if (!isPrimaryWindow) {
     return
   }
 
@@ -985,17 +985,24 @@ function dispatchDisplayRealtimeFrame() {
   realtimeStore.dispatch(updateRealtimeTime(displayTime))
 }
 
+function scheduleTelemetryFrame() {
+  realtimeFrameHandle = window.setTimeout(
+    animateTelemetryFrame,
+    16
+  ) as unknown as number
+}
+
 function animateTelemetryFrame() {
   _telemetry.onAnimationFrame(performance.now())
   dispatchDisplayRealtimeFrame()
-  realtimeFrameHandle = requestAnimationFrame(animateTelemetryFrame)
+  scheduleTelemetryFrame()
 }
 
 function startTelemetryFrameLoop() {
   if (realtimeFrameHandle !== null) {
     return
   }
-  realtimeFrameHandle = requestAnimationFrame(animateTelemetryFrame)
+  scheduleTelemetryFrame()
 }
 
 function stopTelemetryFrameLoop() {
@@ -1003,6 +1010,7 @@ function stopTelemetryFrameLoop() {
     return
   }
   cancelAnimationFrame(realtimeFrameHandle)
+  window.clearTimeout(realtimeFrameHandle)
   realtimeFrameHandle = null
 }
 
@@ -1020,20 +1028,30 @@ function ensureBeatMeterEngineSync() {
 }
 
 const handleVisibilityChange = () => {
-  const isVisible = document.visibilityState === 'visible'
-  if (isVisible) {
-    _stoppedTransportFrameLocked = false
-    publishRealtimeStateFromIpc()
-    ensureDmxMixerOutputSync()
-    flushDmxMixerOutputSync()
-    ensureBeatMeterEngineSync()
-    flushBeatMeterEngineSync()
-    startTelemetryFrameLoop()
-  } else {
-    stopDmxMixerOutputSync()
-    stopBeatMeterEngineSync()
-    stopTelemetryFrameLoop()
+  if (_pendingRemoteStateRaf !== null) {
+    cancelAnimationFrame(_pendingRemoteStateRaf)
+    window.clearTimeout(_pendingRemoteStateRaf)
+    _pendingRemoteStateRaf = null
+    if (_pendingRemoteCleanState !== null) {
+      scheduleRemoteStateApply()
+    }
   }
+  if (_detachedRealtimeFrame !== null) {
+    cancelAnimationFrame(_detachedRealtimeFrame)
+    window.clearTimeout(_detachedRealtimeFrame)
+    _detachedRealtimeFrame = null
+  }
+  _stoppedTransportFrameLocked = false
+  publishRealtimeStateFromIpc()
+  if (isDetachedPageWindow) {
+    scheduleDetachedRealtimeApply()
+  }
+  ensureDmxMixerOutputSync()
+  flushDmxMixerOutputSync()
+  ensureBeatMeterEngineSync()
+  flushBeatMeterEngineSync()
+  stopTelemetryFrameLoop()
+  startTelemetryFrameLoop()
 }
 
 window.addEventListener('visibilitychange', handleVisibilityChange)

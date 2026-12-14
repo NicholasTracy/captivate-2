@@ -103,14 +103,21 @@ function animate() {
   } else {
     telemetry.onFrameSample(now, undefined, undefined, true)
   }
-  rafHandle = requestAnimationFrame(animate)
+  scheduleNextFrame()
+}
+
+function scheduleNextFrame() {
+  // Timers keep the output window drawing when requestAnimationFrame pauses.
+  rafHandle = window.setTimeout(() => {
+    animate()
+  }, 16) as unknown as number
 }
 
 function startAnimationLoop() {
   if (rafHandle !== null) {
     return
   }
-  rafHandle = requestAnimationFrame(animate)
+  scheduleNextFrame()
 }
 
 function stopAnimationLoop() {
@@ -118,16 +125,14 @@ function stopAnimationLoop() {
     return
   }
   cancelAnimationFrame(rafHandle)
+  window.clearTimeout(rafHandle)
   rafHandle = null
 }
 
 function handleVisibilityChange() {
-  if (document.visibilityState === 'visible') {
-    lastUpdateTime = null
-    startAnimationLoop()
-  } else {
-    stopAnimationLoop()
-  }
+  stopAnimationLoop()
+  lastUpdateTime = null
+  startAnimationLoop()
 }
 
 function handleResize() {

@@ -652,14 +652,10 @@ function createAppWindow({
   if (detachedPartition !== undefined) {
     webPreferences.partition = detachedPartition
   }
-  if (isMain || (!isMain && isVisualizerDetachedPage(defaultPage))) {
-    // Unfocused output windows must keep compositing. Otherwise the second
-    // screen freezes and the video stream keeps capturing that stale frame.
-    // The main window owns audio capture. While the visualizer is in front it
-    // is hidden, and Chromium otherwise throttles its timers to about once a
-    // second, which leaves procedural layers reading stale audio.
-    webPreferences.backgroundThrottling = false
-  }
+  // Playback timers must keep their normal rate while a window is unfocused,
+  // in the background, or minimized. That includes the main window, the
+  // visualizer windows, and every other detached output window.
+  webPreferences.backgroundThrottling = false
 
   const window = new BrowserWindow({
     show: false,
