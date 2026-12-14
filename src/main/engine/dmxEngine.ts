@@ -553,6 +553,42 @@ function getMapCalibrationOverrideForChannel(
   )
 }
 
+function applyFixtureChannelPreview(
+  state: CleanReduxState,
+  allFixtures: FlattenedFixture[],
+  channels: number[]
+): void {
+  const preview = state.gui.fixtureChannelPreviewOverride
+  if (preview === null || preview === undefined) {
+    return
+  }
+
+  const fixtureType = state.dmx.fixtureTypesByID[preview.fixtureTypeId]
+  const editedChannel = fixtureType?.channels[preview.channelIndex]
+  if (fixtureType === undefined || editedChannel === undefined) {
+    return
+  }
+
+  const previewValue = Math.min(
+    DMX_MAX_VALUE,
+    Math.max(DMX_MIN_VALUE, Math.round(preview.dmxValue))
+  )
+
+  forEachChannel(allFixtures, (_fixtureIdx, fixture, channelIdx, channel) => {
+    if (fixture.fixtureTypeId !== preview.fixtureTypeId) {
+      return
+    }
+
+    if (channel.type === 'master' && channel !== editedChannel) {
+      writeDmxChannel(channels, channelIdx, channel.max)
+    }
+
+    if (channel === editedChannel) {
+      writeDmxChannel(channels, channelIdx, previewValue)
+    }
+  })
+}
+
 function calculateDmxForUniverse(
   state: CleanReduxState,
   splitStates: SplitState[],
@@ -875,6 +911,8 @@ function calculateDmxForUniverse(
     syntheticStrobeFrameRateHz,
     placementDepth2DOnly,
   })
+
+  applyFixtureChannelPreview(state, all_fixtures, channels)
 
   // Apply any overwrites last.
   const overwrites = getUniverseOverwrites(state.mixer, universeIndex)

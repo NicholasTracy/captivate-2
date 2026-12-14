@@ -35,6 +35,7 @@ import {
 } from './performance'
 import { normalizeOneShots } from './oneShots'
 import type { CleanReduxState } from '../renderer/redux/store'
+import { normalizeFixtureChannelPreviewOverride } from './fixtureChannelPreview'
 import { MixerState } from 'renderer/redux/mixerSlice'
 import { ColorChannel, inferColorKind } from './dmxColors'
 import {
@@ -324,6 +325,7 @@ function fixGuiState(gui: CleanReduxState['gui']) {
     colorMapCalibrationOverride?: unknown
     goboMapCalibrationOverride?: unknown
     prismMapCalibrationOverride?: unknown
+    fixtureChannelPreviewOverride?: unknown
   }
 
   if (
@@ -433,6 +435,10 @@ function fixGuiState(gui: CleanReduxState['gui']) {
   } else {
     _gui.prismMapCalibrationOverride = null
   }
+
+  _gui.fixtureChannelPreviewOverride = normalizeFixtureChannelPreviewOverride(
+    _gui.fixtureChannelPreviewOverride
+  )
 }
 
 function fixScenesAuto(auto: AutoScene_t): void {
@@ -518,6 +524,15 @@ export default function fixState(state: CleanReduxState): CleanReduxState {
     if (state.dmx.fixtureTypesByID[fixtureTypeId] === undefined) {
       state.gui.prismMapCalibrationOverride = null
     }
+  }
+
+  if (state.gui.fixtureChannelPreviewOverride != null) {
+    const fixtureTypeId = state.gui.fixtureChannelPreviewOverride.fixtureTypeId
+    if (state.dmx.fixtureTypesByID[fixtureTypeId] === undefined) {
+      state.gui.fixtureChannelPreviewOverride = null
+    }
+  } else if (state.gui.fixtureChannelPreviewOverride === undefined) {
+    state.gui.fixtureChannelPreviewOverride = null
   }
 
   state.gui.appSettings = normalizeAppSettings(state.gui.appSettings)

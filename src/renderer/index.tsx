@@ -221,6 +221,8 @@ const LOCAL_ONLY_ACTION_TYPES = new Set<string>([
   'gui/clearGoboMapCalibrationOverride',
   'gui/setPrismMapCalibrationOverride',
   'gui/clearPrismMapCalibrationOverride',
+  'gui/setFixtureChannelPreviewOverride',
+  'gui/clearFixtureChannelPreviewOverride',
   'gui/pushStatusMessage',
   'gui/clearStatusMessages',
   'gui/setStatusLogOpen',
@@ -259,6 +261,8 @@ const IMMEDIATE_DMX_PUBLISH_ACTION_TYPES = new Set<string>([
   'gui/clearMoverCalibrationOverride',
   'gui/setColorMapCalibrationOverride',
   'gui/clearColorMapCalibrationOverride',
+  'gui/setFixtureChannelPreviewOverride',
+  'gui/clearFixtureChannelPreviewOverride',
 ])
 
 function controlPublishAffectsLiveDmx(actionType: string | null): boolean {

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import styled from 'styled-components'
 import { useDispatch } from 'react-redux'
 import { IconButton } from '@mui/material'
@@ -23,7 +24,15 @@ import {
 import NumberField from '../base/NumberField'
 import Input from '../base/Input'
 import { editFixtureChannel } from '../redux/dmxSlice'
-import { useDmxSelector } from '../redux/store'
+import { useDmxSelector, useTypedSelector } from '../redux/store'
+import {
+  clearFixtureChannelPreviewOverride,
+  setFixtureChannelPreviewOverride,
+} from '../redux/guiSlice'
+import {
+  defaultFixtureChannelPreviewValue,
+  previewValueForChannelChange,
+} from '../../shared/fixtureChannelPreview'
 import Checkbox from '../base/LabelledCheckbox'
 import HSpad, { ColorChannelProps } from 'renderer/base/HSpad'
 import { FixtureChannelItemProps } from './FixtureChannelTypes'
@@ -66,6 +75,78 @@ export default function FixtureChannelPopup(props: Props) {
   const channels = useDmxSelector(
     (state) => state.fixtureTypesByID[fixtureID]?.channels ?? []
   )
+  const hasAssignedFixture = useDmxSelector((state) =>
+    state.universe.some((fixture) => fixture.type === fixtureID)
+  )
+  const colorMapOverride = useTypedSelector(
+    (state) => state.gui.colorMapCalibrationOverride
+  )
+  const goboMapOverride = useTypedSelector(
+    (state) => state.gui.goboMapCalibrationOverride
+  )
+  const prismMapOverride = useTypedSelector(
+    (state) => state.gui.prismMapCalibrationOverride
+  )
+  const previousChannelRef = useRef<FixtureChannel | null>(null)
+  const previewValueRef = useRef(defaultFixtureChannelPreviewValue(ch))
+  const previewFixtureRef = useRef(fixtureID)
+  const previewChannelRef = useRef(channelIndex)
+
+  useEffect(() => {
+    if (
+      previewFixtureRef.current !== fixtureID ||
+      previewChannelRef.current !== channelIndex
+    ) {
+      previousChannelRef.current = null
+      previewValueRef.current = defaultFixtureChannelPreviewValue(ch)
+      previewFixtureRef.current = fixtureID
+      previewChannelRef.current = channelIndex
+    }
+
+    const nextValue = previewValueForChannelChange(
+      previousChannelRef.current,
+      ch,
+      previewValueRef.current
+    )
+    previousChannelRef.current = ch
+    previewValueRef.current = nextValue
+
+    const mapOverride = [colorMapOverride, goboMapOverride, prismMapOverride].find(
+      (override) =>
+        override !== null &&
+        override.fixtureTypeId === fixtureID &&
+        override.channelIndex === channelIndex
+    )
+    const dmxValue = mapOverride?.dmxValue ?? nextValue
+
+    if (!hasAssignedFixture) {
+      dispatch(clearFixtureChannelPreviewOverride())
+      return
+    }
+
+    dispatch(
+      setFixtureChannelPreviewOverride({
+        fixtureTypeId: fixtureID,
+        channelIndex,
+        dmxValue,
+      })
+    )
+  }, [
+    ch,
+    channelIndex,
+    colorMapOverride,
+    dispatch,
+    fixtureID,
+    goboMapOverride,
+    hasAssignedFixture,
+    prismMapOverride,
+  ])
+
+  useEffect(() => {
+    return () => {
+      dispatch(clearFixtureChannelPreviewOverride())
+    }
+  }, [dispatch])
 
   function isDefaultMasterChannel(channel: FixtureChannel): boolean {
     return (

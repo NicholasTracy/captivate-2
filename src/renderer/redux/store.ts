@@ -106,6 +106,7 @@ export function mergeProjectSave(
           colorMapCalibrationOverride: null,
           goboMapCalibrationOverride: null,
           prismMapCalibrationOverride: null,
+          fixtureChannelPreviewOverride: null,
           statusLogOpen: false,
           appDialog: null,
           aboutOpen: false,
@@ -220,6 +221,7 @@ function sanitizeGuiTransientState(gui: GuiState): GuiState {
     colorMapCalibrationOverride: null,
     goboMapCalibrationOverride: null,
     prismMapCalibrationOverride: null,
+    fixtureChannelPreviewOverride: null,
     statusMessages: [],
     statusLogOpen: false,
     appDialog: null,
@@ -297,6 +299,7 @@ const rootReducer: Reducer<ReduxState, PayloadAction<any>> = (
         colorMapCalibrationOverride: localGui.colorMapCalibrationOverride,
         goboMapCalibrationOverride: localGui.goboMapCalibrationOverride,
         prismMapCalibrationOverride: localGui.prismMapCalibrationOverride,
+        fixtureChannelPreviewOverride: localGui.fixtureChannelPreviewOverride,
         statusLogOpen: localGui.statusLogOpen,
         appDialog: localGui.appDialog,
         aboutOpen: localGui.aboutOpen,
@@ -366,9 +369,19 @@ export type ReduxDispatch = typeof store.dispatch
 export const useTypedSelector: TypedUseSelectorHook<ReduxState> = useSelector
 
 export function getCleanReduxState(state: ReduxState) {
+  const gui = sanitizeGuiTransientState(state.gui)
   return {
     dmx: state.dmx.present,
-    gui: sanitizeGuiTransientState(state.gui),
+    gui: {
+      ...gui,
+      // Live calibration and channel-edit preview must reach DMX output.
+      moverCalibrationOverride: state.gui.moverCalibrationOverride,
+      colorMapCalibrationOverride: state.gui.colorMapCalibrationOverride,
+      goboMapCalibrationOverride: state.gui.goboMapCalibrationOverride,
+      prismMapCalibrationOverride: state.gui.prismMapCalibrationOverride,
+      fixtureChannelPreviewOverride:
+        state.gui.fixtureChannelPreviewOverride ?? null,
+    },
     control: state.control.present,
     mixer: state.mixer,
   }

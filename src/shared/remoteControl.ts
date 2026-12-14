@@ -107,6 +107,8 @@ const LOCAL_ONLY_ACTION_TYPES = new Set<string>([
   'gui/clearGoboMapCalibrationOverride',
   'gui/setPrismMapCalibrationOverride',
   'gui/clearPrismMapCalibrationOverride',
+  'gui/setFixtureChannelPreviewOverride',
+  'gui/clearFixtureChannelPreviewOverride',
   'gui/pushStatusMessage',
   'gui/clearStatusMessages',
   'gui/setStatusLogOpen',

@@ -498,6 +498,12 @@ function controlStateAffectsLiveDmxOutput(
   if (prev.gui.prismMapCalibrationOverride !== next.gui.prismMapCalibrationOverride) {
     return true
   }
+  if (
+    prev.gui.fixtureChannelPreviewOverride !==
+    next.gui.fixtureChannelPreviewOverride
+  ) {
+    return true
+  }
   return false
 }
 

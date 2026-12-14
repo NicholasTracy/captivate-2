@@ -20,6 +20,7 @@ import {
   initProDjLinkStatus,
   type ProDjLinkStatus,
 } from '../../shared/proDjLink'
+import type { FixtureChannelPreviewOverride } from '../../shared/fixtureChannelPreview'
 
 export type { Page }
 
@@ -46,6 +47,8 @@ export interface PrismMapCalibrationOverride {
   channelIndex: number
   dmxValue: number
 }
+
+export type { FixtureChannelPreviewOverride }
 
 export interface StatusMessage {
   id: string
@@ -105,6 +108,8 @@ export interface GuiState {
   colorMapCalibrationOverride: ColorMapCalibrationOverride | null
   goboMapCalibrationOverride: GoboMapCalibrationOverride | null
   prismMapCalibrationOverride: PrismMapCalibrationOverride | null
+  /** Live DMX preview while a fixture channel mapping is being edited. */
+  fixtureChannelPreviewOverride: FixtureChannelPreviewOverride | null
   fxtrDepthOn: boolean
   /** When true, the left sidebar shows the LED editor page (off by default; Extras menu). */
   ledSidebarEnabled: boolean
@@ -146,6 +151,7 @@ export function initGuiState(): GuiState {
     colorMapCalibrationOverride: null,
     goboMapCalibrationOverride: null,
     prismMapCalibrationOverride: null,
+    fixtureChannelPreviewOverride: null,
     fxtrDepthOn: false,
     ledSidebarEnabled: false,
     statusMessages: [],
@@ -269,6 +275,18 @@ const guiSlice = createSlice({
     },
     clearPrismMapCalibrationOverride: (state, _: PayloadAction<undefined>) => {
       state.prismMapCalibrationOverride = null
+    },
+    setFixtureChannelPreviewOverride: (
+      state,
+      { payload }: PayloadAction<FixtureChannelPreviewOverride>
+    ) => {
+      state.fixtureChannelPreviewOverride = payload
+    },
+    clearFixtureChannelPreviewOverride: (
+      state,
+      _: PayloadAction<undefined>
+    ) => {
+      state.fixtureChannelPreviewOverride = null
     },
     setFxtrDepthOn: (
       state,
@@ -394,6 +412,8 @@ export const {
   clearGoboMapCalibrationOverride,
   setPrismMapCalibrationOverride,
   clearPrismMapCalibrationOverride,
+  setFixtureChannelPreviewOverride,
+  clearFixtureChannelPreviewOverride,
   setFxtrDepthOn,
   setLedSidebarEnabled,
   pushStatusMessage,
