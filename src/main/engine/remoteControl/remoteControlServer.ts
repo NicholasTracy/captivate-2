@@ -2,6 +2,7 @@ import http from 'http'
 import fs from 'fs'
 import path from 'path'
 import os from 'os'
+import { timingSafeEqual } from 'crypto'
 import { app } from 'electron'
 import { WebSocketServer, WebSocket } from 'ws'
 import type { PayloadAction } from '@reduxjs/toolkit'
@@ -13,7 +14,10 @@ import {
   clampRemotePort,
   isRemoteDispatchAllowed,
   isRemoteUserCommandAllowed,
+  REMOTE_CONTROL_LOCKOUT_MS,
+  REMOTE_CONTROL_MAX_FAILED_ATTEMPTS,
   type RemoteClientMessage,
+  type RemoteControlClientStatus,
   type RemoteControlRuntimeStatus,
   type RemoteControlSettings,
   type RemoteServerMessage,
@@ -28,6 +32,29 @@ export type RemoteControlBridge = {
 type Client = {
   socket: WebSocket
   authenticated: boolean
+  address: string
+  failedAttempts: number
+}
+
+type AuthFailureState = {
+  count: number
+  lockedUntil: number
+  updatedAt: number
+}
+
+function clientAddress(req: http.IncomingMessage): string {
+  const raw = req.socket.remoteAddress ?? 'unknown'
+  return raw.startsWith('::ffff:') ? raw.slice('::ffff:'.length) : raw
+}
+
+function pinsMatch(provided: string, expected: string): boolean {
+  const a = Buffer.from(provided, 'utf8')
+  const b = Buffer.from(expected, 'utf8')
+  if (a.length === 0 || b.length === 0 || a.length !== b.length) {
+    if (a.length > 0) timingSafeEqual(a, a)
+    return false
+  }
+  return timingSafeEqual(a, b)
 }
 
 const MIME: Record<string, string> = {
@@ -81,6 +108,7 @@ export class RemoteControlServer {
   private lastError: string | undefined
   private lastTimeStateSentMs = 0
   private readonly timeStateMinIntervalMs = 33
+  private authFailures = new Map<string, AuthFailureState>()
 
   constructor(settings: RemoteControlSettings, bridge: RemoteControlBridge) {
     this.settings = {
@@ -104,9 +132,23 @@ export class RemoteControlServer {
   }
 
   updateSettings(settings: RemoteControlSettings): void {
+    const pinChanged = settings.pin !== this.settings.pin
     this.settings = {
       ...settings,
       port: clampRemotePort(settings.port),
+    }
+    if (pinChanged) this.authFailures.clear()
+  }
+
+  private getClientStatus(): RemoteControlClientStatus {
+    const status = this.getStatus()
+    return {
+      running: status.running,
+      enabled: status.enabled,
+      port: status.port,
+      clientCount: status.clientCount,
+      urls: status.urls,
+      lastError: status.lastError,
     }
   }
 
@@ -147,7 +189,7 @@ export class RemoteControlServer {
     })
 
     const wss = new WebSocketServer({ server })
-    wss.on('connection', (socket) => this.onConnection(socket))
+    wss.on('connection', (socket, req) => this.onConnection(socket, req))
     wss.on('error', (err) => {
       this.lastError = err instanceof Error ? err.message : String(err)
     })
@@ -167,6 +209,7 @@ export class RemoteControlServer {
       }
     }
     this.clients.clear()
+    this.authFailures.clear()
     if (this.wss) {
       await new Promise<void>((resolve) => {
         this.wss?.close(() => resolve())
@@ -204,8 +247,13 @@ export class RemoteControlServer {
     this.sendToAuthenticated({ type: 'dispatch', action })
   }
 
-  private onConnection(socket: WebSocket): void {
-    const client: Client = { socket, authenticated: false }
+  private onConnection(socket: WebSocket, req: http.IncomingMessage): void {
+    const client: Client = {
+      socket,
+      authenticated: false,
+      address: clientAddress(req),
+      failedAttempts: 0,
+    }
     this.clients.add(client)
     socket.on('message', (data) => {
       try {
@@ -220,7 +268,59 @@ export class RemoteControlServer {
       this.clients.delete(client)
       this.broadcastStatus()
     })
-    this.send(client, { type: 'status', status: this.getStatus() })
+    this.send(client, { type: 'status', status: this.getClientStatus() })
+  }
+
+  private rejectAuth(client: Client, message: string, close: boolean): void {
+    this.send(client, { type: 'auth_fail', message })
+    if (close) {
+      try {
+        client.socket.close(1008, message)
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
+  private isAddressLocked(address: string, now: number): boolean {
+    const state = this.authFailures.get(address)
+    if (!state) return false
+    if (state.lockedUntil > now) return true
+    if (state.lockedUntil > 0) {
+      state.count = 0
+      state.lockedUntil = 0
+    }
+    return false
+  }
+
+  private recordAuthFailure(address: string, now: number): boolean {
+    this.pruneAuthFailures(now)
+    let state = this.authFailures.get(address)
+    if (!state) {
+      state = { count: 0, lockedUntil: 0, updatedAt: now }
+      this.authFailures.set(address, state)
+    } else if (state.lockedUntil > 0 && state.lockedUntil <= now) {
+      state.count = 0
+      state.lockedUntil = 0
+    }
+    state.count += 1
+    state.updatedAt = now
+    if (state.count >= REMOTE_CONTROL_MAX_FAILED_ATTEMPTS) {
+      state.lockedUntil = now + REMOTE_CONTROL_LOCKOUT_MS
+      return true
+    }
+    return false
+  }
+
+  private pruneAuthFailures(now: number): void {
+    if (this.authFailures.size < 256) return
+    for (const [address, state] of this.authFailures) {
+      const lockExpired = state.lockedUntil > 0 && state.lockedUntil <= now
+      const stale =
+        state.lockedUntil === 0 &&
+        now - state.updatedAt > REMOTE_CONTROL_LOCKOUT_MS
+      if (lockExpired || stale) this.authFailures.delete(address)
+    }
   }
 
   private onClientMessage(client: Client, msg: RemoteClientMessage): void {
@@ -229,10 +329,35 @@ export class RemoteControlServer {
         this.send(client, { type: 'auth_fail', message: 'Authenticate first.' })
         return
       }
-      if (msg.pin !== this.settings.pin) {
-        this.send(client, { type: 'auth_fail', message: 'Invalid PIN.' })
+      const now = Date.now()
+      if (
+        this.isAddressLocked(client.address, now) ||
+        client.failedAttempts >= REMOTE_CONTROL_MAX_FAILED_ATTEMPTS
+      ) {
+        this.rejectAuth(
+          client,
+          'Too many failed PIN attempts. Try again later.',
+          true
+        )
         return
       }
+      const provided = typeof msg.pin === 'string' ? msg.pin : ''
+      if (!pinsMatch(provided, this.settings.pin)) {
+        client.failedAttempts += 1
+        const locked = this.recordAuthFailure(client.address, now)
+        const exhausted =
+          locked || client.failedAttempts >= REMOTE_CONTROL_MAX_FAILED_ATTEMPTS
+        this.rejectAuth(
+          client,
+          exhausted
+            ? 'Too many failed PIN attempts. Try again later.'
+            : 'Invalid PIN.',
+          exhausted
+        )
+        return
+      }
+      this.authFailures.delete(client.address)
+      client.failedAttempts = 0
       client.authenticated = true
       this.send(client, { type: 'auth_ok' })
       const snapshot = this.bridge.getControlState()
@@ -240,7 +365,7 @@ export class RemoteControlServer {
         this.send(client, { type: 'control_state', state: snapshot })
       }
       // Push updated client count to this peer and refresh host UI listeners.
-      this.send(client, { type: 'status', status: this.getStatus() })
+      this.send(client, { type: 'status', status: this.getClientStatus() })
       this.broadcastStatus()
       return
     }
@@ -281,7 +406,7 @@ export class RemoteControlServer {
   }
 
   private broadcastStatus(): void {
-    const status = this.getStatus()
+    const status = this.getClientStatus()
     for (const client of this.clients) {
       this.send(client, { type: 'status', status })
     }
