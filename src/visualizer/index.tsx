@@ -1,3 +1,4 @@
+import '../renderer/telemetry/deferResizeObserver'
 import VisualizerManager, {
   VisualizerResource,
 } from './threejs/VisualizerManager'

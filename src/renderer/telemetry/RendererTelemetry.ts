@@ -36,6 +36,15 @@ export default class RendererTelemetry {
     this.expectedLoopAtMs = performance.now() + LOOP_SAMPLE_MS
 
     this.lastErrorListener = (event: ErrorEvent) => {
+      const message = event.message ?? ''
+      if (
+        message.includes(
+          'ResizeObserver loop completed with undelivered notifications'
+        ) ||
+        message.includes('ResizeObserver loop limit exceeded')
+      ) {
+        return
+      }
       sendDiagnosticsEvent({
         source: this.source,
         area: 'renderer',

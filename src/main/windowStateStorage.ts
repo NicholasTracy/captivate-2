@@ -92,6 +92,11 @@ export function captureWindowPlacement(window: BrowserWindow): WindowPlacement {
   }
 }
 
+/** Height of the draggable title-bar strip, in DIP. */
+const TITLE_BAR_HEIGHT = 40
+/** Minimum title-bar width that must stay inside a display work area. */
+const TITLE_BAR_GRAB_WIDTH = 80
+
 export function buildWindowConstructorOptions(
   placement: WindowPlacement | null | undefined,
   fallbackWidth: number,
@@ -122,24 +127,96 @@ export function buildWindowConstructorOptions(
     return { width, height }
   }
 
-  const display = screen.getDisplayMatching(boundsWithPosition)
-  const workArea = display.workArea
-  const intersects =
-    boundsWithPosition.x + boundsWithPosition.width > workArea.x &&
-    boundsWithPosition.x < workArea.x + workArea.width &&
-    boundsWithPosition.y + boundsWithPosition.height > workArea.y &&
-    boundsWithPosition.y < workArea.y + workArea.height
+  return clampRestoredBounds(boundsWithPosition)
+}
 
-  if (!intersects) {
-    return { width, height }
+/**
+ * Keep restored window bounds on a currently attached display, including
+ * displays with negative origins and after a scale-factor change.
+ * Electron bounds are already DIP, so work areas are compared directly.
+ * The title bar is moved fully onto a visible work area so it can be dragged.
+ */
+function clampRestoredBounds(bounds: {
+  x: number
+  y: number
+  width: number
+  height: number
+}): { x: number; y: number; width: number; height: number } {
+  const displays = screen.getAllDisplays()
+  const display =
+    pickDisplayForTitleBar(bounds, displays) ?? screen.getPrimaryDisplay()
+  const area = display.workArea
+
+  const width = bounds.width
+  const height = bounds.height
+  let x = bounds.x
+  let y = bounds.y
+
+  const minY = area.y
+  const maxY = area.y + Math.max(0, area.height - TITLE_BAR_HEIGHT)
+  y = Math.min(maxY, Math.max(minY, y))
+
+  const grab = Math.min(TITLE_BAR_GRAB_WIDTH, width)
+  const minX = area.x - width + grab
+  const maxX = area.x + area.width - grab
+  if (minX <= maxX) {
+    x = Math.min(maxX, Math.max(minX, x))
+  } else {
+    x = area.x
   }
 
   return {
-    x: boundsWithPosition.x,
-    y: boundsWithPosition.y,
+    x: Math.round(x),
+    y: Math.round(y),
     width,
     height,
   }
+}
+
+function pickDisplayForTitleBar(
+  bounds: { x: number; y: number; width: number; height: number },
+  displays: Electron.Display[]
+): Electron.Display | null {
+  let best: Electron.Display | null = null
+  let bestScore = 0
+  for (const display of displays) {
+    const area = display.workArea
+    const overlapW = overlapLength(
+      bounds.x,
+      bounds.x + bounds.width,
+      area.x,
+      area.x + area.width
+    )
+    const overlapH = overlapLength(
+      bounds.y,
+      bounds.y + TITLE_BAR_HEIGHT,
+      area.y,
+      area.y + area.height
+    )
+    const score = overlapW * overlapH
+    if (score > bestScore) {
+      bestScore = score
+      best = display
+    }
+  }
+  if (best !== null) {
+    return best
+  }
+
+  const matched = screen.getDisplayMatching(bounds)
+  if (displays.some((display) => display.id === matched.id)) {
+    return matched
+  }
+  return displays[0] ?? null
+}
+
+function overlapLength(
+  a0: number,
+  a1: number,
+  b0: number,
+  b1: number
+): number {
+  return Math.max(0, Math.min(a1, b1) - Math.max(a0, b0))
 }
 
 function sanitizeWindowLayout(

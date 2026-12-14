@@ -1,3 +1,4 @@
+import './telemetry/deferResizeObserver'
 import { createRoot } from 'react-dom/client'
 import GlobalStyle from './GlobalStyle'
 import App from './App'
