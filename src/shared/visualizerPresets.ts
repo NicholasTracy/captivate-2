@@ -92,7 +92,7 @@ function look(spec: LookSpec): VisualScene_t {
   }
 }
 
-/** About thirty starter looks. Names are stable so adding the bank twice does not duplicate them. */
+/** Starter looks. Names are stable so adding the bank twice does not duplicate them. */
 export function createVjLookScenes(): VisualScene_t[] {
   const scenes = [
     look({
@@ -429,6 +429,248 @@ export function createVjLookScenes(): VisualScene_t[] {
         layer('noise', 1, { density: 0.4, speed: 0.5, scale: 0.5, variety: 0.2, hueShift: 0.1, mix: 0.18, blend: 'screen' }),
       ],
       effects: [fx('vhs', 0.42), fx('slice', 0.18), fx('bloom', 0.22)],
+    }),
+    look({
+      name: 'Ember Floor',
+      epicness: 0.12,
+      transition: fade(1100),
+      layers: [
+        layer('colorWash', 0, { density: 0.32, speed: 0.18, scale: 0.42, variety: 0.22, hueShift: 0.04, mix: 1 }),
+        layer('fire', 1, { density: 0.58, speed: 0.34, scale: 0.55, variety: 0.4, hueShift: 0.03, mix: 0.82, blend: 'add' }),
+        layer('smoke', 2, { density: 0.4, speed: 0.2, scale: 0.62, variety: 0.5, hueShift: 0.06, mix: 0.28, blend: 'screen' }),
+      ],
+      effects: [fx('bloom', 0.36), fx('vignette', 0.34), fx('contrast', 0.18)],
+    }),
+    look({
+      name: 'Night Rain',
+      epicness: 0.2,
+      transition: fade(900),
+      layers: [
+        layer('gradient', 0, { density: 0.35, speed: 0.16, scale: 0.48, variety: 0.15, hueShift: 0.62, mix: 1 }),
+        layer('rain', 1, { density: 0.68, speed: 0.48, scale: 0.5, variety: 0.55, hueShift: 0.58, mix: 0.7, blend: 'add' }),
+      ],
+      effects: [fx('filmGrain', 0.18), fx('vignette', 0.4), fx('saturation', 0.2)],
+      camera: [cam('pan', 16)],
+    }),
+    look({
+      name: 'Club Checker',
+      epicness: 0.48,
+      transition: dissolve(480),
+      layers: [
+        layer('checker', 0, { density: 0.62, speed: 0.46, scale: 0.5, variety: 0.35, hueShift: 0.82, mix: 1 }),
+        layer('dots', 1, { density: 0.4, speed: 0.38, scale: 0.55, variety: 0.5, hueShift: 0.9, mix: 0.32, blend: 'overlay' }),
+      ],
+      effects: [fx('beatFlash', 0.24), fx('contrast', 0.3), fx('bloom', 0.22)],
+      camera: [cam('beatPunch', 4)],
+    }),
+    look({
+      name: 'Stripe March',
+      epicness: 0.52,
+      transition: dissolve(420),
+      layers: [
+        layer('stripes', 0, { density: 0.58, speed: 0.62, scale: 0.5, variety: 0.28, hueShift: 0.12, mix: 1 }),
+        layer('stripes', 1, { density: 0.42, speed: 0.4, scale: 0.62, variety: 0.72, hueShift: 0.55, mix: 0.38, blend: 'multiply' }),
+      ],
+      effects: [fx('colorSync', 0.7), fx('sharpen', 0.22), fx('vignette', 0.18)],
+    }),
+    look({
+      name: 'Scope Trace',
+      epicness: 0.56,
+      transition: fade(380),
+      layers: [
+        layer('waveform', 0, { density: 0.5, speed: 0.42, scale: 0.55, variety: 0.4, hueShift: 0.36, mix: 1 }),
+        layer('lissajous', 1, { density: 0.58, speed: 0.5, scale: 0.6, variety: 0.62, hueShift: 0.42, mix: 0.78, blend: 'add' }),
+      ],
+      effects: [fx('bloom', 0.34), fx('afterImage', 0.28), fx('audioReact', 0.55)],
+    }),
+    look({
+      name: 'Interference',
+      epicness: 0.46,
+      transition: dissolve(500),
+      layers: [
+        layer('moire', 0, { density: 0.55, speed: 0.36, scale: 0.5, variety: 0.48, hueShift: 0.68, mix: 1 }),
+        layer('grid', 1, { density: 0.35, speed: 0.22, scale: 0.58, variety: 0.25, hueShift: 0.72, mix: 0.28, blend: 'multiply' }),
+      ],
+      effects: [fx('tile', 0.16), fx('hueShift', 0.18), fx('bloom', 0.2)],
+    }),
+    look({
+      name: 'Pulse Dots',
+      epicness: 0.5,
+      transition: dissolve(400),
+      layers: [
+        layer('dots', 0, { density: 0.64, speed: 0.5, scale: 0.52, variety: 0.42, hueShift: 0.14, mix: 1 }),
+        layer('rings', 1, { density: 0.4, speed: 0.46, scale: 0.5, variety: 0.35, hueShift: 0.18, mix: 0.4, blend: 'lighten' }),
+      ],
+      effects: [fx('beatFlash', 0.3), fx('bloom', 0.3), fx('bpmSync', 0.45)],
+      camera: [cam('beatPunch', 2)],
+    }),
+    look({
+      name: 'Alignment Bars',
+      epicness: 0.28,
+      transition: cut(),
+      layers: [
+        layer('colorBars', 0, { density: 0.7, speed: 0.12, scale: 0.5, variety: 0.3, hueShift: 0.02, mix: 1 }),
+        layer('text', 1, { text: 'BARS', scale: 0.58, hueShift: 0.0, mix: 0.72, blend: 'overlay', textStyle: 'outline', textMotion: 'still' }),
+      ],
+      effects: [fx('scanlines', 0.22), fx('contrast', 0.16)],
+    }),
+    look({
+      name: 'Ripple Pool',
+      epicness: 0.32,
+      transition: fade(760),
+      layers: [
+        layer('ripple', 0, { density: 0.52, speed: 0.38, scale: 0.5, variety: 0.46, hueShift: 0.52, mix: 1 }),
+        layer('rings', 1, { density: 0.36, speed: 0.3, scale: 0.58, variety: 0.4, hueShift: 0.56, mix: 0.42, blend: 'screen' }),
+      ],
+      effects: [fx('bloom', 0.26), fx('vignette', 0.26), fx('saturation', 0.22)],
+      camera: [cam('dolly', 8)],
+    }),
+    look({
+      name: 'Smoke Room',
+      epicness: 0.16,
+      transition: fade(1300),
+      layers: [
+        layer('smoke', 0, { density: 0.48, speed: 0.2, scale: 0.58, variety: 0.55, hueShift: 0.6, mix: 1 }),
+        layer('clouds', 1, { density: 0.3, speed: 0.16, scale: 0.64, variety: 0.35, hueShift: 0.58, mix: 0.35, blend: 'screen' }),
+      ],
+      effects: [fx('blur', 0.16), fx('vignette', 0.38), fx('filmGrain', 0.14)],
+      camera: [cam('handheld', 8)],
+    }),
+    look({
+      name: 'Mirror Grid',
+      epicness: 0.6,
+      transition: dissolve(360),
+      layers: [
+        layer('grid', 0, { density: 0.58, speed: 0.34, scale: 0.5, variety: 0.32, hueShift: 0.48, mix: 1 }),
+        layer('checker', 1, { density: 0.4, speed: 0.28, scale: 0.55, variety: 0.5, hueShift: 0.5, mix: 0.3, blend: 'overlay' }),
+      ],
+      effects: [fx('mirror', 0.55), fx('kaleido', 0.28), fx('bloom', 0.24)],
+      camera: [cam('roll', 8)],
+    }),
+    look({
+      name: 'Dot Matrix',
+      epicness: 0.7,
+      transition: dissolve(280),
+      layers: [
+        layer('dots', 0, { density: 0.72, speed: 0.58, scale: 0.48, variety: 0.28, hueShift: 0.33, mix: 1 }),
+        layer('noise', 1, { density: 0.55, speed: 0.7, scale: 0.5, variety: 0.15, hueShift: 0.33, mix: 0.16, blend: 'add' }),
+      ],
+      effects: [fx('threshold', 0.28), fx('sharpen', 0.24), fx('pixelate', 0.12)],
+    }),
+    look({
+      name: 'Tape Deck',
+      epicness: 0.78,
+      transition: dissolve(240),
+      layers: [
+        layer('noise', 0, { density: 0.62, speed: 0.66, scale: 0.5, variety: 0.28, hueShift: 0.08, mix: 1 }),
+        layer('colorBars', 1, { density: 0.5, speed: 0.22, scale: 0.5, variety: 0.4, hueShift: 0.08, mix: 0.34, blend: 'screen' }),
+      ],
+      effects: [fx('vhs', 0.58), fx('scanlines', 0.32), fx('slice', 0.16)],
+      camera: [cam('shake', 4)],
+    }),
+    look({
+      name: 'Stage Camera',
+      epicness: 0.36,
+      transition: fade(520),
+      layers: [
+        layer('colorWash', 0, {
+          sourceType: 'screenCapture',
+          source: '',
+          mediaFit: 'fill',
+          mix: 1,
+          blend: 'alpha',
+          hueShift: 0.5,
+        }),
+        layer('gradient', 1, { density: 0.3, speed: 0.18, scale: 0.5, variety: 0.4, hueShift: 0.62, mix: 0.22, blend: 'overlay' }),
+      ],
+      effects: [fx('duotone', 0.28), fx('contrast', 0.2), fx('vignette', 0.22)],
+    }),
+    look({
+      name: 'Live Cam',
+      epicness: 0.4,
+      transition: fade(480),
+      layers: [
+        layer('colorWash', 0, {
+          sourceType: 'usbCamera',
+          source: '',
+          mediaFit: 'fill',
+          mix: 1,
+          blend: 'alpha',
+          hueShift: 0.5,
+        }),
+        layer('noise', 1, { density: 0.35, speed: 0.4, scale: 0.5, variety: 0.2, hueShift: 0.5, mix: 0.12, blend: 'screen' }),
+      ],
+      effects: [fx('saturation', 0.24), fx('sharpen', 0.18), fx('vignette', 0.2)],
+    }),
+    look({
+      name: 'Loop Plate',
+      epicness: 0.42,
+      transition: fade(440),
+      layers: [
+        layer('gradient', 0, { density: 0.38, speed: 0.2, scale: 0.5, variety: 0.5, hueShift: 0.78, mix: 1 }),
+        layer('colorWash', 1, {
+          sourceType: 'animatedImage',
+          source: '',
+          mediaFit: 'fill',
+          mix: 0.85,
+          blend: 'screen',
+          hueShift: 0.5,
+        }),
+      ],
+      effects: [fx('bloom', 0.22), fx('hueShift', 0.12)],
+    }),
+    look({
+      name: 'Subtract Bars',
+      epicness: 0.66,
+      transition: dissolve(300),
+      layers: [
+        layer('plasma', 0, { density: 0.5, speed: 0.4, scale: 0.5, variety: 0.45, hueShift: 0.7, mix: 1 }),
+        layer('colorBars', 1, { density: 0.55, speed: 0.28, scale: 0.5, variety: 0.35, hueShift: 0.1, mix: 0.55, blend: 'subtract' }),
+      ],
+      effects: [fx('contrast', 0.26), fx('bloom', 0.2)],
+    }),
+    look({
+      name: 'Darken Wash',
+      epicness: 0.24,
+      transition: fade(840),
+      layers: [
+        layer('colorWash', 0, { density: 0.45, speed: 0.24, scale: 0.52, variety: 0.4, hueShift: 0.08, mix: 1 }),
+        layer('checker', 1, { density: 0.38, speed: 0.26, scale: 0.58, variety: 0.3, hueShift: 0.1, mix: 0.48, blend: 'darken' }),
+      ],
+      effects: [fx('vignette', 0.3), fx('saturation', 0.18)],
+    }),
+    look({
+      name: 'Lighten Halo',
+      epicness: 0.54,
+      transition: fade(400),
+      layers: [
+        layer('gradient', 0, { density: 0.42, speed: 0.26, scale: 0.5, variety: 0.7, hueShift: 0.46, mix: 1 }),
+        layer('audioRing', 1, { density: 0.58, speed: 0.44, scale: 0.62, variety: 0.35, hueShift: 0.5, mix: 0.72, blend: 'lighten' }),
+      ],
+      effects: [fx('bloom', 0.38), fx('audioReact', 0.62), fx('vignette', 0.16)],
+      camera: [cam('orbit', 8)],
+    }),
+    look({
+      name: 'Solar Trace',
+      epicness: 0.74,
+      transition: dissolve(260),
+      layers: [
+        layer('lissajous', 0, { density: 0.6, speed: 0.54, scale: 0.58, variety: 0.7, hueShift: 0.9, mix: 1 }),
+        layer('waveform', 1, { density: 0.46, speed: 0.48, scale: 0.5, variety: 0.35, hueShift: 0.86, mix: 0.45, blend: 'add' }),
+      ],
+      effects: [fx('solarize', 0.48), fx('bloom', 0.28), fx('chromaShift', 0.16)],
+      camera: [cam('spiral', 8)],
+    }),
+    look({
+      name: 'Fisheye Hearth',
+      epicness: 0.62,
+      transition: dissolve(340),
+      layers: [
+        layer('fire', 0, { density: 0.66, speed: 0.52, scale: 0.5, variety: 0.48, hueShift: 0.02, mix: 1 }),
+        layer('ripple', 1, { density: 0.4, speed: 0.36, scale: 0.55, variety: 0.4, hueShift: 0.06, mix: 0.28, blend: 'add' }),
+      ],
+      effects: [fx('fisheye', 0.42), fx('bloom', 0.32), fx('contrast', 0.18)],
+      camera: [cam('zoom', 4)],
     }),
     look({
       name: 'Drop',

@@ -16,6 +16,7 @@
 - Picture effects include Solarize, Threshold, Sharpen, Emboss, Tile, Twirl, Fisheye, Kaleidoscope, Slice, VHS, Duotone, Contrast, and Saturation. Amount follows the effect slider and can be linked to a visual slider.
 - Layer sources include animated images (GIF, WebP, APNG) and screen capture.
 - Starter looks include Wash Bed, Metaball Drift, Rain Grid, and Tape Rings.
+- Twenty-one additional starter looks cover fire, rain, checker, stripes, scopes, moire, dots, color bars, ripples, smoke, camera and loop sources, and the newer blend modes and picture effects.
 
 ## 1.3.0
 
