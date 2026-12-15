@@ -3233,10 +3233,12 @@ function Lighting3DViewport({
           emitterLight.visible = outputActive
 
           if (emitterLightTarget !== undefined) {
+            // Spot aims along emitter forward (head aim for movers, face for fixed).
             const localTarget = emitterMesh.position
               .clone()
-              .addScaledVector(localBeamDirection, coneLength)
+              .addScaledVector(localBeamDirection, Math.max(coneLength, 0.25))
             emitterLightTarget.position.copy(localTarget)
+            emitterLightTarget.updateMatrixWorld(true)
           }
 
           const spotWithMap = emitterLight as THREE.SpotLight & {

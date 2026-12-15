@@ -2657,7 +2657,7 @@ export function fixtureVisualSignature(target: PreviewTarget): string {
   }
   const shadowFlag = target.castPrimarySpotShadow === true ? 1 : 0
   const beamGrouped = shouldGroupBeamConesForTarget(target) ? 1 : 0
-  return `${target.modelKind}:${target.modelWidth.toFixed(3)}:${target.bodyShape}:${target.bodyHeight.toFixed(3)}:${target.bodyDepth.toFixed(3)}:${target.bodyDiameter.toFixed(3)}:${target.emitters.length}:dmx:${target.atmosphereEffect}:${target.atmosphereNozzleDirection}:layout:${emitterLayoutHash}:beam${ENABLE_BEAM_CONE_MESHES ? 1 : 0}:beamgrp${beamGrouped}:fill${ENABLE_RECT_AREA_FILL_LIGHTS ? 1 : 0}:splat${ENABLE_SURFACE_SPLATS ? 1 : 0}:ess${PREVIEW_ESSENTIALS_MODE ? 1 : 0}:sh${shadowFlag}`
+  return `${target.modelKind}:${target.modelWidth.toFixed(3)}:${target.bodyShape}:${target.bodyHeight.toFixed(3)}:${target.bodyDepth.toFixed(3)}:${target.bodyDiameter.toFixed(3)}:${target.emitters.length}:dmx:${target.atmosphereEffect}:${target.atmosphereNozzleDirection}:layout:${emitterLayoutHash}:beam${ENABLE_BEAM_CONE_MESHES ? 1 : 0}:beamgrp${beamGrouped}:fill${ENABLE_RECT_AREA_FILL_LIGHTS ? 1 : 0}:splat${ENABLE_SURFACE_SPLATS ? 1 : 0}:ess${PREVIEW_ESSENTIALS_MODE ? 1 : 0}:sh${shadowFlag}:dirSpot1`
 }
 
 export function shouldCreateEmitterBeam(
@@ -3132,6 +3132,11 @@ function clipBeamLength(beam: THREE.Mesh, length: number): void {
   }
 }
 
+/**
+ * Drive each emitter SpotLight along that emitter's forward axis.
+ * Movers inherit head aim via the headPivot parent; fixed fixtures use face +Z/+Y.
+ * Omnidirectional PointLight spill is never enabled — surface light must be directional.
+ */
 export function syncPreviewEmitterLights(options: {
   visual: FixtureVisual
   target: PreviewTarget
@@ -3154,60 +3159,37 @@ export function syncPreviewEmitterLights(options: {
     : feetToWorld(previewBeamDefaultReachFt(target))
   const halfAngle = THREE.MathUtils.degToRad(previewBeamHalfAngleDeg(target))
 
-  let spillWeight = 0
-  let spillR = 0
-  let spillG = 0
-  let spillB = 0
-  let spillIntensity = 0
-  const spillOrigin = visual.emitters[0]
-  const activeEmitters: Array<{
-    mesh: THREE.Mesh
-    intensity: number
-    color: THREE.Color
-  }> = []
+  // Keep any legacy PointLight spill dark — it was omnidirectional.
+  if (visual.spillLight !== undefined) {
+    visual.spillLight.intensity = 0
+    visual.spillLight.visible = false
+  }
 
   for (let emitterIndex = 0; emitterIndex < visual.emitters.length; emitterIndex++) {
     const emitterMesh = visual.emitters[emitterIndex]
     const emitterTarget = target.emitters[emitterIndex]
+    const light = visual.emitterLights[emitterIndex]
+    const lightTarget = visual.emitterLightTargets[emitterIndex]
     if (emitterMesh === undefined || emitterTarget === undefined) {
       continue
     }
+    if (!(light instanceof THREE.SpotLight)) {
+      continue
+    }
+
     const intensity = resolveEmitterIntensity(emitterTarget.intensity)
     const active =
       !previewLightingSuppressed &&
       isEmitterOutputActive(intensity, emitterTarget.color) &&
       intensity > 0.06
+
     if (!active) {
+      light.intensity = 0
+      light.visible = false
       continue
     }
-    const display = luminousEmitterColor(emitterTarget.color).clone()
-    activeEmitters.push({ mesh: emitterMesh, intensity, color: display })
-    spillWeight += intensity
-    spillR += display.r * intensity
-    spillG += display.g * intensity
-    spillB += display.b * intensity
-    spillIntensity = Math.max(spillIntensity, intensity)
-  }
-  activeEmitters.sort((a, b) => b.intensity - a.intensity)
 
-  const spots: Array<{ light: THREE.SpotLight; target: THREE.Object3D | undefined }> = []
-  visual.emitterLights.forEach((light, emitterIndex) => {
-    if (!(light instanceof THREE.SpotLight)) {
-      return
-    }
-    light.intensity = 0
-    light.visible = false
-    spots.push({ light, target: visual.emitterLightTargets[emitterIndex] })
-  })
-
-  for (let spotIndex = 0; spotIndex < spots.length; spotIndex++) {
-    const source = activeEmitters[spotIndex]
-    const slot = spots[spotIndex]
-    if (source === undefined || slot === undefined) {
-      continue
-    }
-    const { light, target: lightTarget } = slot
-    const emitterMesh = source.mesh
+    const display = luminousEmitterColor(emitterTarget.color)
     if (light.parent === emitterMesh.parent) {
       light.position.copy(emitterMesh.position)
     } else {
@@ -3215,18 +3197,21 @@ export function syncPreviewEmitterLights(options: {
       light.parent?.worldToLocal(local)
       light.position.copy(local)
     }
-    light.color.copy(source.color)
-    light.intensity = source.intensity * (target.modelKind === 'washBar' ? 16 : 26)
+    light.color.copy(display)
+    light.intensity = intensity * (target.modelKind === 'washBar' ? 18 : 30)
     light.decay = 2
     light.angle = clamp(halfAngle, THREE.MathUtils.degToRad(4), THREE.MathUtils.degToRad(62))
-    light.penumbra = target.modelKind === 'parCan' || target.modelKind === 'moverSpot' ? 0.22 : 0.4
-    light.castShadow = spotIndex === 0
+    light.penumbra =
+      target.modelKind === 'parCan' || target.modelKind === 'moverSpot' ? 0.22 : 0.4
+    light.castShadow = emitterIndex === 0 && target.modelKind === 'moverSpot'
 
     emitterMesh.getWorldPosition(_previewLightWorld)
     _previewLightDir.copy(localDirection)
     const parent = emitterMesh.parent
     if (parent !== null) {
-      _previewLightDir.applyQuaternion(parent.getWorldQuaternion(new THREE.Quaternion())).normalize()
+      _previewLightDir
+        .applyQuaternion(parent.getWorldQuaternion(new THREE.Quaternion()))
+        .normalize()
     }
     const surfaceHit = nearestSurfaceHit(
       _previewLightWorld.clone().addScaledVector(_previewLightDir, 0.02),
@@ -3248,8 +3233,12 @@ export function syncPreviewEmitterLights(options: {
     light.distance = reach
     light.shadow.camera.far = Math.max(reach * 1.2, 1)
     light.visible = true
+
+    // Aim the spot along emitter forward in the shared parent space (head or body).
     if (lightTarget !== undefined) {
-      const aim = emitterMesh.position.clone().addScaledVector(localDirection, reach)
+      const aim = emitterMesh.position
+        .clone()
+        .addScaledVector(localDirection, Math.max(reach, 0.25))
       if (lightTarget.parent === emitterMesh.parent) {
         lightTarget.position.copy(aim)
       } else {
@@ -3258,9 +3247,10 @@ export function syncPreviewEmitterLights(options: {
         lightTarget.parent?.worldToLocal(worldAim)
         lightTarget.position.copy(worldAim)
       }
+      lightTarget.updateMatrixWorld(true)
     }
 
-    const beam = visual.beamMeshes[activeEmitters.indexOf(source)]
+    const beam = visual.beamMeshes[emitterIndex]
     if (beam !== undefined) {
       clipBeamLength(beam, reach)
     }
@@ -3276,7 +3266,9 @@ export function syncPreviewEmitterLights(options: {
       _previewLightDir.copy(localDirection)
       const parent = anchor.parent
       if (parent !== null) {
-        _previewLightDir.applyQuaternion(parent.getWorldQuaternion(new THREE.Quaternion())).normalize()
+        _previewLightDir
+          .applyQuaternion(parent.getWorldQuaternion(new THREE.Quaternion()))
+          .normalize()
       }
       const surfaceHit = nearestSurfaceHit(
         _previewLightWorld.clone().addScaledVector(_previewLightDir, 0.02),
@@ -3293,23 +3285,6 @@ export function syncPreviewEmitterLights(options: {
       if (occluder !== undefined) {
         clipBeamLength(group.mesh, occluder)
       }
-    }
-  }
-
-  const spill = visual.spillLight
-  if (spill !== undefined) {
-    if (spillWeight <= PREVIEW_EMITTER_OUTPUT_EPSILON || spillOrigin === undefined) {
-      spill.intensity = 0
-      spill.visible = false
-    } else {
-      spill.color.setRGB(spillR / spillWeight, spillG / spillWeight, spillB / spillWeight)
-      spill.intensity = spillIntensity * 1.6
-      spill.distance = feetToWorld(16)
-      spill.decay = 2
-      const world = spillOrigin.getWorldPosition(new THREE.Vector3())
-      visual.root.worldToLocal(world)
-      spill.position.copy(world)
-      spill.visible = true
     }
   }
 }
@@ -4159,7 +4134,10 @@ export function createVolumetricFogMaterial(
   })
 }
 
-/** Hide cones, splats, jets, and dynamic lights — essentials preview uses emitters only. */
+/**
+ * Hide cones/splats/jets/omni spill for the essentials pass.
+ * SpotLights stay managed by syncPreviewEmitterLights (directional aim).
+ */
 export function suppressFixtureSecondaryVisuals(visual: FixtureVisual): void {
   for (const mesh of visual.beamMeshes) {
     if (mesh !== undefined) {
@@ -4181,12 +4159,6 @@ export function suppressFixtureSecondaryVisuals(visual: FixtureVisual): void {
       jet.visible = false
     }
   }
-  for (const light of visual.emitterLights) {
-    if (light !== undefined) {
-      light.intensity = 0
-      light.visible = false
-    }
-  }
   if (visual.spillLight !== undefined) {
     visual.spillLight.intensity = 0
     visual.spillLight.visible = false
@@ -4196,10 +4168,6 @@ export function suppressFixtureSecondaryVisuals(visual: FixtureVisual): void {
       fill.intensity = 0
       fill.visible = false
     }
-  }
-  if (visual.ledAggregateLight !== undefined) {
-    visual.ledAggregateLight.intensity = 0
-    visual.ledAggregateLight.visible = false
   }
 }
 
@@ -4251,10 +4219,6 @@ export function createFixtureVisual(target: PreviewTarget): FixtureVisual {
       atmosphereJets.push(undefined)
       surfaceSplats.push(undefined)
     }
-    const ledSpill = new THREE.PointLight(new THREE.Color('#ffffff'), 0, feetToWorld(16), 2)
-    ledSpill.castShadow = false
-    ledSpill.visible = false
-    root.add(ledSpill)
     if (ENABLE_LED_AGGREGATE_LIGHT) {
       const aggregate = new THREE.SpotLight(
         new THREE.Color('#ffffff'),
@@ -4316,7 +4280,6 @@ export function createFixtureVisual(target: PreviewTarget): FixtureVisual {
       surfaceSplats,
       ledAggregateLight,
       ledAggregateTarget,
-      spillLight: ledSpill,
     }
   }
 
@@ -4509,11 +4472,6 @@ export function createFixtureVisual(target: PreviewTarget): FixtureVisual {
       surfaceSplats.push(surfaceSplat)
     }
 
-    const moverSpill = new THREE.PointLight(new THREE.Color('#ffffff'), 0, feetToWorld(14), 2)
-    moverSpill.castShadow = false
-    moverSpill.visible = false
-    root.add(moverSpill)
-
     const goboLabel = createGoboLabelMesh()
     root.add(goboLabel)
 
@@ -4533,7 +4491,6 @@ export function createFixtureVisual(target: PreviewTarget): FixtureVisual {
       panPivot,
       headPivot,
       beamStartLocal,
-      spillLight: moverSpill,
     }
   }
 
@@ -4676,11 +4633,6 @@ export function createFixtureVisual(target: PreviewTarget): FixtureVisual {
     surfaceSplats.push(surfaceSplat)
   }
 
-  const spillLight = new THREE.PointLight(new THREE.Color('#ffffff'), 0, feetToWorld(14), 2)
-  spillLight.castShadow = false
-  spillLight.visible = false
-  root.add(spillLight)
-
   const beamConeGroups: BeamConeGroupVisual[] | undefined =
     groupedBeamSpecs !== null && ENABLE_BEAM_CONE_MESHES
       ? groupedBeamSpecs.map((spec) => {
@@ -4706,7 +4658,6 @@ export function createFixtureVisual(target: PreviewTarget): FixtureVisual {
     emitterFillRects,
     atmosphereJets,
     surfaceSplats,
-    spillLight,
   }
 }
 
