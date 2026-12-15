@@ -238,12 +238,12 @@ const Swatch = styled.input`
 function layoutTitle(layout: ColorOrganFixtureLayout): string {
   switch (layout) {
     case 'right-to-left':
-      return 'Flip the spectrum so fixtures run right to left'
+      return 'Flip across this fixture bank so the spectrum runs right to left'
     case 'center-out':
-      return '50/50 split: spectrum starts at center and runs outward on both sides'
+      return '50/50 split across this fixture bank: spectrum from the middle outward on both sides'
     case 'left-to-right':
     default:
-      return 'Spread the spectrum left to right across fixtures'
+      return 'Spread the spectrum left to right across this fixture bank'
   }
 }
 

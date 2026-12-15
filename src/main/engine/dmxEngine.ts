@@ -57,7 +57,11 @@ import {
   getSplitMappedDmxSlotFixtures,
 } from '../../shared/splitRandomizer'
 import { normalizeChaseOptions } from '../../shared/chase'
-import { applyColorOrganToParams } from '../../shared/colorOrgan'
+import {
+  applyColorOrganToParams,
+  mapColorOrganFixturePositions,
+  normalizeColorOrganFixtureLayout,
+} from '../../shared/colorOrgan'
 import { windowCenterPos } from '../../shared/slotOrder'
 import {
   getVisualizerDriverOutputParams,
@@ -776,6 +780,22 @@ function calculateDmxForUniverse(
           ? new Map<number, Params>()
           : null
 
+      const colorOrganFixtureLayout = normalizeColorOrganFixtureLayout(
+        splitScene.colorOrgan?.fixtureLayout
+      )
+      // Map Color Organ across this split's fixtures as a bank (span-normalized),
+      // so flip / center-out stay visible when windows cluster mid-stage.
+      const colorOrganMappedPositions =
+        splitScene.baseParams.colorOrgan !== undefined
+          ? mapColorOrganFixturePositions(
+              splitSceneFixtures.map((fixture) => {
+                const center = windowCenterPos(fixture.window)
+                return mappedSlotAxis === 'vertical' ? 1 - center.y : center.x
+              }),
+              colorOrganFixtureLayout
+            )
+          : null
+
       // Set each channel based on active scene fixtures.
       forEachChannel(
         splitSceneFixtures,
@@ -836,15 +856,17 @@ function calculateDmxForUniverse(
             }
             dmxParams = merged
           }
-          if (splitScene.baseParams.colorOrgan !== undefined) {
-            const center = windowCenterPos(fixture.window)
-            const organPosition =
-              mappedSlotAxis === 'vertical' ? 1 - center.y : center.x
+          if (
+            splitScene.baseParams.colorOrgan !== undefined &&
+            colorOrganMappedPositions !== null
+          ) {
+            // Positions are already layout-mapped; pass left-to-right so apply
+            // does not transform them a second time.
             dmxParams = applyColorOrganToParams(
               dmxParams,
               colorOrgan,
-              organPosition,
-              splitScene.colorOrgan?.fixtureLayout
+              colorOrganMappedPositions[fixtureIdx] ?? 0.5,
+              'left-to-right'
             )
           }
 

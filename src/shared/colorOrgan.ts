@@ -83,6 +83,30 @@ export function initColorOrganOptions(): ColorOrganOptions {
   }
 }
 
+/**
+ * Stretch fixture positions so the active bank spans 0..1.
+ * Needed when windows sit in a mid-stage cluster — absolute x/y would
+ * otherwise crush flip/center-out into a tiny slice of the spectrum.
+ */
+export function spanNormalizeColorOrganPositions(
+  positions: number[]
+): number[] {
+  if (positions.length === 0) return []
+  if (positions.length === 1) return [0.5]
+  let min = positions[0]!
+  let max = positions[0]!
+  for (let i = 1; i < positions.length; i++) {
+    const value = positions[i]!
+    if (value < min) min = value
+    if (value > max) max = value
+  }
+  const span = max - min
+  if (!(span > 1e-9)) {
+    return positions.map(() => 0.5)
+  }
+  return positions.map((value) => clamp01((value - min) / span))
+}
+
 /** Map a 0..1 fixture/LED position through the selected layout. */
 export function mapColorOrganFixturePosition(
   position: number,
@@ -93,9 +117,21 @@ export function mapColorOrganFixturePosition(
     return 1 - p
   }
   if (layout === 'center-out') {
+    // Distance from bank center → spectrum. Pair with
+    // spanNormalizeColorOrganPositions for DMX fixture banks.
     return clamp01(Math.abs(p - 0.5) * 2)
   }
   return p
+}
+
+/** Span-normalize a fixture bank, then apply the layout map to each. */
+export function mapColorOrganFixturePositions(
+  positions: number[],
+  layout: ColorOrganFixtureLayout = 'left-to-right'
+): number[] {
+  return spanNormalizeColorOrganPositions(positions).map((position) =>
+    mapColorOrganFixturePosition(position, layout)
+  )
 }
 
 export function normalizeColorOrganFixtureLayout(
