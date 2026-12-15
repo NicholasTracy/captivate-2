@@ -5,6 +5,7 @@ import {
   useState,
   useCallback,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from 'react'
 import { useDispatch } from 'react-redux'
 import styled from 'styled-components'
@@ -482,6 +483,46 @@ function split2x2(output: ProjectionMappingOutput): ProjectionMappingOutput[] {
 
 /** Laser output UI stays off until a later patch. */
 const showLaserOutput = false
+
+function MappingRibbonTool({
+  active = false,
+  title,
+  label,
+  onClick,
+  children,
+}: {
+  active?: boolean
+  title: string
+  label: string
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <RibbonToolButton
+      type="button"
+      $active={active}
+      title={title}
+      onClick={onClick}
+      data-mapping-tool="true"
+    >
+      <RibbonToolIcon aria-hidden="true">
+        <svg
+          viewBox="0 0 16 16"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.35"
+          strokeLinecap="square"
+          strokeLinejoin="miter"
+        >
+          {children}
+        </svg>
+      </RibbonToolIcon>
+      <RibbonToolLabel>{label}</RibbonToolLabel>
+    </RibbonToolButton>
+  )
+}
 
 export default function Visualizer({
   viewportOnly = false,
@@ -1699,313 +1740,355 @@ export default function Visualizer({
   return (
     <Root ref={visualizerDiv}>
       {!viewportOnly && mappingDraft.enabled ? (
-        <MappingRibbon ref={mappingRibbonRef} data-mapping-ribbon="true">
-          <MappingRibbonGroup>
+        <MappingRibbon ref={mappingRibbonRef} data-mapping-ribbon="true" role="toolbar" aria-label="Projection mapping tools">
+          <MappingRibbonGroup data-mapping-group="view">
+            <MappingRibbonTools>
+              <MappingRibbonTool active={mappingDraft.showAlignmentGrid} title="Show or hide the alignment grid" label="Align Grid" onClick={() => patchProjectionMapping((cur) => ({ showAlignmentGrid: !cur.showAlignmentGrid }))}>
+                <path d="M2.5 2.5h11v11h-11z" />
+                <path d="M6.2 2.5v11M9.8 2.5v11M2.5 6.2h11M2.5 9.8h11" />
+              </MappingRibbonTool>
+              <MappingRibbonTool active={mappingDraft.showKeystoneGrid} title="Show or hide the keystone grid" label="Keystone" onClick={() => patchProjectionMapping((cur) => ({ showKeystoneGrid: !cur.showKeystoneGrid }))}>
+                <path d="M3.2 3.2h9.6l-1.4 9.6H4.6z" />
+                <path d="M4.4 6.4h7.2M4.8 9.4h6.4M6.2 3.2l-.5 9.6M9.8 3.2l.5 9.6" />
+              </MappingRibbonTool>
+              <MappingRibbonTool
+                active={mappingDraft.showSelectedOutputGrid}
+                title="Show grid overlay on selected output in projection"
+                label="Output Grid"
+                onClick={() =>
+                  patchProjectionMapping((cur) => ({
+                    showSelectedOutputGrid: !cur.showSelectedOutputGrid,
+                  }))
+                }
+              >
+                <path d="M2.5 2.5h11v11h-11z" />
+                <path d="M2.5 8h11M8 2.5v11" />
+              </MappingRibbonTool>
+              <MappingRibbonTool active={snapToGrid} title="Snap moved corners and surfaces to the alignment grid" label={snapToGrid ? 'Snap On' : 'Snap Off'} onClick={() => setSnapToGrid((current) => !current)}>
+                <path d="M3 3h4v4H3zM9 3h4v4H9zM3 9h4v4H3zM9 9h4v4H9z" />
+              </MappingRibbonTool>
+              <MappingRibbonTool active={showMappingHandles} title="Show or hide corner and edge handles" label={showMappingHandles ? 'Handles On' : 'Handles Off'} onClick={() => setShowMappingHandles((current) => !current)}>
+                <path d="M3 3h10v10H3z" />
+                <path d="M2 2h2.2v2.2H2zM11.8 2H14v2.2h-2.2zM2 11.8h2.2V14H2zM11.8 11.8H14V14h-2.2z" />
+              </MappingRibbonTool>
+              <MappingRibbonTool active={boxSelectEnabled} title="Enable marquee selection mode" label={boxSelectEnabled ? 'Box Select On' : 'Box Select Off'} onClick={() => setBoxSelectEnabled((current) => !current)}>
+                <path d="M3 3h3M10 3h3M3 13h3M10 13h3M3 3v3M13 3v3M3 10v3M13 10v3" />
+              </MappingRibbonTool>
+            </MappingRibbonTools>
             <MappingRibbonLabel>View</MappingRibbonLabel>
-            <ProjectionSmallButton type="button" $active={mappingDraft.showAlignmentGrid} onClick={() => patchProjectionMapping((cur) => ({ showAlignmentGrid: !cur.showAlignmentGrid }))} title="Show or hide the alignment grid">Align Grid</ProjectionSmallButton>
-            <ProjectionSmallButton type="button" $active={mappingDraft.showKeystoneGrid} onClick={() => patchProjectionMapping((cur) => ({ showKeystoneGrid: !cur.showKeystoneGrid }))} title="Show or hide the keystone grid">Keystone</ProjectionSmallButton>
-            <ProjectionSmallButton
-              type="button"
-              $active={mappingDraft.showSelectedOutputGrid}
-              onClick={() =>
-                patchProjectionMapping((cur) => ({
-                  showSelectedOutputGrid: !cur.showSelectedOutputGrid,
-                }))
-              }
-              title="Show grid overlay on selected output in projection"
-            >
-              Output Grid
-            </ProjectionSmallButton>
-            <ProjectionSmallButton
-              type="button"
-              $active={snapToGrid}
-              onClick={() => setSnapToGrid((current) => !current)}
-              title="Snap moved corners and surfaces to the alignment grid"
-            >
-              Snap {snapToGrid ? 'On' : 'Off'}
-            </ProjectionSmallButton>
-            <ProjectionSmallButton
-              type="button"
-              $active={showMappingHandles}
-              onClick={() => setShowMappingHandles((current) => !current)}
-              title="Show or hide corner and edge handles"
-            >
-              Handles {showMappingHandles ? 'On' : 'Off'}
-            </ProjectionSmallButton>
-            <ProjectionSmallButton
-              type="button"
-              $active={boxSelectEnabled}
-              onClick={() => setBoxSelectEnabled((current) => !current)}
-              title="Enable marquee selection mode"
-            >
-              Box Select {boxSelectEnabled ? 'On' : 'Off'}
-            </ProjectionSmallButton>
           </MappingRibbonGroup>
-          <MappingRibbonGroup>
+          <MappingRibbonDivider aria-hidden="true" />
+          <MappingRibbonGroup data-mapping-group="surface">
+            <MappingRibbonTools>
+              <OutputSelect
+                value={activeOutput?.id ?? ''}
+                onChange={(event) => {
+                  const nextId = event.target.value
+                  setSelectedOutputIds([nextId])
+                  setSelectedGrabPoint(null)
+                  patchProjectionMapping({ activeOutputId: nextId })
+                }}
+                title="Select the active mapping output"
+              >
+                {mappingDraft.outputs.map((o, i) => <option key={o.id} value={o.id}>{o.name || `Output ${i + 1}`}</option>)}
+              </OutputSelect>
+              <MappingRibbonTool
+                title="Add a mapping output"
+                label="Add"
+                onClick={() => {
+                  patchProjectionMapping((cur) => {
+                    const nextIndex = cur.outputs.length + 1
+                    const output: ProjectionMappingOutput = {
+                      id: makeOutputId(),
+                      name: `Output ${nextIndex}`,
+                      enabled: true,
+                      sourceRect: { x: 0, y: 0, width: 1, height: 1 },
+                      corners: [
+                        { x: 0, y: 0 },
+                        { x: 1, y: 0 },
+                        { x: 1, y: 1 },
+                        { x: 0, y: 1 },
+                      ],
+                    }
+                    return {
+                      activeOutputId: output.id,
+                      outputs: [...cur.outputs, output],
+                    }
+                  })
+                }}
+              >
+                <path d="M8 3.2v9.6M3.2 8h9.6" />
+              </MappingRibbonTool>
+              <MappingRibbonTool
+                title="Duplicate the active output"
+                label="Duplicate"
+                onClick={() => {
+                  if (!activeOutput) return
+                  const copy = { ...activeOutput, id: makeOutputId(), name: `${activeOutput.name} Copy`, corners: activeOutput.corners.map((c) => ({ x: clampCornerCoord(c.x + 0.04), y: clampCornerCoord(c.y + 0.04) })) as ProjectionMappingOutput['corners'] }
+                  patchProjectionMapping((cur) => ({ activeOutputId: copy.id, outputs: [...cur.outputs, copy] }))
+                }}
+              >
+                <path d="M5.2 5.2h7.2v7.2H5.2z" />
+                <path d="M3.6 10.4V3.6h6.8" />
+              </MappingRibbonTool>
+              <MappingRibbonTool
+                title="Split the active output into a 2 by 2 grid"
+                label="Split 2x2"
+                onClick={() => {
+                  if (!activeOutput) return
+                  const split = split2x2(activeOutput)
+                  patchProjectionMapping((cur) => {
+                    const index = cur.outputs.findIndex((o) => o.id === activeOutput.id)
+                    if (index < 0) return {}
+                    const outputs = [...cur.outputs]
+                    outputs.splice(index, 1, ...split)
+                    return { activeOutputId: split[0].id, outputs }
+                  })
+                }}
+              >
+                <path d="M2.6 2.6h10.8v10.8H2.6z" />
+                <path d="M8 2.6v10.8M2.6 8h10.8" />
+              </MappingRibbonTool>
+              <MappingRibbonTool
+                title="Delete the selected outputs"
+                label="Delete"
+                onClick={() => {
+                  const selection =
+                    selectedOutputIds.length > 0
+                      ? selectedOutputIds
+                      : activeOutput
+                      ? [activeOutput.id]
+                      : []
+                  if (selection.length <= 0) return
+                  const canDelete = mappingDraft.outputs.length > selection.length
+                  if (!canDelete) {
+                    postMappingMessage('At least one output is required')
+                    return
+                  }
+                  patchProjectionMapping((cur) => {
+                    const outputs = cur.outputs.filter((o) => !selection.includes(o.id))
+                    return { activeOutputId: outputs[0]?.id ?? null, outputs }
+                  })
+                  setSelectedOutputIds([])
+                  setSelectedGrabPoint(null)
+                  postMappingMessage(
+                    selection.length === 1
+                      ? 'Output deleted'
+                      : `${selection.length} outputs deleted`
+                  )
+                }}
+              >
+                <path d="M4 4.6h8M6.2 4.6V3.4h3.6v1.2M5.2 4.6l.6 8h4.4l.6-8" />
+              </MappingRibbonTool>
+              <MappingRibbonTool
+                title="Copy the current mapping"
+                label="Copy"
+                onClick={() => {
+                  mappingClipboardRef.current = cloneProjectionMapping(mappingDraftRef.current)
+                  postMappingMessage('Mapping copied')
+                }}
+              >
+                <path d="M5.4 5.4h6.8v7.2H5.4z" />
+                <path d="M3.8 10.2V3.4h6.6" />
+              </MappingRibbonTool>
+              <MappingRibbonTool
+                title="Paste the copied mapping"
+                label="Paste"
+                onClick={() => {
+                  if (!mappingClipboardRef.current) { postMappingMessage('No copied mapping yet'); return }
+                  patchProjectionMapping(cloneProjectionMapping(mappingClipboardRef.current))
+                  postMappingMessage('Mapping pasted')
+                }}
+              >
+                <path d="M4.4 4.2h7.2v9H4.4z" />
+                <path d="M6.2 4.2V2.8h3.6v1.4" />
+              </MappingRibbonTool>
+              <MappingRibbonTool
+                title="Copy this mapping to every visual scene"
+                label="Copy To All"
+                onClick={() => {
+                  dispatch(setAllVisualScenesProjectionMapping(sanitizeProjectionMapping(mappingDraftRef.current)))
+                  postMappingMessage('Copied mapping to all visual scenes')
+                }}
+              >
+                <path d="M3.2 3.2h6.2v6.2H3.2z" />
+                <path d="M6.6 6.6h6.2v6.2H6.6z" />
+              </MappingRibbonTool>
+            </MappingRibbonTools>
             <MappingRibbonLabel>Surface</MappingRibbonLabel>
-            <OutputSelect
-              value={activeOutput?.id ?? ''}
-              onChange={(event) => {
-                const nextId = event.target.value
-                setSelectedOutputIds([nextId])
-                setSelectedGrabPoint(null)
-                patchProjectionMapping({ activeOutputId: nextId })
-              }}
-              title="Select the active mapping output"
-            >
-              {mappingDraft.outputs.map((o, i) => <option key={o.id} value={o.id}>{o.name || `Output ${i + 1}`}</option>)}
-            </OutputSelect>
-            <ProjectionSmallButton
-              type="button"
-              $active={false}
-              title="Add a mapping output"
-              onClick={() => {
-                patchProjectionMapping((cur) => {
-                  const nextIndex = cur.outputs.length + 1
-                  const output: ProjectionMappingOutput = {
-                    id: makeOutputId(),
-                    name: `Output ${nextIndex}`,
-                    enabled: true,
-                    sourceRect: { x: 0, y: 0, width: 1, height: 1 },
-                    corners: [
-                      { x: 0, y: 0 },
-                      { x: 1, y: 0 },
-                      { x: 1, y: 1 },
-                      { x: 0, y: 1 },
-                    ],
-                  }
-                  return {
-                    activeOutputId: output.id,
-                    outputs: [...cur.outputs, output],
-                  }
-                })
-              }}
-            >
-              Add
-            </ProjectionSmallButton>
-            <ProjectionSmallButton type="button" $active={false} title="Duplicate the active output" onClick={() => {
-              if (!activeOutput) return
-              const copy = { ...activeOutput, id: makeOutputId(), name: `${activeOutput.name} Copy`, corners: activeOutput.corners.map((c) => ({ x: clampCornerCoord(c.x + 0.04), y: clampCornerCoord(c.y + 0.04) })) as ProjectionMappingOutput['corners'] }
-              patchProjectionMapping((cur) => ({ activeOutputId: copy.id, outputs: [...cur.outputs, copy] }))
-            }}>Duplicate</ProjectionSmallButton>
-            <ProjectionSmallButton type="button" $active={false} title="Split the active output into a 2 by 2 grid" onClick={() => {
-              if (!activeOutput) return
-              const split = split2x2(activeOutput)
-              patchProjectionMapping((cur) => {
-                const index = cur.outputs.findIndex((o) => o.id === activeOutput.id)
-                if (index < 0) return {}
-                const outputs = [...cur.outputs]
-                outputs.splice(index, 1, ...split)
-                return { activeOutputId: split[0].id, outputs }
-              })
-            }}>Split 2x2</ProjectionSmallButton>
-            <ProjectionSmallButton type="button" $active={false} title="Delete the selected outputs" onClick={() => {
-              const selection =
-                selectedOutputIds.length > 0
-                  ? selectedOutputIds
-                  : activeOutput
-                  ? [activeOutput.id]
-                  : []
-              if (selection.length <= 0) return
-              const canDelete = mappingDraft.outputs.length > selection.length
-              if (!canDelete) {
-                postMappingMessage('At least one output is required')
-                return
-              }
-              patchProjectionMapping((cur) => {
-                const outputs = cur.outputs.filter((o) => !selection.includes(o.id))
-                return { activeOutputId: outputs[0]?.id ?? null, outputs }
-              })
-              setSelectedOutputIds([])
-              setSelectedGrabPoint(null)
-              postMappingMessage(
-                selection.length === 1
-                  ? 'Output deleted'
-                  : `${selection.length} outputs deleted`
-              )
-            }}>Delete</ProjectionSmallButton>
-            <ProjectionSmallButton type="button" $active={false} title="Copy the current mapping" onClick={() => {
-              mappingClipboardRef.current = cloneProjectionMapping(mappingDraftRef.current)
-              postMappingMessage('Mapping copied')
-            }}>Copy</ProjectionSmallButton>
-            <ProjectionSmallButton type="button" $active={false} title="Paste the copied mapping" onClick={() => {
-              if (!mappingClipboardRef.current) { postMappingMessage('No copied mapping yet'); return }
-              patchProjectionMapping(cloneProjectionMapping(mappingClipboardRef.current))
-              postMappingMessage('Mapping pasted')
-            }}>Paste</ProjectionSmallButton>
-            <ProjectionSmallButton type="button" $active={false} title="Copy this mapping to every visual scene" onClick={() => {
-              dispatch(setAllVisualScenesProjectionMapping(sanitizeProjectionMapping(mappingDraftRef.current)))
-              postMappingMessage('Copied mapping to all visual scenes')
-            }}>Copy To All</ProjectionSmallButton>
           </MappingRibbonGroup>
-          <MappingRibbonGroup>
+          <MappingRibbonDivider aria-hidden="true" />
+          <MappingRibbonGroup data-mapping-group="transform">
+            <MappingRibbonTools>
+              <MappingRibbonTool
+                title="Mirror the selected surface horizontally"
+                label="Mirror H"
+                onClick={() =>
+                  transformSelectedOutputs(
+                    (output) => ({ ...output, corners: mirrorOutputCorners(output.corners, 'horizontal') }),
+                    'Mirrored horizontally'
+                  )
+                }
+              >
+                <path d="M8 2.4v11.2" />
+                <path d="M6.4 4.2 3.2 8l3.2 3.8zM9.6 4.2 12.8 8 9.6 11.8z" />
+              </MappingRibbonTool>
+              <MappingRibbonTool
+                title="Mirror the selected surface vertically"
+                label="Mirror V"
+                onClick={() =>
+                  transformSelectedOutputs(
+                    (output) => ({ ...output, corners: mirrorOutputCorners(output.corners, 'vertical') }),
+                    'Mirrored vertically'
+                  )
+                }
+              >
+                <path d="M2.4 8h11.2" />
+                <path d="M4.2 6.4 8 3.2l3.8 3.2zM4.2 9.6 8 12.8l3.8-3.2z" />
+              </MappingRibbonTool>
+              <MappingRibbonTool
+                title="Flip the mapped image horizontally"
+                label="Flip H"
+                onClick={() =>
+                  transformSelectedOutputs(
+                    (output) => ({ ...output, corners: flipOutputCorners(output.corners, 'horizontal') }),
+                    'Flipped horizontally'
+                  )
+                }
+              >
+                <path d="M3 4.2h4.2v7.6H3zM8.8 4.2H13v7.6H8.8z" />
+                <path d="M7.4 8h1.2" />
+              </MappingRibbonTool>
+              <MappingRibbonTool
+                title="Flip the mapped image vertically"
+                label="Flip V"
+                onClick={() =>
+                  transformSelectedOutputs(
+                    (output) => ({ ...output, corners: flipOutputCorners(output.corners, 'vertical') }),
+                    'Flipped vertically'
+                  )
+                }
+              >
+                <path d="M4.2 3h7.6v4.2H4.2zM4.2 8.8h7.6V13H4.2z" />
+                <path d="M8 7.4v1.2" />
+              </MappingRibbonTool>
+              <MappingRibbonTool
+                title="Rotate the selected surface 90 degrees counterclockwise"
+                label="Rotate Left"
+                onClick={() =>
+                  transformSelectedOutputs(
+                    (output) => ({
+                      ...output,
+                      corners: rotateOutputCorners(output.corners, -90, viewportSize.width, viewportSize.height),
+                    }),
+                    'Rotated left'
+                  )
+                }
+              >
+                <path d="M4.2 7.2A4.2 4.2 0 1 1 8 12.2" />
+                <path d="M4.2 4.4v2.8H7" />
+              </MappingRibbonTool>
+              <MappingRibbonTool
+                title="Rotate the selected surface 90 degrees clockwise"
+                label="Rotate Right"
+                onClick={() =>
+                  transformSelectedOutputs(
+                    (output) => ({
+                      ...output,
+                      corners: rotateOutputCorners(output.corners, 90, viewportSize.width, viewportSize.height),
+                    }),
+                    'Rotated right'
+                  )
+                }
+              >
+                <path d="M11.8 7.2A4.2 4.2 0 1 0 8 12.2" />
+                <path d="M11.8 4.4v2.8H9" />
+              </MappingRibbonTool>
+              <MappingRibbonTool
+                title="Rotate the selected surface 180 degrees"
+                label="Rotate 180"
+                onClick={() =>
+                  transformSelectedOutputs(
+                    (output) => ({
+                      ...output,
+                      corners: rotateOutputCorners(output.corners, 180, viewportSize.width, viewportSize.height),
+                    }),
+                    'Rotated 180'
+                  )
+                }
+              >
+                <path d="M4 8a4 4 0 1 0 4-4" />
+                <path d="M8 2.4 6.2 4 8 5.6" />
+                <path d="M12 8a4 4 0 1 0-4 4" />
+              </MappingRibbonTool>
+              <MappingRibbonTool
+                title="Rotate the selected surface 5 degrees counterclockwise"
+                label="Rotate -5°"
+                onClick={() =>
+                  transformSelectedOutputs(
+                    (output) => ({
+                      ...output,
+                      corners: rotateOutputCorners(output.corners, -5, viewportSize.width, viewportSize.height),
+                    }),
+                    'Rotated -5°'
+                  )
+                }
+              >
+                <path d="M5 11.2 8 3.6l3 7.6" />
+                <path d="M6.2 8.6h3.6" />
+              </MappingRibbonTool>
+              <MappingRibbonTool
+                title="Rotate the selected surface 5 degrees clockwise"
+                label="Rotate 5°"
+                onClick={() =>
+                  transformSelectedOutputs(
+                    (output) => ({
+                      ...output,
+                      corners: rotateOutputCorners(output.corners, 5, viewportSize.width, viewportSize.height),
+                    }),
+                    'Rotated 5°'
+                  )
+                }
+              >
+                <path d="M5 4.8 8 12.4l3-7.6" />
+                <path d="M6.2 9.2h3.6" />
+              </MappingRibbonTool>
+              <MappingRibbonTool
+                title="Scale the selected surface down"
+                label="Scale Down"
+                onClick={() =>
+                  transformSelectedOutputs(
+                    (output) => ({ ...output, corners: scaleOutputCorners(output.corners, 0.9) }),
+                    'Scaled down'
+                  )
+                }
+              >
+                <path d="M3.2 3.2h9.6v9.6H3.2z" />
+                <path d="M5.6 8h4.8" />
+              </MappingRibbonTool>
+              <MappingRibbonTool
+                title="Scale the selected surface up"
+                label="Scale Up"
+                onClick={() =>
+                  transformSelectedOutputs(
+                    (output) => ({ ...output, corners: scaleOutputCorners(output.corners, 1.1) }),
+                    'Scaled up'
+                  )
+                }
+              >
+                <path d="M3.2 3.2h9.6v9.6H3.2z" />
+                <path d="M5.6 8h4.8M8 5.6v4.8" />
+              </MappingRibbonTool>
+              <MappingRibbonTool
+                title="Reset the selected surface transform"
+                label="Reset Transform"
+                onClick={() => transformSelectedOutputs((output) => resetOutputTransform(output), 'Transform reset')}
+              >
+                <path d="M4.2 6.2A4 4 0 1 1 4.6 10" />
+                <path d="M4.2 3.6v2.8H7" />
+              </MappingRibbonTool>
+            </MappingRibbonTools>
             <MappingRibbonLabel>Transform</MappingRibbonLabel>
-            <ProjectionSmallButton
-              type="button"
-              $active={false}
-              title="Mirror the selected surface horizontally"
-              onClick={() =>
-                transformSelectedOutputs(
-                  (output) => ({ ...output, corners: mirrorOutputCorners(output.corners, 'horizontal') }),
-                  'Mirrored horizontally'
-                )
-              }
-            >
-              Mirror H
-            </ProjectionSmallButton>
-            <ProjectionSmallButton
-              type="button"
-              $active={false}
-              title="Mirror the selected surface vertically"
-              onClick={() =>
-                transformSelectedOutputs(
-                  (output) => ({ ...output, corners: mirrorOutputCorners(output.corners, 'vertical') }),
-                  'Mirrored vertically'
-                )
-              }
-            >
-              Mirror V
-            </ProjectionSmallButton>
-            <ProjectionSmallButton
-              type="button"
-              $active={false}
-              title="Flip the mapped image horizontally"
-              onClick={() =>
-                transformSelectedOutputs(
-                  (output) => ({ ...output, corners: flipOutputCorners(output.corners, 'horizontal') }),
-                  'Flipped horizontally'
-                )
-              }
-            >
-              Flip H
-            </ProjectionSmallButton>
-            <ProjectionSmallButton
-              type="button"
-              $active={false}
-              title="Flip the mapped image vertically"
-              onClick={() =>
-                transformSelectedOutputs(
-                  (output) => ({ ...output, corners: flipOutputCorners(output.corners, 'vertical') }),
-                  'Flipped vertically'
-                )
-              }
-            >
-              Flip V
-            </ProjectionSmallButton>
-            <ProjectionSmallButton
-              type="button"
-              $active={false}
-              title="Rotate the selected surface 90 degrees counterclockwise"
-              onClick={() =>
-                transformSelectedOutputs(
-                  (output) => ({
-                    ...output,
-                    corners: rotateOutputCorners(output.corners, -90, viewportSize.width, viewportSize.height),
-                  }),
-                  'Rotated left'
-                )
-              }
-            >
-              Rotate Left
-            </ProjectionSmallButton>
-            <ProjectionSmallButton
-              type="button"
-              $active={false}
-              title="Rotate the selected surface 90 degrees clockwise"
-              onClick={() =>
-                transformSelectedOutputs(
-                  (output) => ({
-                    ...output,
-                    corners: rotateOutputCorners(output.corners, 90, viewportSize.width, viewportSize.height),
-                  }),
-                  'Rotated right'
-                )
-              }
-            >
-              Rotate Right
-            </ProjectionSmallButton>
-            <ProjectionSmallButton
-              type="button"
-              $active={false}
-              title="Rotate the selected surface 180 degrees"
-              onClick={() =>
-                transformSelectedOutputs(
-                  (output) => ({
-                    ...output,
-                    corners: rotateOutputCorners(output.corners, 180, viewportSize.width, viewportSize.height),
-                  }),
-                  'Rotated 180'
-                )
-              }
-            >
-              Rotate 180
-            </ProjectionSmallButton>
-            <ProjectionSmallButton
-              type="button"
-              $active={false}
-              title="Rotate the selected surface 5 degrees counterclockwise"
-              onClick={() =>
-                transformSelectedOutputs(
-                  (output) => ({
-                    ...output,
-                    corners: rotateOutputCorners(output.corners, -5, viewportSize.width, viewportSize.height),
-                  }),
-                  'Rotated -5°'
-                )
-              }
-            >
-              Rotate -5°
-            </ProjectionSmallButton>
-            <ProjectionSmallButton
-              type="button"
-              $active={false}
-              title="Rotate the selected surface 5 degrees clockwise"
-              onClick={() =>
-                transformSelectedOutputs(
-                  (output) => ({
-                    ...output,
-                    corners: rotateOutputCorners(output.corners, 5, viewportSize.width, viewportSize.height),
-                  }),
-                  'Rotated 5°'
-                )
-              }
-            >
-              Rotate 5°
-            </ProjectionSmallButton>
-            <ProjectionSmallButton
-              type="button"
-              $active={false}
-              title="Scale the selected surface down"
-              onClick={() =>
-                transformSelectedOutputs(
-                  (output) => ({ ...output, corners: scaleOutputCorners(output.corners, 0.9) }),
-                  'Scaled down'
-                )
-              }
-            >
-              Scale Down
-            </ProjectionSmallButton>
-            <ProjectionSmallButton
-              type="button"
-              $active={false}
-              title="Scale the selected surface up"
-              onClick={() =>
-                transformSelectedOutputs(
-                  (output) => ({ ...output, corners: scaleOutputCorners(output.corners, 1.1) }),
-                  'Scaled up'
-                )
-              }
-            >
-              Scale Up
-            </ProjectionSmallButton>
-            <ProjectionSmallButton
-              type="button"
-              $active={false}
-              title="Reset the selected surface transform"
-              onClick={() => transformSelectedOutputs((output) => resetOutputTransform(output), 'Transform reset')}
-            >
-              Reset Transform
-            </ProjectionSmallButton>
           </MappingRibbonGroup>
         </MappingRibbon>
       ) : null}
@@ -2258,28 +2341,91 @@ const MappingRibbon = styled.div`
   z-index: 6;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem 0.7rem;
-  padding: 0.35rem 0.5rem;
+  align-items: stretch;
+  gap: 0;
+  padding: 0.2rem 0.15rem 0.12rem;
   box-sizing: border-box;
-  background: #101826;
-  border-bottom: 1px solid #ffffff24;
+  background: #1a2230;
+  border-bottom: 1px solid #0b1018;
+  box-shadow: inset 0 -1px 0 #2c384c;
 `
 const MappingRibbonGroup = styled.div`
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  gap: 0.28rem;
+  justify-content: flex-start;
+  gap: 0.08rem;
+  min-width: 0;
+  padding: 0 0.28rem 0.08rem;
+`
+const MappingRibbonTools = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1px;
   min-width: 0;
 `
-const MappingRibbonLabel = styled.span`
-  color: #9eb0c9;
-  font-size: 0.62rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  margin-right: 0.1rem;
+const MappingRibbonDivider = styled.div`
+  width: 1px;
+  align-self: stretch;
+  margin: 0.15rem 0.08rem 0.2rem;
+  background: #3a465a;
+  flex: 0 0 1px;
 `
-const ProjectionSmallButton = styled.button<{ $active: boolean }>`border: 1px solid ${(props) => (props.$active ? '#67d4ff' : '#ffffff3a')}; background: ${(props) => (props.$active ? '#12394a' : '#0f1724cc')}; color: #dbe8ff; border-radius: 0.28rem; padding: 0.2rem 0.44rem; font-size: 0.68rem; cursor: pointer;`
-const OutputSelect = styled.select`border: 1px solid #ffffff3a; background: #0f1724cc; color: #dbe8ff; border-radius: 0.28rem; padding: 0.2rem 0.44rem; font-size: 0.68rem; max-width: 10rem;`
+const MappingRibbonLabel = styled.span`
+  color: #8ea0b8;
+  font-size: 0.58rem;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding-top: 0.08rem;
+`
+const RibbonToolButton = styled.button<{ $active: boolean }>`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.08rem;
+  min-width: 2.7rem;
+  max-width: 4.4rem;
+  border: 1px solid ${(props) => (props.$active ? '#6aa7c8' : 'transparent')};
+  border-radius: 1px;
+  background: ${(props) => (props.$active ? '#24384a' : 'transparent')};
+  color: #d7e2f2;
+  padding: 0.16rem 0.18rem 0.12rem;
+  cursor: pointer;
+  &:hover {
+    background: #243140;
+    border-color: #4d5d74;
+  }
+  &:active {
+    background: #1c2836;
+  }
+`
+const RibbonToolIcon = styled.span`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: #d5e4f6;
+`
+const RibbonToolLabel = styled.span`
+  font-size: 0.58rem;
+  line-height: 1.05;
+  text-align: center;
+  white-space: normal;
+`
+const OutputSelect = styled.select`
+  align-self: center;
+  height: 1.45rem;
+  max-width: 7.4rem;
+  border: 1px solid #4a5870;
+  border-radius: 1px;
+  background: #121925;
+  color: #dbe8ff;
+  padding: 0 0.28rem;
+  font-size: 0.64rem;
+`
 const MappingToast = styled.div`position: absolute; left: 1rem; bottom: 0.9rem; z-index: 5; border: 1px solid #ffffff3f; background: #0f1726df; color: #e5eeff; border-radius: 0.3rem; padding: 0.2rem 0.45rem; font-size: 0.7rem; pointer-events: none;`
 const TopRightButtons = styled.div`position: absolute; right: 1rem; top: 1rem; display: flex; align-items: center; gap: 0.25rem; z-index: 5;`
