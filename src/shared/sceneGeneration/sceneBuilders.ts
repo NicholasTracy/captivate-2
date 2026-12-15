@@ -1,6 +1,7 @@
 import { Modulator } from '../modulation'
 import { Modulation, Params } from '../params'
 import { RandomizerOptions } from '../randomizer'
+import { initColorOrganOptions } from '../colorOrgan'
 import { ChaseOptions, initChaseOptions } from '../chase'
 import { LightScene_t, SplitScene_t } from '../Scenes'
 import { LfoShape } from '../oscillator'
@@ -236,6 +237,7 @@ export function mkSplit(
     baseParams,
     randomizer,
     chase: options.chase ?? initChaseOptions(),
+    colorOrgan: initColorOrganOptions(),
     groups,
   }
   if (options.modManualAnchors) {

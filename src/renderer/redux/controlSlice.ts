@@ -19,6 +19,10 @@ import {
   ChaseOptions,
   normalizeChaseOptions,
 } from '../../shared/chase'
+import {
+  ColorOrganOptions,
+  normalizeColorOrganOptions,
+} from '../../shared/colorOrgan'
 import cloneDeep from 'lodash.clonedeep'
 import {
   LayerConfig,
@@ -1142,6 +1146,26 @@ const scenesSlice = createSlice({
         }
       })
     },
+    setColorOrgan: (
+      state,
+      {
+        payload: { splitIndex, patch },
+      }: PayloadAction<{
+        splitIndex: number
+        patch: Partial<ColorOrganOptions>
+      }>
+    ) => {
+      modifyActiveLightScene(state, (scene) => {
+        const splitScene = getSplitSceneSafe(scene, splitIndex)
+        if (splitScene === undefined) {
+          return
+        }
+        splitScene.colorOrgan = normalizeColorOrganOptions({
+          ...normalizeColorOrganOptions(splitScene.colorOrgan),
+          ...patch,
+        })
+      })
+    },
     addSplitScene: (state, {}: PayloadAction<undefined>) => {
       modifyActiveLightScene(state, (scene) => {
         const split = initSplitScene()
@@ -1261,6 +1285,7 @@ const scenesSlice = createSlice({
           chase: {
             ...(payload.splitScene.chase ?? normalizeChaseOptions({})),
           },
+          colorOrgan: normalizeColorOrganOptions(payload.splitScene.colorOrgan),
           groups: { ...payload.splitScene.groups, [group]: true },
           ...(payload.splitScene.modManualAnchors
             ? { modManualAnchors: { ...payload.splitScene.modManualAnchors } }
@@ -1632,6 +1657,7 @@ export const {
   resetModulator,
   setRandomizer,
   setChase,
+  setColorOrgan,
   addSplitScene,
   ensureSplitSceneForGroup,
   ensureSplitScenesForGroups,

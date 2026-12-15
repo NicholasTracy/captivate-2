@@ -2,6 +2,7 @@ import type { SplitState } from '../../renderer/redux/realtimeStore'
 import type { Params } from '../../shared/params'
 import type { RandomizerState } from '../../shared/randomizer'
 import type { ChaseState } from '../../shared/chase'
+import { colorOrganStateEqual } from '../../shared/colorOrgan'
 
 export function dmxUniverseBuffersEqual(a: number[], b: number[]): boolean {
   if (a === b) {
@@ -103,6 +104,7 @@ function splitStateEqual(a: SplitState, b: SplitState): boolean {
     outputParamsEqual(a.outputParams, b.outputParams) &&
     randomizerStateEqual(a.randomizer, b.randomizer) &&
     chaseStateEqual(a.chase, b.chase) &&
+    colorOrganStateEqual(a.colorOrgan, b.colorOrgan) &&
     modulatorValuesEqual(a.modulatorValues, b.modulatorValues)
   )
 }

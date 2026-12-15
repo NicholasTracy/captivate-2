@@ -87,6 +87,10 @@ import {
   initRandomizerOptions,
   normalizeRandomizerOptions,
 } from './randomizer'
+import {
+  initColorOrganOptions,
+  normalizeColorOrganOptions,
+} from './colorOrgan'
 import { initChaseOptions, normalizeChaseOptions } from './chase'
 import {
   liftVisualProjectionMapping,
@@ -622,6 +626,11 @@ export function fixLightScenes(light: LightScenes_t) {
         split.chase = initChaseOptions()
       } else {
         split.chase = normalizeChaseOptions(split.chase)
+      }
+      if (split.colorOrgan === undefined || typeof split.colorOrgan !== 'object') {
+        split.colorOrgan = initColorOrganOptions()
+      } else {
+        split.colorOrgan = normalizeColorOrganOptions(split.colorOrgan)
       }
     }
 

@@ -17,6 +17,7 @@ import {
 } from '../../shared/params'
 import { RandomizerState } from '../../shared/randomizer'
 import { ChaseState } from '../../shared/chase'
+import { ColorOrganState } from '../../shared/colorOrgan'
 import {
   AudioEngineMetrics,
   initAudioEngineMetrics,
@@ -34,6 +35,7 @@ export interface SplitState {
   outputParams: Params
   randomizer: RandomizerState
   chase: ChaseState
+  colorOrgan?: ColorOrganState
   /** Current modulator LFO values (post-advance, read with advance:false). */
   modulatorValues?: number[]
 }

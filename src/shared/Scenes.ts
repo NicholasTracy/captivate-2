@@ -7,6 +7,7 @@ import {
 } from './modulation'
 import { RandomizerOptions, initRandomizerOptions } from './randomizer'
 import { ChaseOptions, initChaseOptions } from './chase'
+import { ColorOrganOptions, initColorOrganOptions } from './colorOrgan'
 import { nanoid } from 'nanoid'
 import {
   LayerConfig,
@@ -37,6 +38,8 @@ export interface SplitScene_t {
   randomizer: RandomizerOptions
   /** Sequential fixture/pixel chase (same slot bank as randomizer). */
   chase: ChaseOptions
+  /** Audio spectrum bands mapped to assigned colors, position, hue, and brightness. */
+  colorOrgan: ColorOrganOptions
   // true = include group | false = include not group
   groups: { [key: string]: boolean | undefined }
 }
@@ -46,6 +49,7 @@ export function initSplitScene(): SplitScene_t {
     baseParams: initBaseParams(),
     randomizer: initRandomizerOptions(),
     chase: initChaseOptions(),
+    colorOrgan: initColorOrganOptions(),
     // First / new splits target every fixture via virtual All.
     groups: { [ALL_GROUP_NAME]: true },
   }

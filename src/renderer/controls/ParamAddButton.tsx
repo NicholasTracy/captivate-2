@@ -26,6 +26,7 @@ import IntensityIcon from '@mui/icons-material/LocalFireDepartment'
 import StrobeIcon from '@mui/icons-material/LightMode'
 import RandomizeIcon from '@mui/icons-material/Shuffle'
 import ChaseIcon from '@mui/icons-material/DoubleArrow'
+import ColorOrganIcon from '@mui/icons-material/GraphicEq'
 import PositionIcon from '@mui/icons-material/PictureInPicture'
 import axisIconSrc from '../../../assets/axis.svg'
 import { getAllParamKeys, getCustomChannels } from 'renderer/redux/dmxSlice'
@@ -107,6 +108,7 @@ const icons: {
   strobe: () => <StrobeIcon />,
   randomize: () => <RandomizeIcon />,
   chase: () => <ChaseIcon />,
+  colorOrgan: () => <ColorOrganIcon />,
   position: () => <PositionIcon />,
   depth: () => <PositionIcon />,
   intensity: () => <IntensityIcon />,

@@ -5,6 +5,7 @@ import { ALL_GROUP_NAME } from './fixtureGroups'
 import type { Modulator } from './modulation'
 import { initModulator } from './modulation'
 import { initRandomizerOptions } from './randomizer'
+import { initColorOrganOptions } from './colorOrgan'
 import {
   initSplitScene,
   type LightScene_t,
@@ -158,6 +159,9 @@ function normalizeOneShot(raw: OneShot_t): OneShot_t {
     }
     if (!split.chase || typeof split.chase !== 'object') {
       split.chase = initChaseOptions()
+    }
+    if (!split.colorOrgan || typeof split.colorOrgan !== 'object') {
+      split.colorOrgan = initColorOrganOptions()
     }
   }
   if (!Array.isArray(shot.modulators) || shot.modulators.length === 0) {

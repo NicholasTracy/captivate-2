@@ -8,6 +8,8 @@ import {
   buildLedRandomizerContext,
   pickPrimarySplitLayerForLed,
 } from '../../../shared/splitRandomizer'
+import { applyColorOrganToColors } from '../../../shared/colorOrgan'
+import { getParam } from '../../../shared/params'
 import { flatten_fixtures } from '../../../shared/dmxUtil'
 import { effectiveMasterForFixture } from '../../../shared/groupIntensity'
 import { EngineContext } from '../engineContext'
@@ -164,6 +166,17 @@ export default class WledManager {
                   randomizerContext.chase,
                   randomizerContext.chaseSlotIndex
                 )
+              }
+              if (primaryLayer !== null) {
+                const organParams =
+                  rtState.splitStates[primaryLayer.splitIndex]?.outputParams
+                if (organParams?.colorOrgan !== undefined) {
+                  combinedColors = applyColorOrganToColors(
+                    combinedColors,
+                    rtState.splitStates[primaryLayer.splitIndex]?.colorOrgan,
+                    getParam(organParams, 'colorOrgan')
+                  )
+                }
               }
             }
             if (combinedColors.length > 0) {

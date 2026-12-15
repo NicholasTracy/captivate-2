@@ -18,6 +18,7 @@ import { universeHasMovers } from '../../shared/dmxFixtures'
 import { listAtmosFxtrs, universeHasAtmospherics } from '../../shared/atmosphericsMapping'
 import { LightScene_t, SplitScene_t } from '../../shared/Scenes'
 import { normalizeChaseOptions } from '../../shared/chase'
+import { normalizeColorOrganOptions } from '../../shared/colorOrgan'
 import { isDedicatedGroupSplit } from '../scenes/splitUiVisibility'
 import { isObsoleteLaserGroupName } from '../../shared/fixtureGroups'
 
@@ -54,6 +55,7 @@ function createSplitSnapshot(
       baseParams: { ...splitScene.baseParams },
       randomizer: { ...splitScene.randomizer },
       chase: { ...(splitScene.chase ?? normalizeChaseOptions({})) },
+      colorOrgan: normalizeColorOrganOptions(splitScene.colorOrgan),
       groups: { ...splitScene.groups },
       ...(splitScene.splitModShaping !== undefined
         ? { splitModShaping: { ...splitScene.splitModShaping } }

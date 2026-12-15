@@ -36,6 +36,8 @@ import {
   buildLedRandomizerContext,
   pickPrimarySplitLayerForLed,
 } from 'shared/splitRandomizer'
+import { applyColorOrganToColors } from 'shared/colorOrgan'
+import { getParam } from 'shared/params'
 import { flatten_fixtures } from 'shared/dmxUtil'
 
 type CanvasViewMode = 'xy' | 'xz'
@@ -229,6 +231,14 @@ export default function LedFixturePlacement({}: Props) {
           randomizerContext.chaseState,
           randomizerContext.chase,
           randomizerContext.chaseSlotIndex
+        )
+      }
+      const organParams = splitStates[primaryLayer.splitIndex]?.outputParams
+      if (organParams?.colorOrgan !== undefined) {
+        colors = applyColorOrganToColors(
+          colors,
+          splitStates[primaryLayer.splitIndex]?.colorOrgan,
+          getParam(organParams, 'colorOrgan')
         )
       }
     }

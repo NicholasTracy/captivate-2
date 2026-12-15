@@ -38,6 +38,10 @@ import {
   normalizeChaseOptions,
 } from '../../shared/chase'
 import {
+  computeColorOrganState,
+  initColorOrganState,
+} from '../../shared/colorOrgan'
+import {
   effectiveLfosAtSplit,
   getModulatorLfoValue,
   getOutputParams,
@@ -1886,6 +1890,11 @@ function getNextRealtimeState(
         normalizeChaseOptions(splitScene.chase ?? {})
       )
 
+      const newColorOrganState =
+        splitScene.baseParams.colorOrgan !== undefined
+          ? computeColorOrganState(splitScene.colorOrgan, _latestAudioMetrics)
+          : initColorOrganState()
+
       // After getOutputParams advanced envelopes, read current LFO values without
       // double-advancing for the control bus / OSC publish path.
       const effectiveLfos = effectiveLfosAtSplit(
@@ -1909,6 +1918,7 @@ function getNextRealtimeState(
         outputParams: splitOutputParams,
         randomizer: newRandomizerState,
         chase: newChaseState,
+        colorOrgan: newColorOrganState,
         modulatorValues,
       }
     }

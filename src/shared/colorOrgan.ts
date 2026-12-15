@@ -1,0 +1,346 @@
+import { clampNormalized, lerp } from '../math/util'
+import type { AudioEngineMetrics } from './audioEngine'
+import type { Params } from './params'
+import { getParam } from './params'
+
+export const COLOR_ORGAN_MIN_BANDS = 2
+export const COLOR_ORGAN_MAX_BANDS = 8
+
+export const DEFAULT_COLOR_ORGAN_COLORS = [
+  '#ff2d2d',
+  '#ff8a1f',
+  '#f2e14a',
+  '#3dcc62',
+  '#2f7dff',
+  '#b44cff',
+  '#ff4fbf',
+  '#4ce0d2',
+]
+
+export interface ColorOrganOptions {
+  /** Assigned band colors, one per spectrum band. */
+  colors: string[]
+  /** How far spectrum energy moves each color band, 0..1. */
+  positionShift: number
+  /** How far hue travels toward the neighboring band color, 0..1. */
+  hueShift: number
+}
+
+export interface ColorOrganBandState {
+  color: string
+  hue: number
+  saturation: number
+  brightness: number
+  position: number
+  level: number
+}
+
+export interface ColorOrganState {
+  bands: ColorOrganBandState[]
+}
+
+export function initColorOrganOptions(): ColorOrganOptions {
+  return {
+    colors: DEFAULT_COLOR_ORGAN_COLORS.slice(0, 6),
+    positionShift: 0.65,
+    hueShift: 0.7,
+  }
+}
+
+export function initColorOrganState(): ColorOrganState {
+  return { bands: [] }
+}
+
+function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0
+  return Math.min(1, Math.max(0, value))
+}
+
+export function normalizeColorOrganHex(value: unknown, fallback: string): string {
+  if (typeof value !== 'string') return fallback
+  const trimmed = value.trim()
+  const short = /^#([0-9a-fA-F]{3})$/.exec(trimmed)
+  if (short) {
+    const [r, g, b] = short[1].split('')
+    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase()
+  }
+  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) {
+    return trimmed.toLowerCase()
+  }
+  return fallback
+}
+
+export function normalizeColorOrganOptions(
+  options: Partial<ColorOrganOptions> | ColorOrganOptions | undefined
+): ColorOrganOptions {
+  const defaults = initColorOrganOptions()
+  const source = options ?? {}
+  const rawColors = Array.isArray(source.colors) ? source.colors : defaults.colors
+  const count = Math.max(
+    COLOR_ORGAN_MIN_BANDS,
+    Math.min(COLOR_ORGAN_MAX_BANDS, rawColors.length || defaults.colors.length)
+  )
+  const colors = Array.from({ length: count }, (_, index) =>
+    normalizeColorOrganHex(
+      rawColors[index],
+      defaults.colors[index] ?? DEFAULT_COLOR_ORGAN_COLORS[index] ?? '#ffffff'
+    )
+  )
+  const positionShift = Number(source.positionShift)
+  const hueShift = Number(source.hueShift)
+  return {
+    colors,
+    positionShift: Number.isFinite(positionShift)
+      ? clampNormalized(positionShift)
+      : defaults.positionShift,
+    hueShift: Number.isFinite(hueShift)
+      ? clampNormalized(hueShift)
+      : defaults.hueShift,
+  }
+}
+
+export function hexToHsv(hex: string): {
+  hue: number
+  saturation: number
+  value: number
+} {
+  const normalized = normalizeColorOrganHex(hex, '#ffffff')
+  const r = parseInt(normalized.slice(1, 3), 16) / 255
+  const g = parseInt(normalized.slice(3, 5), 16) / 255
+  const b = parseInt(normalized.slice(5, 7), 16) / 255
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const delta = max - min
+  let hue = 0
+  if (delta > 0) {
+    if (max === r) hue = ((g - b) / delta) % 6
+    else if (max === g) hue = (b - r) / delta + 2
+    else hue = (r - g) / delta + 4
+    hue /= 6
+    if (hue < 0) hue += 1
+  }
+  return {
+    hue,
+    saturation: max <= 0 ? 0 : delta / max,
+    value: max,
+  }
+}
+
+function shortestHueDelta(from: number, to: number): number {
+  let delta = to - from
+  if (delta > 0.5) delta -= 1
+  if (delta < -0.5) delta += 1
+  return delta
+}
+
+function wrapHue(value: number): number {
+  const wrapped = value % 1
+  return wrapped < 0 ? wrapped + 1 : wrapped
+}
+
+function spectrumBandLevel(
+  spectrum: number[],
+  nyquistHz: number,
+  index: number,
+  count: number
+): number {
+  if (spectrum.length === 0 || count <= 0) return 0
+  const nyquist = Number.isFinite(nyquistHz) && nyquistHz > 0 ? nyquistHz : 24000
+  const minHz = 40
+  const maxHz = Math.max(minHz + 40, Math.min(12000, nyquist))
+  const lowHz = minHz * Math.pow(maxHz / minHz, index / count)
+  const highHz = minHz * Math.pow(maxHz / minHz, (index + 1) / count)
+  const binHz = nyquist / Math.max(1, spectrum.length - 1)
+  const start = Math.max(0, Math.min(spectrum.length - 1, Math.floor(lowHz / binHz)))
+  const end = Math.max(start, Math.min(spectrum.length - 1, Math.ceil(highHz / binHz)))
+  let sum = 0
+  let peak = 0
+  let samples = 0
+  for (let i = start; i <= end; i++) {
+    const value = clamp01(Number(spectrum[i]) || 0)
+    sum += value
+    if (value > peak) peak = value
+    samples++
+  }
+  if (samples <= 0) return 0
+  return clamp01(Math.max(sum / samples, peak * 0.7))
+}
+
+/** Turn the current spectrum into colored bands with position, hue, and brightness. */
+export function computeColorOrganState(
+  options: ColorOrganOptions | undefined,
+  audio: Pick<AudioEngineMetrics, 'enabled' | 'spectrum' | 'nyquistHz'> | undefined
+): ColorOrganState {
+  const normalized = normalizeColorOrganOptions(options)
+  const count = normalized.colors.length
+  const spectrum =
+    audio?.enabled === true && Array.isArray(audio.spectrum) ? audio.spectrum : []
+  const levels = normalized.colors.map((_, index) =>
+    spectrumBandLevel(spectrum, audio?.nyquistHz ?? 24000, index, count)
+  )
+  const mean =
+    levels.reduce((sum, level) => sum + level, 0) / Math.max(1, levels.length)
+
+  const bands = normalized.colors.map((color, index) => {
+    const hsv = hexToHsv(color)
+    const level = levels[index] ?? 0
+    const prev = levels[(index - 1 + count) % count] ?? 0
+    const next = levels[(index + 1) % count] ?? 0
+    const base = (index + 0.5) / count
+    const shift =
+      ((level - mean) * 0.7 + (level - (prev + next) * 0.5) * 0.3) *
+      normalized.positionShift *
+      0.42
+    const nextHsv = hexToHsv(normalized.colors[(index + 1) % count] ?? color)
+    const hue = wrapHue(
+      hsv.hue + shortestHueDelta(hsv.hue, nextHsv.hue) * level * normalized.hueShift
+    )
+    return {
+      color,
+      hue,
+      saturation: hsv.saturation,
+      brightness: level,
+      position: clamp01(base + shift),
+      level,
+    }
+  })
+
+  return { bands }
+}
+
+export function sampleColorOrganAt(
+  state: ColorOrganState | undefined,
+  position: number
+): ColorOrganBandState | null {
+  const bands = state?.bands ?? []
+  if (bands.length === 0) return null
+  const p = clamp01(position)
+  let best = bands[0]!
+  let bestDistance = Math.abs(best.position - p)
+  for (let i = 1; i < bands.length; i++) {
+    const band = bands[i]!
+    const distance = Math.abs(band.position - p)
+    if (distance < bestDistance) {
+      best = band
+      bestDistance = distance
+    }
+  }
+
+  let neighbor = best
+  let neighborDistance = Number.POSITIVE_INFINITY
+  for (const band of bands) {
+    if (band === best) continue
+    const distance = Math.abs(band.position - p)
+    if (distance < neighborDistance) {
+      neighbor = band
+      neighborDistance = distance
+    }
+  }
+
+  const span = Math.max(0.0001, bestDistance + neighborDistance)
+  const towardNeighbor = clamp01(bestDistance / span)
+  return {
+    ...best,
+    hue: wrapHue(best.hue + shortestHueDelta(best.hue, neighbor.hue) * towardNeighbor),
+    saturation: lerp(best.saturation, neighbor.saturation, towardNeighbor),
+    brightness: best.brightness,
+    position: best.position,
+  }
+}
+
+export function applyColorOrganToParams(
+  params: Params,
+  state: ColorOrganState | undefined,
+  position: number
+): Params {
+  const mix = getParam(params, 'colorOrgan')
+  if (!(mix > 0)) return params
+  const sample = sampleColorOrganAt(state, position)
+  if (sample === null) return params
+  return {
+    ...params,
+    hue: lerp(getParam(params, 'hue'), sample.hue, mix),
+    saturation: lerp(getParam(params, 'saturation'), sample.saturation, mix),
+    brightness: lerp(getParam(params, 'brightness'), sample.brightness, mix),
+  }
+}
+
+export function applyColorOrganToColors<
+  T extends { red: number; green: number; blue: number },
+>(colors: T[], state: ColorOrganState | undefined, mix: number): T[] {
+  if (!(mix > 0) || colors.length === 0 || (state?.bands.length ?? 0) === 0) {
+    return colors
+  }
+  return colors.map((color, index) => {
+    const position = colors.length <= 1 ? 0.5 : index / (colors.length - 1)
+    const sample = sampleColorOrganAt(state, position)
+    if (sample === null) return color
+    const rgb = hsvToRgb(sample.hue, sample.saturation, sample.brightness)
+    return {
+      ...color,
+      red: lerp(color.red, rgb.red, mix),
+      green: lerp(color.green, rgb.green, mix),
+      blue: lerp(color.blue, rgb.blue, mix),
+    }
+  })
+}
+
+export function hsvToRgb(
+  hue: number,
+  saturation: number,
+  value: number
+): { red: number; green: number; blue: number } {
+  const h = wrapHue(hue) * 6
+  const s = clamp01(saturation)
+  const v = clamp01(value)
+  const c = v * s
+  const x = c * (1 - Math.abs((h % 2) - 1))
+  const m = v - c
+  let r = 0
+  let g = 0
+  let b = 0
+  if (h < 1) {
+    r = c
+    g = x
+  } else if (h < 2) {
+    r = x
+    g = c
+  } else if (h < 3) {
+    g = c
+    b = x
+  } else if (h < 4) {
+    g = x
+    b = c
+  } else if (h < 5) {
+    r = x
+    b = c
+  } else {
+    r = c
+    b = x
+  }
+  return { red: r + m, green: g + m, blue: b + m }
+}
+
+export function colorOrganStateEqual(
+  a: ColorOrganState | undefined,
+  b: ColorOrganState | undefined
+): boolean {
+  if (a === b) return true
+  if (!a || !b) return !a && !b
+  if (a.bands.length !== b.bands.length) return false
+  for (let i = 0; i < a.bands.length; i++) {
+    const prev = a.bands[i]
+    const next = b.bands[i]
+    if (
+      prev.color !== next.color ||
+      prev.hue !== next.hue ||
+      prev.saturation !== next.saturation ||
+      prev.brightness !== next.brightness ||
+      prev.position !== next.position ||
+      prev.level !== next.level
+    ) {
+      return false
+    }
+  }
+  return true
+}

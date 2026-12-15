@@ -7,6 +7,7 @@ import type { CSSProperties } from 'react'
 import { useContext, useMemo } from 'react'
 import Randomizer from './Randomizer'
 import Chase from './Chase'
+import ColorOrgan from './ColorOrgan'
 import XYAxispad from './XYAxisPad'
 import ParamAddButton from './ParamAddButton'
 import {
@@ -890,6 +891,7 @@ export default function ParamsControl({ splitIndex }: Params) {
         <>
           <Randomizer splitIndex={splitIndex} />
           <Chase splitIndex={splitIndex} />
+          <ColorOrgan splitIndex={splitIndex} />
         </>
       )}
       <StrobeControl splitIndex={splitIndex} />

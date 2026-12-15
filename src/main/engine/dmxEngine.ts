@@ -57,6 +57,8 @@ import {
   getSplitMappedDmxSlotFixtures,
 } from '../../shared/splitRandomizer'
 import { normalizeChaseOptions } from '../../shared/chase'
+import { applyColorOrganToParams } from '../../shared/colorOrgan'
+import { windowCenterPos } from '../../shared/slotOrder'
 import {
   getVisualizerDriverOutputParams,
   mergeParamsWithStageLightSample,
@@ -91,6 +93,8 @@ const LIGHTING_CONTROL_PARAM_KEYS = [
   'intensity',
   'strobe',
   'randomize',
+  'chase',
+  'colorOrgan',
   'visStageMapMix',
 ] as const
 
@@ -689,7 +693,7 @@ function calculateDmxForUniverse(
     const plannerNamespace = `u${universeIndex}`
 
     if (activeScene?.splitScenes) {
-      for (const [{ outputParams, randomizer, chase }, splitScene] of zip(
+      for (const [{ outputParams, randomizer, chase, colorOrgan }, splitScene] of zip(
         splitStates,
         activeScene.splitScenes
       )) {
@@ -831,6 +835,16 @@ function calculateDmxForUniverse(
               stageLightFixtureParams.set(fixtureIdx, merged)
             }
             dmxParams = merged
+          }
+          if (splitScene.baseParams.colorOrgan !== undefined) {
+            const center = windowCenterPos(fixture.window)
+            const organPosition =
+              mappedSlotAxis === 'vertical' ? 1 - center.y : center.x
+            dmxParams = applyColorOrganToParams(
+              dmxParams,
+              colorOrgan,
+              organPosition
+            )
           }
 
           let axisOverrides: MoverAxisOverrides | undefined = moverAxisOverride
