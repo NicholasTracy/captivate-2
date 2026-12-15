@@ -115,6 +115,8 @@ import {
   PREVIEW_ESSENTIALS_MODE,
   PREVIEW_SYNC_MIN_INTERVAL_MS,
   suppressFixtureSecondaryVisuals,
+  updateEmitterBeam,
+  updateEmitterGlow,
   readPersistedCameraState,
   releaseLighting3DGlobalTextureCaches,
   ROOM_HEIGHT,
@@ -2839,7 +2841,6 @@ function Lighting3DViewport({
       }
 
       const usesGroupedBeamCones =
-        !PREVIEW_ESSENTIALS_MODE &&
         fixtureVisual.beamConeGroups !== undefined &&
         fixtureVisual.beamConeGroups.length > 0
 
@@ -2906,11 +2907,21 @@ function Lighting3DViewport({
             glowShell.material instanceof THREE.MeshBasicMaterial
           ) {
             glowShell.material.color.copy(emitterTarget.color)
-            glowShell.material.opacity = clamp(
-              Math.pow(visualIntensity, 0.68) * 0.35,
-              0,
-              0.75
-            )
+            glowShell.material.opacity = outputActive
+              ? clamp(0.2 + Math.pow(visualIntensity, 0.68) * 0.62, 0, 0.9)
+              : 0
+            glowShell.visible = outputActive && emitterIntensity > 0.02
+          }
+          if (beamMesh !== undefined) {
+            updateEmitterBeam({
+              beamMesh,
+              emitterMesh,
+              target,
+              color: emitterTarget.color,
+              intensity: emitterIntensity,
+              outputActive,
+              surfaceSpec: surfaceSpecRef.current,
+            })
           }
           if (PREVIEW_ESSENTIALS_MODE) {
             return
@@ -2958,10 +2969,35 @@ function Lighting3DViewport({
           return
         }
 
+        updateEmitterGlow(
+          emitterMesh,
+          emitterTarget.color,
+          visualIntensity,
+          outputActive
+        )
+
         if (PREVIEW_ESSENTIALS_MODE) {
           applyEmitterRootPlacement(emitterMesh, target, emitterTarget)
+          if (beamMesh !== undefined && !usesGroupedBeamCones) {
+            updateEmitterBeam({
+              beamMesh,
+              emitterMesh,
+              target,
+              color: emitterTarget.color,
+              intensity: emitterIntensity,
+              outputActive,
+              surfaceSpec: surfaceSpecRef.current,
+            })
+          }
           return
         }
+
+        updateEmitterGlow(
+          emitterMesh,
+          emitterTarget.color,
+          visualIntensity,
+          outputActive
+        )
 
         const atmosphericUp =
           target.modelKind === 'atmosphericFxtr' &&
@@ -3047,7 +3083,7 @@ function Lighting3DViewport({
             beamMesh.visible = false
             beamMesh.scale.set(0, 0, 0)
           } else {
-            const hazeMix = 0
+            const hazeMix = 0.72
             const rectEmitter = isRectPreviewEmitterShape(emitterTarget.shape)
             const beamHazeMix =
               rectEmitter && outputActive
@@ -3071,9 +3107,9 @@ function Lighting3DViewport({
                 beamHazeMix
               beamMaterial.opacity = clamp(
                 beamStrength *
-                  (target.modelKind === 'moverSpot' ? 0.72 : 0.58),
+                  (target.modelKind === 'moverSpot' ? 0.92 : 0.8),
                 0,
-                0.62
+                0.74
               )
               beamMesh.visible = beamMaterial.opacity > 0.012
             }
@@ -3376,7 +3412,6 @@ function Lighting3DViewport({
       })
 
       if (
-        !PREVIEW_ESSENTIALS_MODE &&
         usesGroupedBeamCones &&
         fixtureVisual.beamConeGroups !== undefined
       ) {

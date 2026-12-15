@@ -183,10 +183,10 @@ export const VOLUMETRIC_FOG_MAX_LIGHTS = 16
  * atmosphere jets, or volumetric fog.
  */
 export const PREVIEW_ESSENTIALS_MODE = true
-export const ENABLE_BEAM_CONE_MESHES = !PREVIEW_ESSENTIALS_MODE
+export const ENABLE_BEAM_CONE_MESHES = true
 export const ENABLE_RECT_AREA_FILL_LIGHTS = !PREVIEW_ESSENTIALS_MODE
 /** Emissive gain for DMX emitter lenses (toneMapped: false on material). */
-export const EMITTER_EMISSIVE_GAIN = 2.1
+export const EMITTER_EMISSIVE_GAIN = 3.4
 export const ENABLE_LED_PIXEL_LIGHTS = false
 export const ENABLE_LED_AGGREGATE_LIGHT = !PREVIEW_ESSENTIALS_MODE
 export const ENABLE_SURFACE_SPLATS = false
@@ -2660,6 +2660,32 @@ export function fixtureVisualSignature(target: PreviewTarget): string {
   return `${target.modelKind}:${target.modelWidth.toFixed(3)}:${target.bodyShape}:${target.bodyHeight.toFixed(3)}:${target.bodyDepth.toFixed(3)}:${target.bodyDiameter.toFixed(3)}:${target.emitters.length}:dmx:${target.atmosphereEffect}:${target.atmosphereNozzleDirection}:layout:${emitterLayoutHash}:beam${ENABLE_BEAM_CONE_MESHES ? 1 : 0}:beamgrp${beamGrouped}:fill${ENABLE_RECT_AREA_FILL_LIGHTS ? 1 : 0}:splat${ENABLE_SURFACE_SPLATS ? 1 : 0}:ess${PREVIEW_ESSENTIALS_MODE ? 1 : 0}:sh${shadowFlag}`
 }
 
+export function shouldCreateEmitterBeam(
+  target: PreviewTarget,
+  emitterIndex: number
+): boolean {
+  if (!ENABLE_BEAM_CONE_MESHES) {
+    return false
+  }
+  if (target.isLedFixture) {
+    return emitterIndex < 6
+  }
+  if (target.modelKind === 'atmosphericFxtr' && !target.hasAtmosLighting) {
+    return false
+  }
+  if (target.modelKind === 'moverSpot' || target.modelKind === 'moverWash') {
+    return emitterIndex === 0
+  }
+  if (
+    target.modelKind === 'washBar' ||
+    target.modelKind === 'parCan' ||
+    target.modelKind === 'uplight'
+  ) {
+    return emitterIndex < 6
+  }
+  return emitterIndex < MAX_DYNAMIC_LIGHTS_PER_FIXTURE
+}
+
 export function shouldGroupBeamConesForTarget(target: PreviewTarget): boolean {
   if (!ENABLE_BEAM_CONE_MESHES || target.isLedFixture || target.isMoverModel) {
     return false
@@ -2681,7 +2707,7 @@ export function computeBeamConeGroups(
     z: number
   }> = []
   for (let index = 0; index < target.emitters.length; index++) {
-    if (!shouldCreateDynamicEmitterLight(target, index)) {
+    if (!shouldCreateEmitterBeam(target, index)) {
       continue
     }
     const emitter = target.emitters[index]
@@ -2917,13 +2943,7 @@ export function syncGroupedBeamCones(options: {
       defaultReach
     )
 
-    const hazeMix = clamp(hazeAmount, 0, 1)
-    if (hazeMix <= 0.0005) {
-      beamMaterial.opacity = 0
-      beamMesh.visible = false
-      beamMesh.scale.set(0, 0, 0)
-      continue
-    }
+    const hazeMix = Math.max(0.72, clamp(hazeAmount, 0, 1))
 
     const baseRadius = Math.max(0.02, Math.tan(halfAngleRad) * coneLength)
     const spanX = Math.max(0.02, maxX - minX + 0.035)
@@ -2948,15 +2968,104 @@ export function syncGroupedBeamCones(options: {
     beamMesh.scale.set(scaleX, scaleY, coneLength)
     beamMaterial.color.copy(scratch.color)
     const beamStrength =
-      Math.pow(maxIntensity, target.modelKind === 'moverSpot' ? 1.1 : 0.95) *
+      Math.pow(maxIntensity, target.modelKind === 'moverSpot' ? 1.05 : 0.9) *
       hazeMix
     beamMaterial.opacity = clamp(
-      beamStrength * (target.modelKind === 'moverSpot' ? 0.72 : 0.58),
+      beamStrength * (target.modelKind === 'moverSpot' ? 0.92 : 0.8),
       0,
-      0.62
+      0.74
     )
-    beamMesh.visible = beamMaterial.opacity > 0.012
+    beamMesh.visible = maxIntensity > 0.02 && beamMaterial.opacity > 0.012
+    beamMesh.userData.emitterBeam = true
+    beamMesh.userData.beamIntensity = maxIntensity
   }
+}
+
+export function updateEmitterGlow(
+  emitterMesh: THREE.Mesh,
+  color: THREE.Color,
+  intensity: number,
+  outputActive: boolean
+): void {
+  const glow = emitterMesh.children.find(
+    (child) =>
+      child instanceof THREE.Mesh &&
+      (child.userData as { emitterGlow?: boolean }).emitterGlow === true
+  )
+  if (!(glow instanceof THREE.Mesh) || !(glow.material instanceof THREE.MeshBasicMaterial)) {
+    return
+  }
+  glow.material.color.copy(color)
+  glow.material.opacity = outputActive
+    ? clamp(0.16 + intensity * 0.7, 0, 0.88)
+    : 0
+  glow.visible = outputActive && intensity > 0.02
+  const scale = 1.35 + clamp(intensity, 0, 1) * 1.7
+  glow.scale.setScalar(scale)
+}
+
+export function updateEmitterBeam(options: {
+  beamMesh: THREE.Mesh
+  emitterMesh: THREE.Mesh
+  target: PreviewTarget
+  color: THREE.Color
+  intensity: number
+  outputActive: boolean
+  surfaceSpec: SurfaceSpec
+}): void {
+  const { beamMesh, emitterMesh, target, color, intensity, outputActive, surfaceSpec } =
+    options
+  const material = beamMesh.material as THREE.MeshBasicMaterial
+  beamMesh.userData.emitterBeam = true
+  if (!outputActive || intensity <= 0.02) {
+    material.opacity = 0
+    beamMesh.visible = false
+    beamMesh.scale.set(0, 0, 0)
+    beamMesh.userData.beamIntensity = 0
+    return
+  }
+
+  const atmosphericUp =
+    target.modelKind === 'atmosphericFxtr' &&
+    target.atmosphereNozzleDirection === 'up'
+  const localBeamDirection =
+    target.modelKind === 'uplight' || atmosphericUp ? LOCAL_AXIS_Y : LOCAL_AXIS_Z
+  const emitterParent = emitterMesh.parent
+  const beamDirection = localBeamDirection.clone()
+  if (emitterParent !== null) {
+    beamDirection
+      .applyQuaternion(emitterParent.getWorldQuaternion(new THREE.Quaternion()))
+      .normalize()
+  }
+  const emitterWorld = emitterMesh.getWorldPosition(new THREE.Vector3())
+  const halfAngleRad = THREE.MathUtils.degToRad(previewBeamHalfAngleDeg(target))
+  const defaultReach = target.isLedFixture
+    ? feetToWorld(8)
+    : feetToWorld(previewBeamDefaultReachFt(target))
+  const surfaceHit = nearestSurfaceHit(
+    emitterWorld.clone().addScaledVector(beamDirection, 0.01),
+    beamDirection,
+    surfaceSpec
+  )
+  const coneLength = clamp(
+    surfaceHit !== undefined ? surfaceHit.distance - 0.01 : defaultReach,
+    0.08,
+    defaultReach
+  )
+  const beamRadius = Math.max(0.02, Math.tan(halfAngleRad) * coneLength)
+  beamMesh.position.copy(emitterMesh.position)
+  beamMesh.quaternion.setFromUnitVectors(LOCAL_AXIS_Z, localBeamDirection)
+  beamMesh.scale.set(beamRadius, beamRadius, coneLength)
+  material.color.copy(color)
+  material.opacity = clamp(
+    Math.pow(intensity, 0.85) *
+      (target.modelKind === 'moverSpot' ? 0.78 : 0.7),
+    0,
+    0.74
+  )
+  beamMesh.visible = material.opacity > 0.012
+  beamMesh.userData.beamIntensity = intensity
+  beamMesh.userData.beamColor = `#${color.getHexString()}`
 }
 
 export function shouldCreateDynamicEmitterLight(
@@ -3301,7 +3410,7 @@ export function createEmitterMesh(
           return new THREE.BoxGeometry(wx, hy, depth)
         })()
 
-  return new THREE.Mesh(
+  const mesh = new THREE.Mesh(
     geometry,
     new THREE.MeshStandardMaterial({
       color,
@@ -3312,6 +3421,22 @@ export function createEmitterMesh(
       toneMapped: false,
     })
   )
+  const glow = new THREE.Mesh(
+    new THREE.SphereGeometry(0.04, 12, 10),
+    new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    })
+  )
+  glow.userData.emitterGlow = true
+  glow.renderOrder = 5
+  glow.visible = false
+  mesh.add(glow)
+  return mesh
 }
 
 export function createAtmosphereJetMesh(
@@ -3838,12 +3963,19 @@ export function createFixtureVisual(target: PreviewTarget): FixtureVisual {
 
   if (target.isLedFixture) {
     const wireEdges = target.ledWireEdges ?? []
-    for (const emitter of target.emitters) {
+    for (let emitterIndex = 0; emitterIndex < target.emitters.length; emitterIndex++) {
+      const emitter = target.emitters[emitterIndex]!
       const emitterMesh = createLedEmitterMesh(emitter.color, 0.25)
       emitterMesh.position.set(emitter.localX, emitter.localY, emitter.localZ)
       root.add(emitterMesh)
       emitters.push(emitterMesh)
-      beamMeshes.push(undefined)
+      const ledBeam = shouldCreateEmitterBeam(target, emitterIndex)
+        ? createBeamMesh(emitter.color)
+        : undefined
+      if (ledBeam !== undefined) {
+        root.add(ledBeam)
+      }
+      beamMeshes.push(ledBeam)
       emitterLights.push(undefined)
       emitterLightTargets.push(undefined)
       emitterFillRects.push(undefined)
@@ -4065,7 +4197,7 @@ export function createFixtureVisual(target: PreviewTarget): FixtureVisual {
         ? createSpotEmitterLight(emitter.color, shadowedSpot)
         : null
       const beamMesh =
-        ENABLE_BEAM_CONE_MESHES && shouldCreateLight
+        shouldCreateEmitterBeam(target, emitterIndex)
           ? createBeamMesh(emitter.color)
           : undefined
       const fillRect = shouldCreateFillRectLight(target, emitterIndex)
@@ -4222,7 +4354,7 @@ export function createFixtureVisual(target: PreviewTarget): FixtureVisual {
       ? createSpotEmitterLight(emitter.color, shadowedSpot)
       : null
     const beamMesh =
-      ENABLE_BEAM_CONE_MESHES && shouldCreateLight && groupedBeamSpecs === null
+      shouldCreateEmitterBeam(target, emitterIndex) && groupedBeamSpecs === null
         ? createBeamMesh(emitter.color)
         : undefined
     const fillRect = shouldCreateFillRectLight(target, emitterIndex)
