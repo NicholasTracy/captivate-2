@@ -20,7 +20,11 @@ import {
   normalizeChaseOptions,
 } from '../../shared/chase'
 import cloneDeep from 'lodash.clonedeep'
-import { LayerConfig } from '../../visualizer/threejs/layers/LayerConfig'
+import {
+  LayerConfig,
+  liftVisualProjectionMapping,
+  normProjMapCfg,
+} from '../../visualizer/threejs/layers/LayerConfig'
 import {
   DeviceState,
   getActionID,
@@ -1373,20 +1377,28 @@ const scenesSlice = createSlice({
     // =====================   VISUAL SCENES ONLY   ===========================
     resetVisualScenes: (state, { payload }: PayloadAction<VisualScenes_t>) => {
       state.visual = payload
+      state.visual.projectionMapping = cloneProjectionMappingConfig(
+        liftVisualProjectionMapping(state.visual)
+      )
     },
     setVisualSceneConfig: (state, { payload }: PayloadAction<LayerConfig>) => {
       modifyActiveVisualScene(state, (scene) => (scene.config = payload))
+    },
+    setVisualProjectionMapping: (
+      state,
+      { payload }: PayloadAction<LayerConfig['projectionMapping']>
+    ) => {
+      state.visual.projectionMapping = cloneProjectionMappingConfig(
+        normProjMapCfg(payload)
+      )
     },
     setAllVisualScenesProjectionMapping: (
       state,
       { payload }: PayloadAction<LayerConfig['projectionMapping']>
     ) => {
-      const next = cloneProjectionMappingConfig(payload)
-      for (const sceneId of state.visual.ids) {
-        const scene = state.visual.byId[sceneId]
-        if (scene === undefined) continue
-        scene.config.projectionMapping = cloneProjectionMappingConfig(next)
-      }
+      state.visual.projectionMapping = cloneProjectionMappingConfig(
+        normProjMapCfg(payload)
+      )
     },
     setActiveVisualSceneTransition: (
       state,
@@ -1639,6 +1651,7 @@ export const {
   // VISUAL SCENES
   resetVisualScenes,
   setVisualSceneConfig,
+  setVisualProjectionMapping,
   setAllVisualScenesProjectionMapping,
   setActiveVisualSceneTransition,
 

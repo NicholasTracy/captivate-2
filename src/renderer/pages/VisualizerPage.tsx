@@ -13,9 +13,9 @@ import VisualizerSceneEditor from 'renderer/visualizer/VisualizerSceneEditor'
 import Visualizer from 'renderer/visualizer/Visualizer'
 import VisualizerMirror from 'renderer/visualizer/VisualizerMirror'
 import VisualizerContainerSelector from 'renderer/visualizer/VisualizerContainerSelector'
-import { useActiveVisualScene, useTypedSelector } from '../redux/store'
+import { useTypedSelector } from '../redux/store'
 import { toggleVideoEnabled } from '../redux/guiSlice'
-import { setVisualSceneConfig } from '../redux/controlSlice'
+import { setVisualProjectionMapping } from '../redux/controlSlice'
 
 interface VisualizerPageProps {
   standalone?: boolean
@@ -36,8 +36,10 @@ export default function VisualizerPage({
     dispatch(midiSetIsEditing(false))
   }, [dispatch, standalone])
   const videoEnabled = useTypedSelector((state) => state.gui.videoEnabled)
-  const visualSceneConfig = useActiveVisualScene((scene) => scene.config)
-  const projectionMappingEnabled = visualSceneConfig.projectionMapping.enabled === true
+  const visualProjectionMapping = useTypedSelector(
+    (state) => state.control.present.visual.projectionMapping
+  )
+  const projectionMappingEnabled = visualProjectionMapping?.enabled === true
   const splitPaneStyle: React.CSSProperties = {
     flex: '1 1 0',
     minWidth: 0,
@@ -76,16 +78,13 @@ export default function VisualizerPage({
               $active={projectionMappingEnabled}
               onClick={() =>
                 dispatch(
-                  setVisualSceneConfig({
-                    ...visualSceneConfig,
-                    projectionMapping: {
-                      ...visualSceneConfig.projectionMapping,
-                      enabled: !projectionMappingEnabled,
-                    },
+                  setVisualProjectionMapping({
+                    ...visualProjectionMapping,
+                    enabled: !projectionMappingEnabled,
                   })
                 )
               }
-              title="Toggle projection mapping edit mode for this visual scene"
+              title="Toggle projection mapping for the visualizer"
             >
               Projection Mapping {projectionMappingEnabled ? 'On' : 'Off'}
             </ToggleButton>

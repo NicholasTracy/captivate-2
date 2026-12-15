@@ -14,13 +14,15 @@ import IconButton from '@mui/material/IconButton'
 import FPS from '../visualizer/FPS'
 import VisualizerManager from 'visualizer/threejs/VisualizerManager'
 import { realtimeStore } from '../redux/realtimeStore'
-import { store, getCleanReduxState, useActiveVisualScene } from '../redux/store'
+import {
+  store,
+  getCleanReduxState,
+  useActiveVisualScene,
+  useTypedSelector,
+} from '../redux/store'
 import OpenVisualizerButton from 'renderer/visualizer/OpenVisualizerButton'
 import VisualizerStreamingModal from './VisualizerStreamingModal'
-import {
-  setAllVisualScenesProjectionMapping,
-  setVisualSceneConfig,
-} from '../redux/controlSlice'
+import { setVisualProjectionMapping } from '../redux/controlSlice'
 import {
   heliosSetPoints,
   onVisualizerPreviewDemand,
@@ -590,9 +592,22 @@ export default function Visualizer({
   const visualSceneConfig = useActiveVisualScene((scene) => scene.config)
   const aspectRatioRef = useRef(visualSceneConfig.previewAspectRatio)
   aspectRatioRef.current = visualSceneConfig.previewAspectRatio
+  const visualProjectionMapping = useTypedSelector(
+    (state) => state.control.present.visual.projectionMapping
+  )
   const projectionMapping = useMemo(
-    () => sanitizeProjectionMapping(visualSceneConfig.projectionMapping),
-    [visualSceneConfig.projectionMapping]
+    () =>
+      sanitizeProjectionMapping(
+        visualProjectionMapping ?? {
+          enabled: false,
+          showAlignmentGrid: true,
+          showKeystoneGrid: true,
+          showSelectedOutputGrid: false,
+          activeOutputId: null,
+          outputs: [],
+        }
+      ),
+    [visualProjectionMapping]
   )
   const projectionMappingSignature = useMemo(
     () => JSON.stringify(projectionMapping),
@@ -685,9 +700,9 @@ export default function Visualizer({
         | ((current: ProjectionMappingConfig) => Partial<ProjectionMappingConfig>)
     ) => {
       const latestVisual = cleanStateRef.current.control.visual
-      const latestScene = latestVisual.byId[latestVisual.active]
-      const latestConfig = latestScene?.config ?? visualSceneConfig
-      const persisted = sanitizeProjectionMapping(latestConfig.projectionMapping)
+      const persisted = sanitizeProjectionMapping(
+        latestVisual.projectionMapping ?? visualProjectionMapping
+      )
       const draft = sanitizeProjectionMapping(mappingDraftRef.current)
       const partial = typeof patch === 'function' ? patch(draft) : patch
       const next = sanitizeProjectionMapping({ ...draft, ...partial })
@@ -697,16 +712,11 @@ export default function Visualizer({
         mappingDraftRef.current = next
         return
       }
-      dispatch(
-        setVisualSceneConfig({
-          ...latestConfig,
-          projectionMapping: cloneProjectionMapping(next),
-        })
-      )
+      dispatch(setVisualProjectionMapping(cloneProjectionMapping(next)))
       setMappingDraft(next)
       mappingDraftRef.current = next
     },
-    [dispatch, visualSceneConfig]
+    [dispatch, visualProjectionMapping]
   )
 
   const postMappingMessage = useCallback((message: string) => {
@@ -1904,11 +1914,11 @@ export default function Visualizer({
                 <path d="M6.2 4.2V2.8h3.6v1.4" />
               </MappingRibbonTool>
               <MappingRibbonTool
-                title="Copy this mapping to every visual scene"
+                title="Keep this mapping for the whole visualizer"
                 label="Copy To All"
                 onClick={() => {
-                  dispatch(setAllVisualScenesProjectionMapping(sanitizeProjectionMapping(mappingDraftRef.current)))
-                  postMappingMessage('Copied mapping to all visual scenes')
+                  dispatch(setVisualProjectionMapping(sanitizeProjectionMapping(mappingDraftRef.current)))
+                  postMappingMessage('Mapping applies to every visual scene')
                 }}
               >
                 <path d="M3.2 3.2h6.2v6.2H3.2z" />

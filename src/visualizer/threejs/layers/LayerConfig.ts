@@ -230,3 +230,38 @@ export function normProjMapCfg(
     outputs,
   }
 }
+
+/**
+ * Choose the visualizer-wide mapping for a loaded project.
+ * A saved visualizer mapping wins. Older projects stored mapping on each
+ * scene, so those keep the current scene's mapping when it is present,
+ * otherwise the first scene mapping found.
+ */
+export function liftVisualProjectionMapping(visual: {
+  active?: string
+  ids?: string[]
+  byId?: Record<
+    string,
+    { config?: { projectionMapping?: unknown } } | undefined
+  >
+  projectionMapping?: unknown
+}): ProjectionMappingConfig {
+  if (
+    visual.projectionMapping !== undefined &&
+    visual.projectionMapping !== null
+  ) {
+    return normProjMapCfg(visual.projectionMapping)
+  }
+  const active =
+    visual.active && visual.byId ? visual.byId[visual.active] : undefined
+  if (active?.config?.projectionMapping !== undefined) {
+    return normProjMapCfg(active.config.projectionMapping)
+  }
+  for (const id of visual.ids ?? []) {
+    const mapping = visual.byId?.[id]?.config?.projectionMapping
+    if (mapping !== undefined) {
+      return normProjMapCfg(mapping)
+    }
+  }
+  return initProjectionMappingConfig()
+}

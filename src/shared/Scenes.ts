@@ -10,7 +10,9 @@ import { ChaseOptions, initChaseOptions } from './chase'
 import { nanoid } from 'nanoid'
 import {
   LayerConfig,
+  ProjectionMappingConfig,
   initLayerConfig,
+  initProjectionMappingConfig,
 } from '../visualizer/threejs/layers/LayerConfig'
 import { createVjLookScenes } from './visualizerPresets'
 import { ALL_GROUP_NAME } from './fixtureGroups'
@@ -145,6 +147,7 @@ export function initVisualScenesState(): VisualScenes_t {
       energyMatchEnabled: false,
       matchAudioEnergy: false,
     },
+    projectionMapping: initProjectionMappingConfig(),
   }
 }
 
@@ -169,7 +172,10 @@ interface ScenesState<T> {
 }
 
 export type LightScenes_t = ScenesState<LightScene_t>
-export type VisualScenes_t = ScenesState<VisualScene_t>
+export type VisualScenes_t = ScenesState<VisualScene_t> & {
+  /** Mapping shared by every visual scene in this project. */
+  projectionMapping: ProjectionMappingConfig
+}
 
 export interface ScenesStateBundle {
   light: LightScenes_t

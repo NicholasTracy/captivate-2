@@ -89,6 +89,7 @@ import {
 } from './randomizer'
 import { initChaseOptions, normalizeChaseOptions } from './chase'
 import {
+  liftVisualProjectionMapping,
   normLayerCfg,
 } from '../visualizer/threejs/layers/LayerConfig'
 type Deprecated_ChannelOther = {
@@ -850,6 +851,7 @@ export function fixVisualScenes(visualState: VisualScenes_t) {
     scene.autoEnabled = scene.autoEnabled !== false
     scene.transition = normalizeVisualSceneTransition(scene.transition)
   }
+  visualState.projectionMapping = liftVisualProjectionMapping(visualState)
 }
 
 function normalizeVisualSceneTransition(
