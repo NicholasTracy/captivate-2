@@ -34,6 +34,9 @@ export default function ColorOrgan({ splitIndex }: Props) {
   const bands = useRealtimeSelector(
     (rtState) => rtState.splitStates[splitIndex]?.colorOrgan?.bands ?? []
   )
+  const offset = useRealtimeSelector(
+    (rtState) => rtState.splitStates[splitIndex]?.colorOrgan?.offset ?? 0
+  )
 
   if (mix === undefined) {
     return null
@@ -49,7 +52,7 @@ export default function ColorOrgan({ splitIndex }: Props) {
     <>
       <EnvelopeModuleRoot data-color-organ="module">
         <Title>Color Organ</Title>
-        <BandTrack data-color-organ="bands">
+        <BandTrack data-color-organ="bands" data-offset={offset.toFixed(4)}>
           {options.colors.map((color, index) => {
             const live = bands[index]
             const hue = live?.hue ?? 0
@@ -64,6 +67,7 @@ export default function ColorOrgan({ splitIndex }: Props) {
                 data-position={position.toFixed(4)}
                 data-hue={hue.toFixed(4)}
                 data-brightness={brightness.toFixed(4)}
+                data-color={live?.color ?? color}
                 title={`Band ${index + 1}`}
                 style={{
                   left: `${position * 100}%`,

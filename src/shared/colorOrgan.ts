@@ -37,6 +37,8 @@ export interface ColorOrganBandState {
 
 export interface ColorOrganState {
   bands: ColorOrganBandState[]
+  /** Signal-driven rotation of which fixtures receive each color band. */
+  offset?: number
 }
 
 export function initColorOrganOptions(): ColorOrganOptions {
@@ -138,6 +140,20 @@ function wrapHue(value: number): number {
   return wrapped < 0 ? wrapped + 1 : wrapped
 }
 
+function spectrumRange(nyquistHz: number): { minHz: number; maxHz: number; nyquist: number } {
+  const nyquist = Number.isFinite(nyquistHz) && nyquistHz > 0 ? nyquistHz : 24000
+  const minHz = 40
+  const maxHz = Math.max(minHz + 40, Math.min(12000, nyquist))
+  return { minHz, maxHz, nyquist }
+}
+
+function bandCenterHz(index: number, count: number, nyquistHz: number): number {
+  const { minHz, maxHz } = spectrumRange(nyquistHz)
+  const lowHz = minHz * Math.pow(maxHz / minHz, index / count)
+  const highHz = minHz * Math.pow(maxHz / minHz, (index + 1) / count)
+  return Math.sqrt(lowHz * highHz)
+}
+
 function spectrumBandLevel(
   spectrum: number[],
   nyquistHz: number,
@@ -145,9 +161,7 @@ function spectrumBandLevel(
   count: number
 ): number {
   if (spectrum.length === 0 || count <= 0) return 0
-  const nyquist = Number.isFinite(nyquistHz) && nyquistHz > 0 ? nyquistHz : 24000
-  const minHz = 40
-  const maxHz = Math.max(minHz + 40, Math.min(12000, nyquist))
+  const { minHz, maxHz, nyquist } = spectrumRange(nyquistHz)
   const lowHz = minHz * Math.pow(maxHz / minHz, index / count)
   const highHz = minHz * Math.pow(maxHz / minHz, (index + 1) / count)
   const binHz = nyquist / Math.max(1, spectrum.length - 1)
@@ -175,13 +189,49 @@ export function computeColorOrganState(
   const count = normalized.colors.length
   const spectrum =
     audio?.enabled === true && Array.isArray(audio.spectrum) ? audio.spectrum : []
-  const levels = normalized.colors.map((_, index) =>
-    spectrumBandLevel(spectrum, audio?.nyquistHz ?? 24000, index, count)
+  const nyquistHz = audio?.nyquistHz ?? 24000
+  const rawLevels = normalized.colors.map((_, index) =>
+    spectrumBandLevel(spectrum, nyquistHz, index, count)
   )
+  // Compare each band with the current spectrum median so a steady low-end
+  // floor does not keep that end in front. The band that rises above the
+  // rest of the signal becomes the active band, including a quieter high band.
+  const peakRaw = rawLevels.reduce((peak, level) => Math.max(peak, level), 0)
+  const sorted = rawLevels.slice().sort((a, b) => a - b)
+  const median = sorted[Math.floor(sorted.length / 2)] ?? 0
+  const activity = rawLevels.map((level, index) => {
+    const above = Math.max(0, level - median * 0.82)
+    const centerHz = bandCenterHz(index, count, nyquistHz)
+    return above * Math.pow(centerHz / 40, 0.18)
+  })
+  const peakActivity = activity.reduce((peak, level) => Math.max(peak, level), 0)
+  const presence = clamp01(peakRaw * 1.45)
+  const levels = rawLevels.map((level, index) => {
+    if (peakRaw <= 0.0001) return 0
+    const share = level / peakRaw
+    if (peakActivity <= 0.0001) return clamp01(share * presence)
+    const relative = (activity[index] ?? 0) / peakActivity
+    return clamp01((relative * 0.8 + share * 0.2) * presence)
+  })
   const mean =
     levels.reduce((sum, level) => sum + level, 0) / Math.max(1, levels.length)
+  let weightSum = 0
+  let indexSum = 0
+  for (let index = 0; index < count; index++) {
+    const level = levels[index] ?? 0
+    weightSum += level
+    indexSum += level * index
+  }
+  const centroid = weightSum > 0.0001 ? indexSum / weightSum : 0
+  const rotation =
+    weightSum > 0.0001 ? Math.round(centroid) % Math.max(1, count) : 0
+  const offset =
+    weightSum > 0.0001
+      ? wrapHue((centroid / Math.max(1, count)) * (0.35 + normalized.positionShift * 0.65))
+      : 0
 
-  const bands = normalized.colors.map((color, index) => {
+  const bands = normalized.colors.map((_, index) => {
+    const color = normalized.colors[(index + rotation) % count] ?? '#ffffff'
     const hsv = hexToHsv(color)
     const level = levels[index] ?? 0
     const prev = levels[(index - 1 + count) % count] ?? 0
@@ -191,7 +241,9 @@ export function computeColorOrganState(
       ((level - mean) * 0.7 + (level - (prev + next) * 0.5) * 0.3) *
       normalized.positionShift *
       0.42
-    const nextHsv = hexToHsv(normalized.colors[(index + 1) % count] ?? color)
+    const nextColor =
+      normalized.colors[(index + rotation + 1) % count] ?? color
+    const nextHsv = hexToHsv(nextColor)
     const hue = wrapHue(
       hsv.hue + shortestHueDelta(hsv.hue, nextHsv.hue) * level * normalized.hueShift
     )
@@ -201,11 +253,11 @@ export function computeColorOrganState(
       saturation: hsv.saturation,
       brightness: level,
       position: clamp01(base + shift),
-      level,
+      level: rawLevels[index] ?? 0,
     }
   })
 
-  return { bands }
+  return { bands, offset }
 }
 
 export function sampleColorOrganAt(
@@ -255,7 +307,10 @@ export function applyColorOrganToParams(
 ): Params {
   const mix = getParam(params, 'colorOrgan')
   if (!(mix > 0)) return params
-  const sample = sampleColorOrganAt(state, position)
+  const sample = sampleColorOrganAt(
+    state,
+    wrapHue(position + (state?.offset ?? 0))
+  )
   if (sample === null) return params
   return {
     ...params,
@@ -273,7 +328,10 @@ export function applyColorOrganToColors<
   }
   return colors.map((color, index) => {
     const position = colors.length <= 1 ? 0.5 : index / (colors.length - 1)
-    const sample = sampleColorOrganAt(state, position)
+    const sample = sampleColorOrganAt(
+      state,
+      wrapHue(position + (state?.offset ?? 0))
+    )
     if (sample === null) return color
     const rgb = hsvToRgb(sample.hue, sample.saturation, sample.brightness)
     return {
@@ -327,6 +385,7 @@ export function colorOrganStateEqual(
 ): boolean {
   if (a === b) return true
   if (!a || !b) return !a && !b
+  if ((a.offset ?? 0) !== (b.offset ?? 0)) return false
   if (a.bands.length !== b.bands.length) return false
   for (let i = 0; i < a.bands.length; i++) {
     const prev = a.bands[i]
