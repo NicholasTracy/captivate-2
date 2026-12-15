@@ -44,6 +44,7 @@ import {
   isBuiltinTextGenerator,
   isMediaFileSourceType,
   layerUsesVisBackdropLayout,
+  sourceHasScreenFitControls,
   normBuiltinVisCfg,
   proceduralLayerControlSupport,
   type BuiltinMediaFitMode,
@@ -1437,26 +1438,48 @@ export default function BuiltinVisualizerEditor({ config, onChange }: Props) {
                       {usbCameras.hint}
                     </ProjectMInlineMessage>
                   )}
-                {layer.sourceType !== 'procedural' &&
-                  layer.sourceType !== 'projectM' &&
-                  layer.sourceType !== 'ndiStream' &&
-                  layer.sourceType !== 'rtspStream' &&
-                  layer.sourceType !== 'usbCamera' &&
-                  layer.sourceType !== 'screenCapture' && (
-                  <FieldRow>
-                    <Label>Fit</Label>
-                    <Select
-                      value={layer.mediaFit}
-                      onChange={(event) =>
-                        updateLayer(config, patch, index, {
-                          mediaFit: event.target.value as BuiltinMediaFitMode,
-                        })
-                      }
-                    >
-                      <option value="fill">Fill screen</option>
-                      <option value="object3d">3D object</option>
-                    </Select>
-                  </FieldRow>
+                {sourceHasScreenFitControls(layer.sourceType) && (
+                  <>
+                    <FieldRow>
+                      <Label>Fit</Label>
+                      <Select
+                        value={layer.mediaFit}
+                        onChange={(event) =>
+                          updateLayer(config, patch, index, {
+                            mediaFit: event.target.value as BuiltinMediaFitMode,
+                          })
+                        }
+                      >
+                        <option value="fit">Fit Screen</option>
+                        <option value="fill">Fill Screen</option>
+                        <option value="tile">Tile Image</option>
+                        {isMediaFileSourceType(layer.sourceType) && (
+                          <option value="object3d">3D object</option>
+                        )}
+                      </Select>
+                    </FieldRow>
+                    {layer.mediaFit === 'tile' && (
+                      <SliderRow>
+                        <MiniLabel title="Changes how small or large the repeated tiles are">
+                          Tile Scale
+                        </MiniLabel>
+                        <LinkedRange
+                          min={0}
+                          max={1}
+                          step={0.01}
+                          value={layer.mediaTileScale ?? 0.5}
+                          manualCursorValue={layer.mediaTileScale ?? 0.5}
+                          liveValue={layer.mediaTileScale ?? 0.5}
+                          showLiveCursor={false}
+                          onChange={(event) =>
+                            updateLayer(config, patch, index, {
+                              mediaTileScale: to01(event.target.value),
+                            })
+                          }
+                        />
+                      </SliderRow>
+                    )}
+                  </>
                 )}
                 {layer.sourceType === 'procedural' &&
                   proceduralLayerControlSupport[layer.generator].density && (

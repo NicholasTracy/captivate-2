@@ -181,7 +181,7 @@ export type BuiltinLayerSourceType =
   | 'animatedImage'
   | 'screenCapture'
 
-export type BuiltinMediaFitMode = 'fill' | 'object3d'
+export type BuiltinMediaFitMode = 'fill' | 'fit' | 'tile' | 'object3d'
 
 export type BuiltinTextFont =
   | 'helvetikerBold'
@@ -226,8 +226,15 @@ export interface BuiltinLayerItem {
   textFont: BuiltinTextFont
   textStyle: BuiltinTextStyle
   textMotion: BuiltinTextMotion
-  /** `fill` = fullscreen plate (projectM-style); `object3d` = positioned plane in the scene. */
+  /**
+   * `fill` covers the screen and crops overflow.
+   * `fit` keeps the whole image inside the screen and letterboxes.
+   * `tile` repeats the image across the screen.
+   * `object3d` is a positioned plane in the scene.
+   */
   mediaFit: BuiltinMediaFitMode
+  /** Tile size for `tile` fit, from small tiles at 0 to large tiles at 1. */
+  mediaTileScale: number
   enabled: boolean
   density: number
   densityLinkSource: BuiltinEffectLinkSource
@@ -879,6 +886,7 @@ export function createBuiltinLayer(
     textStyle: generator === 'text' ? 'glow' : 'solid',
     textMotion: defaultTextMotion(generator),
     mediaFit: 'fill',
+    mediaTileScale: 0.5,
     enabled: true,
     density: 0.55,
     densityLinkSource: 'none',
@@ -2601,6 +2609,18 @@ export default class BuiltinVisualizer extends LayerBase {
       } catch (_err) {}
       media.imageBitmap = null
     }
+    const letterbox = runtimeLayer.scratch.mediaLetterbox as THREE.Mesh | undefined
+    if (letterbox) {
+      letterbox.parent?.remove(letterbox)
+      letterbox.geometry.dispose()
+      const letterboxMaterial = letterbox.material
+      if (Array.isArray(letterboxMaterial)) {
+        letterboxMaterial.forEach((material) => material.dispose())
+      } else {
+        letterboxMaterial.dispose()
+      }
+      runtimeLayer.scratch.mediaLetterbox = undefined
+    }
     if (media.relayId) {
       void stopRelay(media.relayId)
       media.relayId = null
@@ -2658,17 +2678,53 @@ export default class BuiltinVisualizer extends LayerBase {
     const fovRad = THREE.MathUtils.degToRad(62)
     const visibleHeight = 2 * Math.tan(fovRad * 0.5) * distance
     const visibleWidth = visibleHeight * viewportAspect
-    plane.scale.set(visibleWidth, visibleHeight, 1)
-
+    const fitMode = runtimeLayer.layer.mediaFit
     const map = material instanceof THREE.MeshBasicMaterial ? material.map : null
+    const safeTextureAspect = Math.max(textureAspect, 0.0001)
+    const safeTextureWidth =
+      Number.isFinite(textureWidth) && textureWidth > 0 ? textureWidth : 1
+    const safeTextureHeight =
+      Number.isFinite(textureHeight) && textureHeight > 0 ? textureHeight : 1
+
+    if (fitMode === 'fit') {
+      this.syncMediaLetterbox(runtimeLayer, visibleWidth, visibleHeight, planeZ)
+      if (safeTextureAspect > viewportAspect) {
+        plane.scale.set(visibleWidth, visibleWidth / safeTextureAspect, 1)
+      } else {
+        plane.scale.set(visibleHeight * safeTextureAspect, visibleHeight, 1)
+      }
+      if (map) {
+        map.wrapS = THREE.ClampToEdgeWrapping
+        map.wrapT = THREE.ClampToEdgeWrapping
+        map.repeat.set(1, 1)
+        map.offset.set(0, 0)
+      }
+      return
+    }
+
+    this.hideMediaLetterbox(runtimeLayer)
+
+    if (fitMode === 'tile') {
+      plane.scale.set(visibleWidth, visibleHeight, 1)
+      if (map) {
+        const tileScale = clamp01(runtimeLayer.layer.mediaTileScale, 0.5)
+        const tileSpan = 0.08 + tileScale * 0.92
+        const repeatX = 1 / tileSpan
+        const repeatY =
+          (visibleHeight * safeTextureAspect) / Math.max(tileSpan * visibleWidth, 0.0001)
+        map.wrapS = THREE.RepeatWrapping
+        map.wrapT = THREE.RepeatWrapping
+        map.repeat.set(repeatX, repeatY)
+        map.offset.set(0, 0)
+        map.needsUpdate = true
+      }
+      return
+    }
+
+    plane.scale.set(visibleWidth, visibleHeight, 1)
     if (map) {
       map.wrapS = THREE.ClampToEdgeWrapping
       map.wrapT = THREE.ClampToEdgeWrapping
-      const safeTextureAspect = Math.max(textureAspect, 0.0001)
-      const safeTextureWidth =
-        Number.isFinite(textureWidth) && textureWidth > 0 ? textureWidth : 1
-      const safeTextureHeight =
-        Number.isFinite(textureHeight) && textureHeight > 0 ? textureHeight : 1
       // Cover fit via centered UV crop.
       if (safeTextureAspect > viewportAspect) {
         const epsilonX = 1 / safeTextureWidth
@@ -2681,6 +2737,60 @@ export default class BuiltinVisualizer extends LayerBase {
         map.repeat.set(1, repeatY)
         map.offset.set(0, (1 - repeatY) * 0.5)
       }
+    }
+  }
+
+  private syncMediaLetterbox(
+    runtimeLayer: RuntimeLayer,
+    visibleWidth: number,
+    visibleHeight: number,
+    planeZ: number
+  ) {
+    let letterbox = runtimeLayer.scratch.mediaLetterbox as THREE.Mesh | undefined
+    if (!letterbox) {
+      const material = new THREE.MeshBasicMaterial({
+        color: '#000000',
+        transparent: true,
+        opacity: runtimeLayer.layer.mix,
+        depthWrite: false,
+        depthTest: false,
+        toneMapped: false,
+        side: THREE.DoubleSide,
+      })
+      letterbox = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material)
+      letterbox.frustumCulled = false
+      letterbox.renderOrder = -1001
+      runtimeLayer.group.add(letterbox)
+      runtimeLayer.scratch.mediaLetterbox = letterbox
+    }
+    letterbox.visible = true
+    letterbox.position.set(0, 0, planeZ - 0.01)
+    letterbox.quaternion.identity()
+    letterbox.scale.set(visibleWidth, visibleHeight, 1)
+    letterbox.renderOrder = -1001
+    const letterboxMaterial = letterbox.material
+    if (letterboxMaterial instanceof THREE.MeshBasicMaterial) {
+      const imageMaterial = runtimeLayer.media?.plane.material
+      if (imageMaterial instanceof THREE.MeshBasicMaterial) {
+        letterboxMaterial.opacity = imageMaterial.opacity
+        if (letterboxMaterial.transparent !== imageMaterial.transparent) {
+          letterboxMaterial.transparent = imageMaterial.transparent
+          letterboxMaterial.needsUpdate = true
+        }
+        letterboxMaterial.blending = imageMaterial.blending
+      } else {
+        letterboxMaterial.opacity = clamp01(runtimeLayer.layer.mix, 0.7)
+        letterboxMaterial.transparent = letterboxMaterial.opacity < 0.995
+      }
+      letterboxMaterial.depthWrite = false
+      letterboxMaterial.depthTest = false
+    }
+  }
+
+  private hideMediaLetterbox(runtimeLayer: RuntimeLayer) {
+    const letterbox = runtimeLayer.scratch.mediaLetterbox as THREE.Mesh | undefined
+    if (letterbox) {
+      letterbox.visible = false
     }
   }
 
@@ -3255,23 +3365,43 @@ export function layerUsesVisBackdropLayout(layer: {
   if (isVisBackdropSrc(layer.sourceType)) {
     return true
   }
-  return isMediaFileSourceType(layer.sourceType) && layer.mediaFit === 'fill'
+  return isMediaFileSourceType(layer.sourceType) && layer.mediaFit !== 'object3d'
+}
+
+export function sourceHasScreenFitControls(
+  sourceType: BuiltinLayerSourceType
+) {
+  return (
+    isMediaFileSourceType(sourceType) ||
+    sourceType === 'usbCamera' ||
+    sourceType === 'screenCapture' ||
+    sourceType === 'ndiStream' ||
+    sourceType === 'rtspStream'
+  )
 }
 
 function normalizeMediaFitMode(
   value: unknown,
-  fallback: BuiltinMediaFitMode
+  fallback: BuiltinMediaFitMode,
+  sourceType: BuiltinLayerSourceType
 ): BuiltinMediaFitMode {
-  if (value === 'fill' || value === 'object3d') {
-    return value
+  let mode = fallback
+  if (
+    value === 'fill' ||
+    value === 'fit' ||
+    value === 'tile' ||
+    value === 'object3d'
+  ) {
+    mode = value
+  } else if (value === 'cover') {
+    mode = 'fill'
+  } else if (value === 'contain') {
+    mode = 'object3d'
   }
-  if (value === 'cover') {
+  if (mode === 'object3d' && !isMediaFileSourceType(sourceType)) {
     return 'fill'
   }
-  if (value === 'contain') {
-    return 'object3d'
-  }
-  return fallback
+  return mode
 }
 
 const MEDIA_OBJECT3D_SCALE_MIN_WORLD = 0.025
@@ -3369,7 +3499,16 @@ function normalizeLayerItem(source: unknown, index: number): BuiltinLayerItem {
             ? (input.generator as BuiltinGeneratorType)
             : fallback.generator
         ),
-    mediaFit: normalizeMediaFitMode(input.mediaFit, fallback.mediaFit),
+    mediaFit: normalizeMediaFitMode(
+      input.mediaFit,
+      fallback.mediaFit,
+      builtinLayerSourceTypeList.includes(
+        input.sourceType as BuiltinLayerSourceType
+      )
+        ? (input.sourceType as BuiltinLayerSourceType)
+        : fallback.sourceType
+    ),
+    mediaTileScale: clamp01(input.mediaTileScale, fallback.mediaTileScale),
     enabled: input.enabled !== false,
     density: clamp01(input.density, fallback.density),
     densityLinkSource: builtinEffectLinkSourceList.includes(
