@@ -2694,6 +2694,12 @@ export default class BuiltinVisualizer extends LayerBase {
         plane.scale.set(visibleHeight * safeTextureAspect, visibleHeight, 1)
       }
       if (map) {
+        if (
+          map.wrapS !== THREE.ClampToEdgeWrapping ||
+          map.wrapT !== THREE.ClampToEdgeWrapping
+        ) {
+          map.needsUpdate = true
+        }
         map.wrapS = THREE.ClampToEdgeWrapping
         map.wrapT = THREE.ClampToEdgeWrapping
         map.repeat.set(1, 1)
@@ -2705,24 +2711,39 @@ export default class BuiltinVisualizer extends LayerBase {
     this.hideMediaLetterbox(runtimeLayer)
 
     if (fitMode === 'tile') {
-      plane.scale.set(visibleWidth, visibleHeight, 1)
+      // Keep the plate and each tile larger than zero, even at the small end.
+      const plateWidth = Math.max(visibleWidth, 0.0001)
+      const plateHeight = Math.max(visibleHeight, 0.0001)
+      plane.scale.set(plateWidth, plateHeight, 1)
       if (map) {
         const tileScale = clamp01(runtimeLayer.layer.mediaTileScale, 0.5)
-        const tileSpan = 0.08 + tileScale * 0.92
-        const repeatX = 1 / tileSpan
-        const repeatY =
-          (visibleHeight * safeTextureAspect) / Math.max(tileSpan * visibleWidth, 0.0001)
-        map.wrapS = THREE.RepeatWrapping
-        map.wrapT = THREE.RepeatWrapping
+        const tileSpan = Math.max(0.08, 0.08 + tileScale * 0.92)
+        const repeatX = boundedTileRepeat(1 / tileSpan)
+        const repeatY = boundedTileRepeat(
+          (plateHeight * safeTextureAspect) / Math.max(tileSpan * plateWidth, 0.0001)
+        )
+        if (
+          map.wrapS !== THREE.RepeatWrapping ||
+          map.wrapT !== THREE.RepeatWrapping
+        ) {
+          map.wrapS = THREE.RepeatWrapping
+          map.wrapT = THREE.RepeatWrapping
+          map.needsUpdate = true
+        }
         map.repeat.set(repeatX, repeatY)
         map.offset.set(0, 0)
-        map.needsUpdate = true
       }
       return
     }
 
     plane.scale.set(visibleWidth, visibleHeight, 1)
     if (map) {
+      if (
+        map.wrapS !== THREE.ClampToEdgeWrapping ||
+        map.wrapT !== THREE.ClampToEdgeWrapping
+      ) {
+        map.needsUpdate = true
+      }
       map.wrapS = THREE.ClampToEdgeWrapping
       map.wrapT = THREE.ClampToEdgeWrapping
       // Cover fit via centered UV crop.
@@ -3396,7 +3417,7 @@ function normalizeMediaFitMode(
   } else if (value === 'cover') {
     mode = 'fill'
   } else if (value === 'contain') {
-    mode = 'object3d'
+    mode = 'fit'
   }
   if (mode === 'object3d' && !isMediaFileSourceType(sourceType)) {
     return 'fill'
@@ -4991,6 +5012,14 @@ function clamp01(value: unknown, fallback: number) {
   const numeric = Number(value)
   if (!Number.isFinite(numeric)) return fallback
   return Math.min(1, Math.max(0, numeric))
+}
+
+/** Keep tile repeats finite and positive so smaller tiles cannot explode or collapse. */
+function boundedTileRepeat(value: number) {
+  if (!Number.isFinite(value) || value <= 0) {
+    return 1
+  }
+  return Math.min(32, Math.max(value, 0.0001))
 }
 
 /** Spectrum level when audio is present, otherwise a moving shape so the layer still performs. */
