@@ -238,7 +238,8 @@ export default function LedFixturePlacement({}: Props) {
         colors = applyColorOrganToColors(
           colors,
           splitStates[primaryLayer.splitIndex]?.colorOrgan,
-          getParam(organParams, 'colorOrgan')
+          getParam(organParams, 'colorOrgan'),
+          splitScenes[primaryLayer.splitIndex]?.colorOrgan?.fixtureLayout
         )
       }
     }

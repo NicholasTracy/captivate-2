@@ -6,11 +6,14 @@ import { setColorOrgan } from '../redux/controlSlice'
 import Slider from '../base/Slider'
 import ParamSlider from './ParamSlider'
 import {
+  COLOR_ORGAN_FIXTURE_LAYOUTS,
   COLOR_ORGAN_MAX_BANDS,
   COLOR_ORGAN_MIN_BANDS,
   DEFAULT_COLOR_ORGAN_COLORS,
+  colorOrganFixtureLayoutLabel,
   hsvToRgb,
   normalizeColorOrganOptions,
+  type ColorOrganFixtureLayout,
 } from 'shared/colorOrgan'
 import {
   ENVELOPE_MODULE_WIDTH_PX,
@@ -148,6 +151,41 @@ export default function ColorOrgan({ splitIndex }: Props) {
             />
           </EnvelopeSliderSlot>
         </EnvelopeModuleRow>
+        <LayoutLabel data-active-layout={options.fixtureLayout}>
+          Fixture Map · {colorOrganFixtureLayoutLabel(options.fixtureLayout)}
+        </LayoutLabel>
+        <LayoutRow
+          role="radiogroup"
+          aria-label="Color Organ fixture map"
+          data-color-organ="fixture-layout"
+          data-active-layout={options.fixtureLayout}
+        >
+          {COLOR_ORGAN_FIXTURE_LAYOUTS.map((layout) => {
+            const selected = options.fixtureLayout === layout
+            return (
+              <LayoutButton
+                key={layout}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                data-layout={layout}
+                data-selected={selected ? 'true' : 'false'}
+                title={layoutTitle(layout)}
+                $selected={selected}
+                onClick={() =>
+                  dispatch(
+                    setColorOrgan({
+                      splitIndex,
+                      patch: { fixtureLayout: layout },
+                    })
+                  )
+                }
+              >
+                {colorOrganFixtureLayoutLabel(layout)}
+              </LayoutButton>
+            )
+          })}
+        </LayoutRow>
       </EnvelopeModuleRoot>
       <ParamSlider param={'colorOrgan'} splitIndex={splitIndex} label="Color Organ" />
     </>
@@ -194,5 +232,57 @@ const Swatch = styled.input`
   padding: 0;
   border: 1px solid ${(props) => props.theme.colors.divider};
   background: transparent;
+  cursor: pointer;
+`
+
+function layoutTitle(layout: ColorOrganFixtureLayout): string {
+  switch (layout) {
+    case 'right-to-left':
+      return 'Flip the spectrum so fixtures run right to left'
+    case 'center-out':
+      return '50/50 split: spectrum starts at center and runs outward on both sides'
+    case 'left-to-right':
+    default:
+      return 'Spread the spectrum left to right across fixtures'
+  }
+}
+
+const LayoutLabel = styled.div`
+  width: ${ENVELOPE_MODULE_WIDTH_PX - 2}px;
+  box-sizing: border-box;
+  padding: 0.05rem 0.35rem 0;
+  font-size: 0.62rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: ${(props) => props.theme.colors.text.secondary};
+`
+
+const LayoutRow = styled.div`
+  display: flex;
+  gap: 0.2rem;
+  padding: 0.15rem 0.3rem 0.35rem;
+  box-sizing: border-box;
+`
+
+const LayoutButton = styled.button<{ $selected: boolean }>`
+  flex: 1 1 0;
+  min-width: 0;
+  height: 1.55rem;
+  padding: 0 0.15rem;
+  border: 1px solid
+    ${(props) =>
+      props.$selected
+        ? props.theme.colors.text.secondary
+        : props.theme.colors.divider};
+  border-radius: 2px;
+  background: ${(props) =>
+    props.$selected ? props.theme.colors.bg.primary : 'transparent'};
+  color: ${(props) =>
+    props.$selected
+      ? props.theme.colors.text.primary
+      : props.theme.colors.text.secondary};
+  font-size: 0.58rem;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
   cursor: pointer;
 `

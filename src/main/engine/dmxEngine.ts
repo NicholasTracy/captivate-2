@@ -843,7 +843,8 @@ function calculateDmxForUniverse(
             dmxParams = applyColorOrganToParams(
               dmxParams,
               colorOrgan,
-              organPosition
+              organPosition,
+              splitScene.colorOrgan?.fixtureLayout
             )
           }
 

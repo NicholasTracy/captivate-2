@@ -17,6 +17,32 @@ export const DEFAULT_COLOR_ORGAN_COLORS = [
   '#4ce0d2',
 ]
 
+/** How the spectrum is assigned across fixtures or LED pixels. */
+export type ColorOrganFixtureLayout =
+  | 'left-to-right'
+  | 'right-to-left'
+  | 'center-out'
+
+export const COLOR_ORGAN_FIXTURE_LAYOUTS: ColorOrganFixtureLayout[] = [
+  'left-to-right',
+  'right-to-left',
+  'center-out',
+]
+
+export function colorOrganFixtureLayoutLabel(
+  layout: ColorOrganFixtureLayout
+): string {
+  switch (layout) {
+    case 'right-to-left':
+      return 'Right → Left'
+    case 'center-out':
+      return 'Center Out'
+    case 'left-to-right':
+    default:
+      return 'Left → Right'
+  }
+}
+
 export interface ColorOrganOptions {
   /** Assigned band colors, one per spectrum band. */
   colors: string[]
@@ -24,6 +50,13 @@ export interface ColorOrganOptions {
   positionShift: number
   /** How far hue travels toward the neighboring band color, 0..1. */
   hueShift: number
+  /**
+   * Fixture / LED mapping across the spectrum.
+   * left-to-right: low→high left to right (default).
+   * right-to-left: horizontal flip.
+   * center-out: spectrum starts at center and runs outward on both sides.
+   */
+  fixtureLayout: ColorOrganFixtureLayout
 }
 
 export interface ColorOrganBandState {
@@ -46,7 +79,36 @@ export function initColorOrganOptions(): ColorOrganOptions {
     colors: DEFAULT_COLOR_ORGAN_COLORS.slice(0, 6),
     positionShift: 0.65,
     hueShift: 0.7,
+    fixtureLayout: 'left-to-right',
   }
+}
+
+/** Map a 0..1 fixture/LED position through the selected layout. */
+export function mapColorOrganFixturePosition(
+  position: number,
+  layout: ColorOrganFixtureLayout = 'left-to-right'
+): number {
+  const p = clamp01(position)
+  if (layout === 'right-to-left') {
+    return 1 - p
+  }
+  if (layout === 'center-out') {
+    return clamp01(Math.abs(p - 0.5) * 2)
+  }
+  return p
+}
+
+export function normalizeColorOrganFixtureLayout(
+  value: unknown
+): ColorOrganFixtureLayout {
+  if (
+    value === 'left-to-right' ||
+    value === 'right-to-left' ||
+    value === 'center-out'
+  ) {
+    return value
+  }
+  return 'left-to-right'
 }
 
 export function initColorOrganState(): ColorOrganState {
@@ -98,6 +160,9 @@ export function normalizeColorOrganOptions(
     hueShift: Number.isFinite(hueShift)
       ? clampNormalized(hueShift)
       : defaults.hueShift,
+    fixtureLayout: normalizeColorOrganFixtureLayout(
+      (source as Partial<ColorOrganOptions>).fixtureLayout
+    ),
   }
 }
 
@@ -138,6 +203,16 @@ function shortestHueDelta(from: number, to: number): number {
 function wrapHue(value: number): number {
   const wrapped = value % 1
   return wrapped < 0 ? wrapped + 1 : wrapped
+}
+
+/**
+ * Rotate a 0..1 fixture sample position by Color Organ offset.
+ * Exact 1.0 stays at the right-hand end of the spectrum (unlike hue wrap).
+ */
+function wrapSpectrumPosition(value: number): number {
+  if (!Number.isFinite(value)) return 0
+  if (value === 1) return 1
+  return wrapHue(value)
 }
 
 function spectrumRange(nyquistHz: number): { minHz: number; maxHz: number; nyquist: number } {
@@ -303,13 +378,16 @@ export function sampleColorOrganAt(
 export function applyColorOrganToParams(
   params: Params,
   state: ColorOrganState | undefined,
-  position: number
+  position: number,
+  layout: ColorOrganFixtureLayout = 'left-to-right'
 ): Params {
   const mix = getParam(params, 'colorOrgan')
   if (!(mix > 0)) return params
   const sample = sampleColorOrganAt(
     state,
-    wrapHue(position + (state?.offset ?? 0))
+    wrapSpectrumPosition(
+      mapColorOrganFixturePosition(position, layout) + (state?.offset ?? 0)
+    )
   )
   if (sample === null) return params
   return {
@@ -322,7 +400,12 @@ export function applyColorOrganToParams(
 
 export function applyColorOrganToColors<
   T extends { red: number; green: number; blue: number },
->(colors: T[], state: ColorOrganState | undefined, mix: number): T[] {
+>(
+  colors: T[],
+  state: ColorOrganState | undefined,
+  mix: number,
+  layout: ColorOrganFixtureLayout = 'left-to-right'
+): T[] {
   if (!(mix > 0) || colors.length === 0 || (state?.bands.length ?? 0) === 0) {
     return colors
   }
@@ -330,7 +413,9 @@ export function applyColorOrganToColors<
     const position = colors.length <= 1 ? 0.5 : index / (colors.length - 1)
     const sample = sampleColorOrganAt(
       state,
-      wrapHue(position + (state?.offset ?? 0))
+      wrapSpectrumPosition(
+        mapColorOrganFixturePosition(position, layout) + (state?.offset ?? 0)
+      )
     )
     if (sample === null) return color
     const rgb = hsvToRgb(sample.hue, sample.saturation, sample.brightness)

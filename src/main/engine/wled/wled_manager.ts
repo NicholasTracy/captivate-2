@@ -174,7 +174,9 @@ export default class WledManager {
                   combinedColors = applyColorOrganToColors(
                     combinedColors,
                     rtState.splitStates[primaryLayer.splitIndex]?.colorOrgan,
-                    getParam(organParams, 'colorOrgan')
+                    getParam(organParams, 'colorOrgan'),
+                    splitScenes[primaryLayer.splitIndex]?.colorOrgan
+                      ?.fixtureLayout
                   )
                 }
               }
