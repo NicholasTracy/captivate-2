@@ -71,6 +71,13 @@ type DragState =
       cornerIndex: CornerIndex
     }
   | {
+      type: 'edge'
+      outputId: string
+      edgeIndex: CornerIndex
+      start: { x: number; y: number }
+      initialCorners: OutputCorners
+    }
+  | {
       type: 'output'
       outputId: string
       start: { x: number; y: number }
@@ -96,6 +103,120 @@ function clamp01(value: number) {
   return Math.max(0, Math.min(1, value))
 }
 
+/** Keep transformed corners inside the range that saved mappings can store. */
+function clampCornerCoord(value: number) {
+  if (!Number.isFinite(value)) return 0
+  return Math.max(-0.5, Math.min(1.5, value))
+}
+
+function snapNormalized(value: number, enabled: boolean) {
+  if (!enabled) return value
+  const step = 1 / GRID_DIV
+  return Math.round(value / step) * step
+}
+
+function copyCorners(corners: OutputCorners): OutputCorners {
+  return [
+    { x: corners[0].x, y: corners[0].y },
+    { x: corners[1].x, y: corners[1].y },
+    { x: corners[2].x, y: corners[2].y },
+    { x: corners[3].x, y: corners[3].y },
+  ]
+}
+
+function mapCorners(
+  corners: OutputCorners,
+  mapPoint: (corner: { x: number; y: number }, index: number) => { x: number; y: number }
+): OutputCorners {
+  return [
+    mapPoint(corners[0], 0),
+    mapPoint(corners[1], 1),
+    mapPoint(corners[2], 2),
+    mapPoint(corners[3], 3),
+  ]
+}
+
+function cornerCenter(corners: OutputCorners) {
+  return {
+    x: (corners[0].x + corners[1].x + corners[2].x + corners[3].x) / 4,
+    y: (corners[0].y + corners[1].y + corners[2].y + corners[3].y) / 4,
+  }
+}
+
+function rotateOutputCorners(
+  corners: OutputCorners,
+  degrees: number,
+  width: number,
+  height: number
+): OutputCorners {
+  const center = cornerCenter(corners)
+  const cx = center.x * width
+  const cy = center.y * height
+  const radians = (degrees * Math.PI) / 180
+  const cos = Math.cos(radians)
+  const sin = Math.sin(radians)
+  return mapCorners(corners, (corner) => {
+    const x = corner.x * width - cx
+    const y = corner.y * height - cy
+    return {
+      x: clampCornerCoord((cx + x * cos - y * sin) / Math.max(1, width)),
+      y: clampCornerCoord((cy + x * sin + y * cos) / Math.max(1, height)),
+    }
+  })
+}
+
+function scaleOutputCorners(corners: OutputCorners, factor: number): OutputCorners {
+  const center = cornerCenter(corners)
+  return mapCorners(corners, (corner) => ({
+    x: clampCornerCoord(center.x + (corner.x - center.x) * factor),
+    y: clampCornerCoord(center.y + (corner.y - center.y) * factor),
+  }))
+}
+
+/** Reflect the surface across the canvas center and keep the image orientation. */
+function mirrorOutputCorners(corners: OutputCorners, axis: 'horizontal' | 'vertical'): OutputCorners {
+  if (axis === 'horizontal') {
+    const mirrored = mapCorners(corners, (corner) => ({
+      x: clampCornerCoord(1 - corner.x),
+      y: corner.y,
+    }))
+    return [mirrored[1], mirrored[0], mirrored[3], mirrored[2]]
+  }
+  const mirrored = mapCorners(corners, (corner) => ({
+    x: corner.x,
+    y: clampCornerCoord(1 - corner.y),
+  }))
+  return [mirrored[3], mirrored[2], mirrored[1], mirrored[0]]
+}
+
+/** Reverse the image on the current surface outline. */
+function flipOutputCorners(corners: OutputCorners, axis: 'horizontal' | 'vertical'): OutputCorners {
+  if (axis === 'horizontal') {
+    return copyCorners([corners[1], corners[0], corners[3], corners[2]])
+  }
+  return copyCorners([corners[3], corners[2], corners[1], corners[0]])
+}
+
+function resetOutputTransform(output: ProjectionMappingOutput): ProjectionMappingOutput {
+  return {
+    ...output,
+    sourceRect: { x: 0, y: 0, width: 1, height: 1 },
+    corners: [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 1, y: 1 },
+      { x: 0, y: 1 },
+    ],
+  }
+}
+
+const EDGE_CORNERS: Array<[CornerIndex, CornerIndex]> = [
+  [0, 1],
+  [1, 2],
+  [2, 3],
+  [3, 0],
+]
+
 function sanitizeOutput(output: ProjectionMappingOutput): ProjectionMappingOutput {
   const x = clamp01(output.sourceRect.x)
   const y = clamp01(output.sourceRect.y)
@@ -106,10 +227,10 @@ function sanitizeOutput(output: ProjectionMappingOutput): ProjectionMappingOutpu
     enabled: output.enabled !== false,
     sourceRect: { x, y, width, height },
     corners: [
-      { x: clamp01(output.corners[0].x), y: clamp01(output.corners[0].y) },
-      { x: clamp01(output.corners[1].x), y: clamp01(output.corners[1].y) },
-      { x: clamp01(output.corners[2].x), y: clamp01(output.corners[2].y) },
-      { x: clamp01(output.corners[3].x), y: clamp01(output.corners[3].y) },
+      { x: clampCornerCoord(output.corners[0].x), y: clampCornerCoord(output.corners[0].y) },
+      { x: clampCornerCoord(output.corners[1].x), y: clampCornerCoord(output.corners[1].y) },
+      { x: clampCornerCoord(output.corners[2].x), y: clampCornerCoord(output.corners[2].y) },
+      { x: clampCornerCoord(output.corners[3].x), y: clampCornerCoord(output.corners[3].y) },
     ],
   }
 }
@@ -416,6 +537,12 @@ export default function Visualizer({
   const [fpsDt, setFpsDt] = useState(16.67)
   const [mappingMessage, setMappingMessage] = useState('')
   const [boxSelectEnabled, setBoxSelectEnabled] = useState(false)
+  const [snapToGrid, setSnapToGrid] = useState(false)
+  const snapToGridRef = useRef(false)
+  snapToGridRef.current = snapToGrid
+  const [showMappingHandles, setShowMappingHandles] = useState(true)
+  const mappingRibbonRef = useRef<HTMLDivElement | null>(null)
+  const [mappingRibbonHeight, setMappingRibbonHeight] = useState(0)
   const [selectedOutputIds, setSelectedOutputIds] = useState<string[]>([])
   const [selectedGrabPoint, setSelectedGrabPoint] = useState<SelectedGrabPoint | null>(null)
   const [marqueeRect, setMarqueeRect] = useState<NormalizedRect | null>(null)
@@ -616,10 +743,46 @@ export default function Visualizer({
         if (index < 0) return current
         if (drag.type === 'corner') {
           const nextCorner = {
+            x: clampCornerCoord(
+              snapNormalized(
+                clamp01((event.clientX - rect.left) / rect.width),
+                snapToGridRef.current
+              )
+            ),
+            y: clampCornerCoord(
+              snapNormalized(
+                clamp01((event.clientY - rect.top) / rect.height),
+                snapToGridRef.current
+              )
+            ),
+          }
+          next.outputs[index].corners[drag.cornerIndex] = nextCorner
+        } else if (drag.type === 'edge') {
+          const pointer = {
             x: clamp01((event.clientX - rect.left) / rect.width),
             y: clamp01((event.clientY - rect.top) / rect.height),
           }
-          next.outputs[index].corners[drag.cornerIndex] = nextCorner
+          let deltaX = pointer.x - drag.start.x
+          let deltaY = pointer.y - drag.start.y
+          const pair = EDGE_CORNERS[drag.edgeIndex] ?? EDGE_CORNERS[0]
+          const moved = copyCorners(drag.initialCorners)
+          const first = pair[0]
+          const second = pair[1]
+          if (snapToGridRef.current) {
+            const snappedX = snapNormalized(moved[first].x + deltaX, true)
+            const snappedY = snapNormalized(moved[first].y + deltaY, true)
+            deltaX = snappedX - moved[first].x
+            deltaY = snappedY - moved[first].y
+          }
+          moved[first] = {
+            x: clampCornerCoord(moved[first].x + deltaX),
+            y: clampCornerCoord(moved[first].y + deltaY),
+          }
+          moved[second] = {
+            x: clampCornerCoord(moved[second].x + deltaX),
+            y: clampCornerCoord(moved[second].y + deltaY),
+          }
+          next.outputs[index].corners = moved
         } else {
           const pointer = {
             x: clamp01((event.clientX - rect.left) / rect.width),
@@ -631,11 +794,17 @@ export default function Visualizer({
           const maxX = Math.max(...drag.initialCorners.map((corner) => corner.x))
           const minY = Math.min(...drag.initialCorners.map((corner) => corner.y))
           const maxY = Math.max(...drag.initialCorners.map((corner) => corner.y))
-          const deltaX = Math.max(-minX, Math.min(1 - maxX, deltaXRaw))
-          const deltaY = Math.max(-minY, Math.min(1 - maxY, deltaYRaw))
+          let deltaX = Math.max(-minX, Math.min(1 - maxX, deltaXRaw))
+          let deltaY = Math.max(-minY, Math.min(1 - maxY, deltaYRaw))
+          if (snapToGridRef.current) {
+            deltaX = snapNormalized(minX + deltaX, true) - minX
+            deltaY = snapNormalized(minY + deltaY, true) - minY
+            deltaX = Math.max(-minX, Math.min(1 - maxX, deltaX))
+            deltaY = Math.max(-minY, Math.min(1 - maxY, deltaY))
+          }
           next.outputs[index].corners = drag.initialCorners.map((corner) => ({
-            x: clamp01(corner.x + deltaX),
-            y: clamp01(corner.y + deltaY),
+            x: clampCornerCoord(corner.x + deltaX),
+            y: clampCornerCoord(corner.y + deltaY),
           })) as OutputCorners
         }
         const sanitized = sanitizeProjectionMapping(next)
@@ -691,6 +860,38 @@ export default function Visualizer({
       setSelectedOutputIds([outputId])
       setSelectedGrabPoint({ outputId, cornerIndex })
       dragStateRef.current = { type: 'corner', outputId, cornerIndex }
+    },
+    [mappingDraft.enabled]
+  )
+
+  const startEdgeDrag = useCallback(
+    (
+      outputId: string,
+      edgeIndex: CornerIndex,
+      event: ReactPointerEvent<HTMLButtonElement>
+    ) => {
+      if (!mappingDraft.enabled) return
+      if (event.button !== 0) return
+      const frame = viewportFrameRef.current
+      if (frame === null) return
+      const rect = frame.getBoundingClientRect()
+      if (rect.width <= 0 || rect.height <= 0) return
+      const output = mappingDraftRef.current.outputs.find((item) => item.id === outputId)
+      if (!output) return
+      event.preventDefault()
+      event.stopPropagation()
+      setSelectedOutputIds([outputId])
+      setSelectedGrabPoint(null)
+      dragStateRef.current = {
+        type: 'edge',
+        outputId,
+        edgeIndex,
+        start: {
+          x: clamp01((event.clientX - rect.left) / rect.width),
+          y: clamp01((event.clientY - rect.top) / rect.height),
+        },
+        initialCorners: copyCorners(output.corners),
+      }
     },
     [mappingDraft.enabled]
   )
@@ -959,12 +1160,45 @@ export default function Visualizer({
   ])
 
   useEffect(() => {
+    const node = mappingRibbonRef.current
+    if (!mappingDraft.enabled || viewportOnly || node === null) {
+      setMappingRibbonHeight(0)
+      return
+    }
+    const update = () => {
+      setMappingRibbonHeight(node.offsetHeight)
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [mappingDraft.enabled, viewportOnly])
+
+  const transformSelectedOutputs = useCallback(
+    (mutate: (output: ProjectionMappingOutput) => ProjectionMappingOutput, message: string) => {
+      const selection =
+        selectedOutputIds.length > 0
+          ? selectedOutputIds
+          : activeOutput
+          ? [activeOutput.id]
+          : []
+      if (selection.length <= 0) return
+      const selected = new Set(selection)
+      patchProjectionMapping((cur) => ({
+        outputs: cur.outputs.map((output) => (selected.has(output.id) ? mutate(output) : output)),
+      }))
+      postMappingMessage(message)
+    },
+    [activeOutput, patchProjectionMapping, postMappingMessage, selectedOutputIds]
+  )
+
+  useEffect(() => {
     const host = visualizerDiv.current
     if (host === null) return
     const targetAspect = visualSceneConfig.previewAspectRatio === '4:3' ? 4 / 3 : 16 / 9
     const updateViewport = () => {
       const width = host.clientWidth
-      const height = host.clientHeight
+      const height = Math.max(0, host.clientHeight - mappingRibbonHeight)
       if (width <= 0 || height <= 0) return
       let nextWidth = width
       let nextHeight = Math.round(nextWidth / targetAspect)
@@ -982,7 +1216,7 @@ export default function Visualizer({
     observer.observe(host)
     updateViewport()
     return () => observer.disconnect()
-  }, [visualSceneConfig.previewAspectRatio])
+  }, [mappingRibbonHeight, visualSceneConfig.previewAspectRatio])
 
   useEffect(() => {
     const maxFrameMs = 1000 / 60
@@ -1464,7 +1698,318 @@ export default function Visualizer({
 
   return (
     <Root ref={visualizerDiv}>
-      <CanvasViewport>
+      {!viewportOnly && mappingDraft.enabled ? (
+        <MappingRibbon ref={mappingRibbonRef} data-mapping-ribbon="true">
+          <MappingRibbonGroup>
+            <MappingRibbonLabel>View</MappingRibbonLabel>
+            <ProjectionSmallButton type="button" $active={mappingDraft.showAlignmentGrid} onClick={() => patchProjectionMapping((cur) => ({ showAlignmentGrid: !cur.showAlignmentGrid }))} title="Show or hide the alignment grid">Align Grid</ProjectionSmallButton>
+            <ProjectionSmallButton type="button" $active={mappingDraft.showKeystoneGrid} onClick={() => patchProjectionMapping((cur) => ({ showKeystoneGrid: !cur.showKeystoneGrid }))} title="Show or hide the keystone grid">Keystone</ProjectionSmallButton>
+            <ProjectionSmallButton
+              type="button"
+              $active={mappingDraft.showSelectedOutputGrid}
+              onClick={() =>
+                patchProjectionMapping((cur) => ({
+                  showSelectedOutputGrid: !cur.showSelectedOutputGrid,
+                }))
+              }
+              title="Show grid overlay on selected output in projection"
+            >
+              Output Grid
+            </ProjectionSmallButton>
+            <ProjectionSmallButton
+              type="button"
+              $active={snapToGrid}
+              onClick={() => setSnapToGrid((current) => !current)}
+              title="Snap moved corners and surfaces to the alignment grid"
+            >
+              Snap {snapToGrid ? 'On' : 'Off'}
+            </ProjectionSmallButton>
+            <ProjectionSmallButton
+              type="button"
+              $active={showMappingHandles}
+              onClick={() => setShowMappingHandles((current) => !current)}
+              title="Show or hide corner and edge handles"
+            >
+              Handles {showMappingHandles ? 'On' : 'Off'}
+            </ProjectionSmallButton>
+            <ProjectionSmallButton
+              type="button"
+              $active={boxSelectEnabled}
+              onClick={() => setBoxSelectEnabled((current) => !current)}
+              title="Enable marquee selection mode"
+            >
+              Box Select {boxSelectEnabled ? 'On' : 'Off'}
+            </ProjectionSmallButton>
+          </MappingRibbonGroup>
+          <MappingRibbonGroup>
+            <MappingRibbonLabel>Surface</MappingRibbonLabel>
+            <OutputSelect
+              value={activeOutput?.id ?? ''}
+              onChange={(event) => {
+                const nextId = event.target.value
+                setSelectedOutputIds([nextId])
+                setSelectedGrabPoint(null)
+                patchProjectionMapping({ activeOutputId: nextId })
+              }}
+              title="Select the active mapping output"
+            >
+              {mappingDraft.outputs.map((o, i) => <option key={o.id} value={o.id}>{o.name || `Output ${i + 1}`}</option>)}
+            </OutputSelect>
+            <ProjectionSmallButton
+              type="button"
+              $active={false}
+              title="Add a mapping output"
+              onClick={() => {
+                patchProjectionMapping((cur) => {
+                  const nextIndex = cur.outputs.length + 1
+                  const output: ProjectionMappingOutput = {
+                    id: makeOutputId(),
+                    name: `Output ${nextIndex}`,
+                    enabled: true,
+                    sourceRect: { x: 0, y: 0, width: 1, height: 1 },
+                    corners: [
+                      { x: 0, y: 0 },
+                      { x: 1, y: 0 },
+                      { x: 1, y: 1 },
+                      { x: 0, y: 1 },
+                    ],
+                  }
+                  return {
+                    activeOutputId: output.id,
+                    outputs: [...cur.outputs, output],
+                  }
+                })
+              }}
+            >
+              Add
+            </ProjectionSmallButton>
+            <ProjectionSmallButton type="button" $active={false} title="Duplicate the active output" onClick={() => {
+              if (!activeOutput) return
+              const copy = { ...activeOutput, id: makeOutputId(), name: `${activeOutput.name} Copy`, corners: activeOutput.corners.map((c) => ({ x: clampCornerCoord(c.x + 0.04), y: clampCornerCoord(c.y + 0.04) })) as ProjectionMappingOutput['corners'] }
+              patchProjectionMapping((cur) => ({ activeOutputId: copy.id, outputs: [...cur.outputs, copy] }))
+            }}>Duplicate</ProjectionSmallButton>
+            <ProjectionSmallButton type="button" $active={false} title="Split the active output into a 2 by 2 grid" onClick={() => {
+              if (!activeOutput) return
+              const split = split2x2(activeOutput)
+              patchProjectionMapping((cur) => {
+                const index = cur.outputs.findIndex((o) => o.id === activeOutput.id)
+                if (index < 0) return {}
+                const outputs = [...cur.outputs]
+                outputs.splice(index, 1, ...split)
+                return { activeOutputId: split[0].id, outputs }
+              })
+            }}>Split 2x2</ProjectionSmallButton>
+            <ProjectionSmallButton type="button" $active={false} title="Delete the selected outputs" onClick={() => {
+              const selection =
+                selectedOutputIds.length > 0
+                  ? selectedOutputIds
+                  : activeOutput
+                  ? [activeOutput.id]
+                  : []
+              if (selection.length <= 0) return
+              const canDelete = mappingDraft.outputs.length > selection.length
+              if (!canDelete) {
+                postMappingMessage('At least one output is required')
+                return
+              }
+              patchProjectionMapping((cur) => {
+                const outputs = cur.outputs.filter((o) => !selection.includes(o.id))
+                return { activeOutputId: outputs[0]?.id ?? null, outputs }
+              })
+              setSelectedOutputIds([])
+              setSelectedGrabPoint(null)
+              postMappingMessage(
+                selection.length === 1
+                  ? 'Output deleted'
+                  : `${selection.length} outputs deleted`
+              )
+            }}>Delete</ProjectionSmallButton>
+            <ProjectionSmallButton type="button" $active={false} title="Copy the current mapping" onClick={() => {
+              mappingClipboardRef.current = cloneProjectionMapping(mappingDraftRef.current)
+              postMappingMessage('Mapping copied')
+            }}>Copy</ProjectionSmallButton>
+            <ProjectionSmallButton type="button" $active={false} title="Paste the copied mapping" onClick={() => {
+              if (!mappingClipboardRef.current) { postMappingMessage('No copied mapping yet'); return }
+              patchProjectionMapping(cloneProjectionMapping(mappingClipboardRef.current))
+              postMappingMessage('Mapping pasted')
+            }}>Paste</ProjectionSmallButton>
+            <ProjectionSmallButton type="button" $active={false} title="Copy this mapping to every visual scene" onClick={() => {
+              dispatch(setAllVisualScenesProjectionMapping(sanitizeProjectionMapping(mappingDraftRef.current)))
+              postMappingMessage('Copied mapping to all visual scenes')
+            }}>Copy To All</ProjectionSmallButton>
+          </MappingRibbonGroup>
+          <MappingRibbonGroup>
+            <MappingRibbonLabel>Transform</MappingRibbonLabel>
+            <ProjectionSmallButton
+              type="button"
+              $active={false}
+              title="Mirror the selected surface horizontally"
+              onClick={() =>
+                transformSelectedOutputs(
+                  (output) => ({ ...output, corners: mirrorOutputCorners(output.corners, 'horizontal') }),
+                  'Mirrored horizontally'
+                )
+              }
+            >
+              Mirror H
+            </ProjectionSmallButton>
+            <ProjectionSmallButton
+              type="button"
+              $active={false}
+              title="Mirror the selected surface vertically"
+              onClick={() =>
+                transformSelectedOutputs(
+                  (output) => ({ ...output, corners: mirrorOutputCorners(output.corners, 'vertical') }),
+                  'Mirrored vertically'
+                )
+              }
+            >
+              Mirror V
+            </ProjectionSmallButton>
+            <ProjectionSmallButton
+              type="button"
+              $active={false}
+              title="Flip the mapped image horizontally"
+              onClick={() =>
+                transformSelectedOutputs(
+                  (output) => ({ ...output, corners: flipOutputCorners(output.corners, 'horizontal') }),
+                  'Flipped horizontally'
+                )
+              }
+            >
+              Flip H
+            </ProjectionSmallButton>
+            <ProjectionSmallButton
+              type="button"
+              $active={false}
+              title="Flip the mapped image vertically"
+              onClick={() =>
+                transformSelectedOutputs(
+                  (output) => ({ ...output, corners: flipOutputCorners(output.corners, 'vertical') }),
+                  'Flipped vertically'
+                )
+              }
+            >
+              Flip V
+            </ProjectionSmallButton>
+            <ProjectionSmallButton
+              type="button"
+              $active={false}
+              title="Rotate the selected surface 90 degrees counterclockwise"
+              onClick={() =>
+                transformSelectedOutputs(
+                  (output) => ({
+                    ...output,
+                    corners: rotateOutputCorners(output.corners, -90, viewportSize.width, viewportSize.height),
+                  }),
+                  'Rotated left'
+                )
+              }
+            >
+              Rotate Left
+            </ProjectionSmallButton>
+            <ProjectionSmallButton
+              type="button"
+              $active={false}
+              title="Rotate the selected surface 90 degrees clockwise"
+              onClick={() =>
+                transformSelectedOutputs(
+                  (output) => ({
+                    ...output,
+                    corners: rotateOutputCorners(output.corners, 90, viewportSize.width, viewportSize.height),
+                  }),
+                  'Rotated right'
+                )
+              }
+            >
+              Rotate Right
+            </ProjectionSmallButton>
+            <ProjectionSmallButton
+              type="button"
+              $active={false}
+              title="Rotate the selected surface 180 degrees"
+              onClick={() =>
+                transformSelectedOutputs(
+                  (output) => ({
+                    ...output,
+                    corners: rotateOutputCorners(output.corners, 180, viewportSize.width, viewportSize.height),
+                  }),
+                  'Rotated 180'
+                )
+              }
+            >
+              Rotate 180
+            </ProjectionSmallButton>
+            <ProjectionSmallButton
+              type="button"
+              $active={false}
+              title="Rotate the selected surface 5 degrees counterclockwise"
+              onClick={() =>
+                transformSelectedOutputs(
+                  (output) => ({
+                    ...output,
+                    corners: rotateOutputCorners(output.corners, -5, viewportSize.width, viewportSize.height),
+                  }),
+                  'Rotated -5°'
+                )
+              }
+            >
+              Rotate -5°
+            </ProjectionSmallButton>
+            <ProjectionSmallButton
+              type="button"
+              $active={false}
+              title="Rotate the selected surface 5 degrees clockwise"
+              onClick={() =>
+                transformSelectedOutputs(
+                  (output) => ({
+                    ...output,
+                    corners: rotateOutputCorners(output.corners, 5, viewportSize.width, viewportSize.height),
+                  }),
+                  'Rotated 5°'
+                )
+              }
+            >
+              Rotate 5°
+            </ProjectionSmallButton>
+            <ProjectionSmallButton
+              type="button"
+              $active={false}
+              title="Scale the selected surface down"
+              onClick={() =>
+                transformSelectedOutputs(
+                  (output) => ({ ...output, corners: scaleOutputCorners(output.corners, 0.9) }),
+                  'Scaled down'
+                )
+              }
+            >
+              Scale Down
+            </ProjectionSmallButton>
+            <ProjectionSmallButton
+              type="button"
+              $active={false}
+              title="Scale the selected surface up"
+              onClick={() =>
+                transformSelectedOutputs(
+                  (output) => ({ ...output, corners: scaleOutputCorners(output.corners, 1.1) }),
+                  'Scaled up'
+                )
+              }
+            >
+              Scale Up
+            </ProjectionSmallButton>
+            <ProjectionSmallButton
+              type="button"
+              $active={false}
+              title="Reset the selected surface transform"
+              onClick={() => transformSelectedOutputs((output) => resetOutputTransform(output), 'Transform reset')}
+            >
+              Reset Transform
+            </ProjectionSmallButton>
+          </MappingRibbonGroup>
+        </MappingRibbon>
+      ) : null}
+      <CanvasViewport style={{ top: mappingRibbonHeight }}>
         <ViewportFrame ref={viewportFrameRef} style={{ width: `${viewportSize.width}px`, height: `${viewportSize.height}px` }}>
           <SourceStage ref={sourceHostRef} style={{ opacity: mappingDraft.enabled ? 0 : 1 }} />
           {mappingDraft.enabled ? (
@@ -1545,7 +2090,7 @@ export default function Visualizer({
             </ProjectionOverlay>
           ) : null}
 
-          {mappingDraft.enabled && !viewportOnly && activeOutput
+          {mappingDraft.enabled && !viewportOnly && activeOutput && showMappingHandles
             ? activeOutput.corners.map((corner, index) => (
                 <CornerHandle
                   key={`c-${index}`}
@@ -1564,134 +2109,39 @@ export default function Visualizer({
                     })
                   }}
                   onPointerDown={(event) => startCornerDrag(activeOutput.id, index as CornerIndex, event)}
+                  data-mapping-handle="corner"
+                  data-corner-index={index}
+                  title={`Corner ${index + 1}`}
                 />
               ))
+            : null}
+
+          {mappingDraft.enabled && !viewportOnly && activeOutput && showMappingHandles
+            ? EDGE_CORNERS.map((pair, index) => {
+                const a = activeOutput.corners[pair[0]]
+                const b = activeOutput.corners[pair[1]]
+                return (
+                  <EdgeHandle
+                    key={`e-${index}`}
+                    type="button"
+                    style={{
+                      left: `${((a.x + b.x) / 2) * 100}%`,
+                      top: `${((a.y + b.y) / 2) * 100}%`,
+                    }}
+                    onPointerDown={(event) =>
+                      startEdgeDrag(activeOutput.id, index as CornerIndex, event)
+                    }
+                    data-mapping-handle="edge"
+                    data-edge-index={index}
+                    title={`Edge ${index + 1}`}
+                  />
+                )
+              })
             : null}
         </ViewportFrame>
       </CanvasViewport>
 
       {!viewportOnly ? <FPS dt={fpsDt} /> : null}
-
-      {!viewportOnly && mappingDraft.enabled ? (
-        <TopLeftButtons>
-          <>
-              <ProjectionSmallButton type="button" $active={mappingDraft.showAlignmentGrid} onClick={() => patchProjectionMapping((cur) => ({ showAlignmentGrid: !cur.showAlignmentGrid }))}>Align Grid</ProjectionSmallButton>
-              <ProjectionSmallButton type="button" $active={mappingDraft.showKeystoneGrid} onClick={() => patchProjectionMapping((cur) => ({ showKeystoneGrid: !cur.showKeystoneGrid }))}>Keystone</ProjectionSmallButton>
-              <ProjectionSmallButton
-                type="button"
-                $active={mappingDraft.showSelectedOutputGrid}
-                onClick={() =>
-                  patchProjectionMapping((cur) => ({
-                    showSelectedOutputGrid: !cur.showSelectedOutputGrid,
-                  }))
-                }
-                title="Show grid overlay on selected output in projection"
-              >
-                Output Grid
-              </ProjectionSmallButton>
-              <ProjectionSmallButton
-                type="button"
-                $active={boxSelectEnabled}
-                onClick={() => setBoxSelectEnabled((current) => !current)}
-                title="Enable marquee selection mode"
-              >
-                Box Select {boxSelectEnabled ? 'On' : 'Off'}
-              </ProjectionSmallButton>
-              <OutputSelect
-                value={activeOutput?.id ?? ''}
-                onChange={(event) => {
-                  const nextId = event.target.value
-                  setSelectedOutputIds([nextId])
-                  setSelectedGrabPoint(null)
-                  patchProjectionMapping({ activeOutputId: nextId })
-                }}
-              >
-                {mappingDraft.outputs.map((o, i) => <option key={o.id} value={o.id}>{o.name || `Output ${i + 1}`}</option>)}
-              </OutputSelect>
-              <ProjectionSmallButton
-                type="button"
-                $active={false}
-                onClick={() => {
-                  patchProjectionMapping((cur) => {
-                    const nextIndex = cur.outputs.length + 1
-                    const output: ProjectionMappingOutput = {
-                      id: makeOutputId(),
-                      name: `Output ${nextIndex}`,
-                      enabled: true,
-                      sourceRect: { x: 0, y: 0, width: 1, height: 1 },
-                      corners: [
-                        { x: 0, y: 0 },
-                        { x: 1, y: 0 },
-                        { x: 1, y: 1 },
-                        { x: 0, y: 1 },
-                      ],
-                    }
-                    return {
-                      activeOutputId: output.id,
-                      outputs: [...cur.outputs, output],
-                    }
-                  })
-                }}
-              >
-                Add
-              </ProjectionSmallButton>
-              <ProjectionSmallButton type="button" $active={false} onClick={() => {
-                if (!activeOutput) return
-                const copy = { ...activeOutput, id: makeOutputId(), name: `${activeOutput.name} Copy`, corners: activeOutput.corners.map((c) => ({ x: clamp01(c.x + 0.04), y: clamp01(c.y + 0.04) })) as ProjectionMappingOutput['corners'] }
-                patchProjectionMapping((cur) => ({ activeOutputId: copy.id, outputs: [...cur.outputs, copy] }))
-              }}>Duplicate</ProjectionSmallButton>
-              <ProjectionSmallButton type="button" $active={false} onClick={() => {
-                if (!activeOutput) return
-                const split = split2x2(activeOutput)
-                patchProjectionMapping((cur) => {
-                  const index = cur.outputs.findIndex((o) => o.id === activeOutput.id)
-                  if (index < 0) return {}
-                  const outputs = [...cur.outputs]
-                  outputs.splice(index, 1, ...split)
-                  return { activeOutputId: split[0].id, outputs }
-                })
-              }}>Split 2x2</ProjectionSmallButton>
-              <ProjectionSmallButton type="button" $active={false} onClick={() => {
-                const selection =
-                  selectedOutputIds.length > 0
-                    ? selectedOutputIds
-                    : activeOutput
-                    ? [activeOutput.id]
-                    : []
-                if (selection.length <= 0) return
-                const canDelete = mappingDraft.outputs.length > selection.length
-                if (!canDelete) {
-                  postMappingMessage('At least one output is required')
-                  return
-                }
-                patchProjectionMapping((cur) => {
-                  const outputs = cur.outputs.filter((o) => !selection.includes(o.id))
-                  return { activeOutputId: outputs[0]?.id ?? null, outputs }
-                })
-                setSelectedOutputIds([])
-                setSelectedGrabPoint(null)
-                postMappingMessage(
-                  selection.length === 1
-                    ? 'Output deleted'
-                    : `${selection.length} outputs deleted`
-                )
-              }}>Delete</ProjectionSmallButton>
-              <ProjectionSmallButton type="button" $active={false} onClick={() => {
-                mappingClipboardRef.current = cloneProjectionMapping(mappingDraftRef.current)
-                postMappingMessage('Mapping copied')
-              }}>Copy</ProjectionSmallButton>
-              <ProjectionSmallButton type="button" $active={false} onClick={() => {
-                if (!mappingClipboardRef.current) { postMappingMessage('No copied mapping yet'); return }
-                patchProjectionMapping(cloneProjectionMapping(mappingClipboardRef.current))
-                postMappingMessage('Mapping pasted')
-              }}>Paste</ProjectionSmallButton>
-              <ProjectionSmallButton type="button" $active={false} onClick={() => {
-                dispatch(setAllVisualScenesProjectionMapping(sanitizeProjectionMapping(mappingDraftRef.current)))
-                postMappingMessage('Copied mapping to all visual scenes')
-              }}>Copy To All</ProjectionSmallButton>
-          </>
-        </TopLeftButtons>
-      ) : null}
 
       {!viewportOnly && mappingMessage.trim().length > 0 ? <MappingToast>{mappingMessage}</MappingToast> : null}
 
@@ -1763,6 +2213,23 @@ const MarqueeRect = styled.rect`
   stroke-dasharray: 0.7 0.45;
   pointer-events: none;
 `
+const EdgeHandle = styled.button`
+  position: absolute;
+  z-index: 4;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  margin-top: -6px;
+  border-radius: 2px;
+  border: 1px solid #ffe7a3;
+  background: #f0b429;
+  box-shadow: 0 0 0 1px #000000aa;
+  cursor: grab;
+  padding: 0;
+  &:active {
+    cursor: grabbing;
+  }
+`
 const CornerHandle = styled.button<{ $selected: boolean }>`
   position: absolute;
   z-index: 4;
@@ -1783,7 +2250,35 @@ const CornerHandle = styled.button<{ $selected: boolean }>`
     cursor: grabbing;
   }
 `
-const TopLeftButtons = styled.div`position: absolute; left: 1rem; top: 2.6rem; display: flex; align-items: center; gap: 0.35rem; z-index: 5; flex-wrap: wrap; max-width: calc(100% - 10rem);`
+const MappingRibbon = styled.div`
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.7rem;
+  padding: 0.35rem 0.5rem;
+  box-sizing: border-box;
+  background: #101826;
+  border-bottom: 1px solid #ffffff24;
+`
+const MappingRibbonGroup = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.28rem;
+  min-width: 0;
+`
+const MappingRibbonLabel = styled.span`
+  color: #9eb0c9;
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-right: 0.1rem;
+`
 const ProjectionSmallButton = styled.button<{ $active: boolean }>`border: 1px solid ${(props) => (props.$active ? '#67d4ff' : '#ffffff3a')}; background: ${(props) => (props.$active ? '#12394a' : '#0f1724cc')}; color: #dbe8ff; border-radius: 0.28rem; padding: 0.2rem 0.44rem; font-size: 0.68rem; cursor: pointer;`
 const OutputSelect = styled.select`border: 1px solid #ffffff3a; background: #0f1724cc; color: #dbe8ff; border-radius: 0.28rem; padding: 0.2rem 0.44rem; font-size: 0.68rem; max-width: 10rem;`
 const MappingToast = styled.div`position: absolute; left: 1rem; bottom: 0.9rem; z-index: 5; border: 1px solid #ffffff3f; background: #0f1726df; color: #e5eeff; border-radius: 0.3rem; padding: 0.2rem 0.45rem; font-size: 0.7rem; pointer-events: none;`
