@@ -1775,9 +1775,9 @@ export default function Visualizer({
                 <path d="M3 3h3M10 3h3M3 13h3M10 13h3M3 3v3M13 3v3M3 10v3M13 10v3" />
               </MappingRibbonTool>
             </MappingRibbonTools>
-            <MappingRibbonLabel>View</MappingRibbonLabel>
+            <MappingRibbonLabel data-mapping-caption="true">View</MappingRibbonLabel>
           </MappingRibbonGroup>
-          <MappingRibbonDivider aria-hidden="true" />
+          <MappingRibbonDivider aria-hidden="true" data-mapping-divider="true" />
           <MappingRibbonGroup data-mapping-group="surface">
             <MappingRibbonTools>
               <OutputSelect
@@ -1915,9 +1915,9 @@ export default function Visualizer({
                 <path d="M6.6 6.6h6.2v6.2H6.6z" />
               </MappingRibbonTool>
             </MappingRibbonTools>
-            <MappingRibbonLabel>Surface</MappingRibbonLabel>
+            <MappingRibbonLabel data-mapping-caption="true">Surface</MappingRibbonLabel>
           </MappingRibbonGroup>
-          <MappingRibbonDivider aria-hidden="true" />
+          <MappingRibbonDivider aria-hidden="true" data-mapping-divider="true" />
           <MappingRibbonGroup data-mapping-group="transform">
             <MappingRibbonTools>
               <MappingRibbonTool
@@ -2088,7 +2088,7 @@ export default function Visualizer({
                 <path d="M4.2 3.6v2.8H7" />
               </MappingRibbonTool>
             </MappingRibbonTools>
-            <MappingRibbonLabel>Transform</MappingRibbonLabel>
+            <MappingRibbonLabel data-mapping-caption="true">Transform</MappingRibbonLabel>
           </MappingRibbonGroup>
         </MappingRibbon>
       ) : null}
@@ -2343,7 +2343,7 @@ const MappingRibbon = styled.div`
   flex-wrap: wrap;
   align-items: stretch;
   gap: 0;
-  padding: 0.2rem 0.15rem 0.12rem;
+  padding: 0.16rem 0.18rem 0.1rem;
   box-sizing: border-box;
   background: #1a2230;
   border-bottom: 1px solid #0b1018;
@@ -2352,47 +2352,51 @@ const MappingRibbon = styled.div`
 const MappingRibbonGroup = styled.div`
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   justify-content: flex-start;
-  gap: 0.08rem;
+  gap: 0.06rem;
   min-width: 0;
-  padding: 0 0.28rem 0.08rem;
+  padding: 0 0.3rem 0.04rem;
 `
 const MappingRibbonTools = styled.div`
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   gap: 1px;
   min-width: 0;
+  min-height: 2.64rem;
 `
 const MappingRibbonDivider = styled.div`
   width: 1px;
   align-self: stretch;
-  margin: 0.15rem 0.08rem 0.2rem;
+  margin: 0.18rem 0.1rem 0.16rem;
   background: #3a465a;
   flex: 0 0 1px;
 `
 const MappingRibbonLabel = styled.span`
+  display: block;
+  height: 0.72rem;
   color: #8ea0b8;
   font-size: 0.58rem;
-  line-height: 1;
+  line-height: 0.72rem;
   letter-spacing: 0.06em;
+  text-align: center;
   text-transform: uppercase;
-  padding-top: 0.08rem;
 `
 const RibbonToolButton = styled.button<{ $active: boolean }>`
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  gap: 0.08rem;
-  min-width: 2.7rem;
-  max-width: 4.4rem;
+  box-sizing: border-box;
+  gap: 0.06rem;
+  width: 3.58rem;
+  height: 2.64rem;
   border: 1px solid ${(props) => (props.$active ? '#6aa7c8' : 'transparent')};
   border-radius: 1px;
   background: ${(props) => (props.$active ? '#24384a' : 'transparent')};
   color: #d7e2f2;
-  padding: 0.16rem 0.18rem 0.12rem;
+  padding: 0.14rem 0.08rem 0.08rem;
   cursor: pointer;
   &:hover {
     background: #243140;
@@ -2408,9 +2412,15 @@ const RibbonToolIcon = styled.span`
   justify-content: center;
   width: 16px;
   height: 16px;
+  flex: 0 0 16px;
   color: #d5e4f6;
 `
 const RibbonToolLabel = styled.span`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 1.22rem;
   font-size: 0.58rem;
   line-height: 1.05;
   text-align: center;
@@ -2418,7 +2428,9 @@ const RibbonToolLabel = styled.span`
 `
 const OutputSelect = styled.select`
   align-self: center;
-  height: 1.45rem;
+  box-sizing: border-box;
+  width: 6.5rem;
+  height: 2.64rem;
   max-width: 7.4rem;
   border: 1px solid #4a5870;
   border-radius: 1px;
