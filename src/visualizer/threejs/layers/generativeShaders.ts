@@ -147,6 +147,51 @@ Fx fxMul(Fx a, Fx b) {
   return r;
 }
 
+Fx fxSqr(Fx a) {
+  bool na = a.e.y >= 512.0;
+  if (na) a = fxNeg(a);
+  float A0 = a.d.x, A1 = a.d.y, A2 = a.d.z, A3 = a.d.w, A4 = a.e.x, A5 = a.e.y;
+  float m01 = A0 * A1;
+  float m02 = A0 * A2;
+  float m03 = A0 * A3;
+  float m04 = A0 * A4;
+  float m05 = A0 * A5;
+  float m12 = A1 * A2;
+  float m13 = A1 * A3;
+  float m14 = A1 * A4;
+  float m15 = A1 * A5;
+  float m23 = A2 * A3;
+  float m24 = A2 * A4;
+  float m25 = A2 * A5;
+  float m34 = A3 * A4;
+  float m35 = A3 * A5;
+  float m45 = A4 * A5;
+  float p0 = A0 * A0;
+  float p1 = m01 + m01;
+  float p2 = m02 + A1 * A1 + m02;
+  float p3 = m03 + m12 + m12 + m03;
+  float p4 = m04 + m13 + A2 * A2 + m13 + m04;
+  float p5 = m05 + m14 + m23 + m23 + m14 + m05;
+  float p6 = m15 + m24 + A3 * A3 + m24 + m15;
+  float p7 = m25 + m34 + m34 + m25;
+  float p8 = m35 + A4 * A4 + m35;
+  float p9 = m45 + m45;
+  float p10 = A5 * A5;
+  float c;
+  c = floor(p0 / 1024.0); p0 -= c * 1024.0; p1 += c;
+  c = floor(p1 / 1024.0); p1 -= c * 1024.0; p2 += c;
+  c = floor(p2 / 1024.0); p2 -= c * 1024.0; p3 += c;
+  c = floor(p3 / 1024.0); p3 -= c * 1024.0; p4 += c;
+  c = floor(p4 / 1024.0); p4 -= c * 1024.0; p5 += c;
+  c = floor(p5 / 1024.0); p5 -= c * 1024.0; p6 += c;
+  c = floor(p6 / 1024.0); p6 -= c * 1024.0; p7 += c;
+  c = floor(p7 / 1024.0); p7 -= c * 1024.0; p8 += c;
+  c = floor(p8 / 1024.0); p8 -= c * 1024.0; p9 += c;
+  c = floor(p9 / 1024.0); p9 -= c * 1024.0; p10 += c;
+  c = floor(p10 / 1024.0); p10 -= c * 1024.0;
+  return Fx(vec4(p5, p6, p7, p8), vec2(p9, p10));
+}
+
 Fx fxSmall(float x) {
   float n = round(x * 1125899906842624.0);
   float s = n < 0.0 ? -1.0 : 1.0;
@@ -174,8 +219,8 @@ float escape(vec2 dc, float maxIter) {
   Fx ci = fxAdd(Fx(vec4(528.0, 422.0, 496.0, 854.0), vec2(169.0, 0.0)), fxSmall(dc.y));
   for (int i = 0; i < 320; i++) {
     if (float(i) >= maxIter) return maxIter;
-    Fx zr2 = fxMul(zr, zr);
-    Fx zi2 = fxMul(zi, zi);
+    Fx zr2 = fxSqr(zr);
+    Fx zi2 = fxSqr(zi);
     Fx zri = fxMul(zr, zi);
     zr = fxAdd(fxAdd(zr2, fxNeg(zi2)), cr);
     zi = fxAdd(fxAdd(zri, zri), ci);
