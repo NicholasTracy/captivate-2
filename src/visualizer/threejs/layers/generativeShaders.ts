@@ -68,6 +68,11 @@ precision highp float;
 varying vec2 vUv;
 ${COMMON_UNIFORMS}
 uniform float uTravel;
+uniform float uAudioLevel;
+uniform float uAudioBass;
+uniform float uAudioMid;
+uniform float uAudioHigh;
+uniform float uAudioEnergy;
 ${HSL}
 
 // 60-bit fixed point, 10 bits per limb, binary point at 2^-50.
@@ -167,19 +172,19 @@ float escape(vec2 dc, float maxIter) {
   Fx zi = Fx(vec4(0.0), vec2(0.0));
   Fx cr = fxAdd(Fx(vec4(827.0, 797.0, 393.0, 700.0), vec2(218.0, 1023.0)), fxSmall(dc.x));
   Fx ci = fxAdd(Fx(vec4(528.0, 422.0, 496.0, 854.0), vec2(169.0, 0.0)), fxSmall(dc.y));
-  int i = 0;
-  while (i < 320) {
+  for (int i = 0; i < 320; i++) {
     if (float(i) >= maxIter) return maxIter;
     Fx zr2 = fxMul(zr, zr);
     Fx zi2 = fxMul(zi, zi);
     Fx zri = fxMul(zr, zi);
     zr = fxAdd(fxAdd(zr2, fxNeg(zi2)), cr);
     zi = fxAdd(fxAdd(zri, zri), ci);
-    float mag = fxMag(zr) * fxMag(zr) + fxMag(zi) * fxMag(zi);
+    float magR = fxMag(zr);
+    float magI = fxMag(zi);
+    float mag = magR * magR + magI * magI;
     if (mag > 256.0) {
       return float(i) + 1.0 - log2(log2(max(mag, 1.01)));
     }
-    i++;
   }
   return maxIter;
 }
@@ -189,12 +194,15 @@ vec3 arms(float it, float maxIter, float depth) {
     return hsl2rgb(uHue, 0.7, 0.015);
   }
   float t = it - depth;
-  float stripes = t * mix(0.16, 0.42, uVariety);
+  float stripes = t * mix(0.16, 0.42, uVariety) + uAudioBass * 0.62 + uAudioMid * 0.18;
   float f = fract(stripes);
   float edge = smoothstep(0.0, 0.07, f) * smoothstep(0.4, 0.1, f);
   float body = pow(clamp(sin(stripes * 3.14159265), 0.0, 1.0), 1.35);
-  float hue = fract(uHue + t * 0.015);
+  float hue = fract(uHue + t * 0.015 + uAudioMid * 0.11 + uAudioHigh * 0.045);
   float light = 0.02 + body * 0.36 + edge * 0.6 + uBeat * 0.04;
+  light += uAudioLevel * 0.18 + uAudioEnergy * 0.12 + uBeat * uAudioBass * 0.16;
+  light += body * uAudioBass * 0.2 + edge * uAudioHigh * 0.34;
+  light = clamp(light, 0.0, 0.92);
   return hsl2rgb(hue, 0.9, light);
 }
 
@@ -210,11 +218,12 @@ void main() {
   vec2 d = p + vec2(-5.2357392e-10, -6.9549389e-11);
   float cs = cos(ang);
   float sn = sin(ang);
-  vec2 o = vec2(cs * d.x - sn * d.y, sn * d.x + cs * d.y) * shrink;
+  float audioPulse = 1.0 + uAudioBass * 0.08 + uBeat * uAudioLevel * 0.06 + uAudioEnergy * 0.035;
+  vec2 o = vec2(cs * d.x - sn * d.y, sn * d.x + cs * d.y) * shrink / audioPulse;
   float maxIter = mix(190.0, 260.0, uDensity);
   float it = escape(o, maxIter);
   vec3 rgb = it >= maxIter - 0.5
-    ? hsl2rgb(uHue, 0.7, 0.015)
+    ? hsl2rgb(uHue, 0.7, 0.015 + uAudioBass * 0.05 + uBeat * uAudioEnergy * 0.04)
     : arms(it - phase * 3.0, maxIter + 8.0, 0.0);
   gl_FragColor = vec4(rgb, uMix);
 }
@@ -1026,7 +1035,16 @@ export function createGenerativeMaterial(
   return new THREE.ShaderMaterial({
     uniforms: {
       ...plateUniforms(),
-      ...(generator === 'fractal' ? { uTravel: { value: 0 } } : {}),
+      ...(generator === 'fractal'
+        ? {
+            uTravel: { value: 0 },
+            uAudioLevel: { value: 0 },
+            uAudioBass: { value: 0 },
+            uAudioMid: { value: 0 },
+            uAudioHigh: { value: 0 },
+            uAudioEnergy: { value: 0 },
+          }
+        : {}),
       ...(generator === 'fluid'
         ? {
             uWater: { value: new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1) },
@@ -1061,6 +1079,11 @@ export function syncGenerativeMaterial(
     beat: number
     mix: number
     travel?: number
+    audioLevel?: number
+    audioBass?: number
+    audioMid?: number
+    audioHigh?: number
+    audioEnergy?: number
   }
 ) {
   const uniforms = material.uniforms
@@ -1075,6 +1098,11 @@ export function syncGenerativeMaterial(
   if (uniforms.uTravel && values.travel !== undefined) {
     uniforms.uTravel.value = values.travel
   }
+  if (uniforms.uAudioLevel) uniforms.uAudioLevel.value = values.audioLevel ?? 0
+  if (uniforms.uAudioBass) uniforms.uAudioBass.value = values.audioBass ?? 0
+  if (uniforms.uAudioMid) uniforms.uAudioMid.value = values.audioMid ?? 0
+  if (uniforms.uAudioHigh) uniforms.uAudioHigh.value = values.audioHigh ?? 0
+  if (uniforms.uAudioEnergy) uniforms.uAudioEnergy.value = values.audioEnergy ?? 0
 }
 
 export function writeParticleUniforms(

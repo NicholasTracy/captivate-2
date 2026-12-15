@@ -1637,6 +1637,10 @@ export default class BuiltinVisualizer extends LayerBase {
           beatPulse: reactivePulse,
           speed,
           audio: runtimeAudioInput,
+          audioReactionOff:
+            this.config.effects.some((effect) => effect.type === 'audioReact') &&
+            audioReact <= 0,
+          audioReact,
         })
 
         this.runCustomGeneratorModule(runtimeLayer, {
@@ -5304,6 +5308,71 @@ function updateShapeField(
   mesh.instanceMatrix.needsUpdate = true
 }
 
+function bandAverage(spectrum: number[], start: number, end: number) {
+  if (spectrum.length === 0) return 0
+  const from = Math.max(0, Math.floor(start * spectrum.length))
+  const to = Math.max(from + 1, Math.min(spectrum.length, Math.ceil(end * spectrum.length)))
+  let sum = 0
+  for (let i = from; i < to; i++) {
+    sum += clamp01(spectrum[i] ?? 0, 0)
+  }
+  return sum / (to - from)
+}
+
+function followFractalAudio(
+  runtimeLayer: RuntimeLayer,
+  input: {
+    audio: UpdateResource['audio']
+    beatPulse: number
+    audioReactionOff?: boolean
+    audioReact?: number
+  }
+) {
+  const audio = input.audio
+  const spectrum = Array.isArray(audio.spectrum) ? audio.spectrum : []
+  const level = clamp01(audio.inputLevel, 0)
+  const energy = clamp01(audio.energyLevel, 0)
+  const beat = clamp01(audio.beatPulse, 0)
+  let peak = 0
+  for (let i = 0; i < spectrum.length; i++) {
+    peak = Math.max(peak, clamp01(spectrum[i] ?? 0, 0))
+  }
+  const silent =
+    !audio.enabled ||
+    input.audioReactionOff === true ||
+    (level < 0.03 && energy < 0.035 && beat < 0.04 && peak < 0.08)
+  const react = silent
+    ? 0
+    : 0.85 + clamp01(input.audioReact ?? 0, 0) * 0.7
+  const aboveFloor = (value: number) => Math.max(0, value - 0.035)
+  const targets = silent
+    ? { level: 0, bass: 0, mid: 0, high: 0, energy: 0, beat: 0 }
+    : {
+        level: clamp01(aboveFloor(level) * react * 1.55, 0),
+        bass: clamp01(aboveFloor(bandAverage(spectrum, 0, 0.12)) * react * 2.1, 0),
+        mid: clamp01(aboveFloor(bandAverage(spectrum, 0.12, 0.45)) * react * 2.1, 0),
+        high: clamp01(aboveFloor(bandAverage(spectrum, 0.45, 0.9)) * react * 2.2, 0),
+        energy: clamp01(aboveFloor(energy) * react * 1.45, 0),
+        beat: clamp01(Math.max(beat, input.beatPulse) * react, 0),
+      }
+  const follow = (key: string, target: number) => {
+    const previous = Number(runtimeLayer.scratch[key] ?? 0)
+    const rate = target > previous ? 0.58 : 0.24
+    let next = previous + (target - previous) * rate
+    if (target === 0 && next < 0.004) next = 0
+    runtimeLayer.scratch[key] = next
+    return next
+  }
+  return {
+    level: follow('fractalAudioLevel', targets.level),
+    bass: follow('fractalAudioBass', targets.bass),
+    mid: follow('fractalAudioMid', targets.mid),
+    high: follow('fractalAudioHigh', targets.high),
+    energy: follow('fractalAudioEnergy', targets.energy),
+    beat: follow('fractalAudioBeat', targets.beat),
+  }
+}
+
 function updateLayerGeneratorBehavior(
   runtimeLayer: RuntimeLayer,
   input: {
@@ -5313,6 +5382,8 @@ function updateLayerGeneratorBehavior(
     beatPulse: number
     speed: number
     audio: UpdateResource['audio']
+    audioReactionOff?: boolean
+    audioReact?: number
   }
 ) {
   const { generator } = runtimeLayer
@@ -5326,8 +5397,19 @@ function updateLayerGeneratorBehavior(
     ) as THREE.ShaderMaterial | undefined
     if (material) {
       let travel: number | undefined
+      let fractalAudio = {
+        level: 0,
+        bass: 0,
+        mid: 0,
+        high: 0,
+        energy: 0,
+        beat: 0,
+      }
       if (generator === 'fractal') {
-        const rate = 0.04 + input.speed * 0.12
+        fractalAudio = followFractalAudio(runtimeLayer, input)
+        const rate =
+          (0.04 + input.speed * 0.12) *
+          (1 + fractalAudio.beat * 0.75 + fractalAudio.bass * 0.4)
         const step = Math.min(0.1, Math.max(0, input.dtSec)) * rate
         const cycle = 3.294145233480032
         let next = Number(runtimeLayer.scratch.fractalTravel ?? 0) + step
@@ -5346,6 +5428,11 @@ function updateLayerGeneratorBehavior(
         beat: input.beatPulse,
         mix: material.uniforms.uMix?.value ?? layer.mix,
         travel,
+        audioLevel: fractalAudio.level,
+        audioBass: fractalAudio.bass,
+        audioMid: fractalAudio.mid,
+        audioHigh: fractalAudio.high,
+        audioEnergy: fractalAudio.energy,
       })
       if (generator === 'fluid') {
         let water = runtimeLayer.scratch.waterSim as WaterSim | undefined
