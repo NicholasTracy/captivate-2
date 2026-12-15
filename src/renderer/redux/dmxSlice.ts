@@ -817,13 +817,23 @@ export const dmxSlice = createSlice({
       { payload }: PayloadAction<SetFixtureWindowPayload>
     ) => {
       const window = state.universe[payload.index].window
-      if (window.x && payload.x !== undefined) {
+      // Ensure axes exist when writing positions (gizmo / 3D placement SoT).
+      if (payload.x !== undefined) {
+        if (!window.x) {
+          window.x = { pos: defaultFixtureAxisPos('x'), width: 0 }
+        }
         window.x.pos = clampNormalized(payload.x)
       }
-      if (window.y && payload.y !== undefined) {
+      if (payload.y !== undefined) {
+        if (!window.y) {
+          window.y = { pos: defaultFixtureAxisPos('y'), width: 0 }
+        }
         window.y.pos = clampNormalized(payload.y)
       }
-      if (window.z && payload.z !== undefined) {
+      if (payload.z !== undefined) {
+        if (!window.z) {
+          window.z = { pos: defaultFixtureAxisPos('z'), width: 0 }
+        }
         window.z.pos = clampNormalized(payload.z)
       }
       if (window.x && payload.xWidth !== undefined) {

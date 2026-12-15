@@ -183,9 +183,10 @@ export function buildMoverPreviewRows(
 
 export function mapRowsToPreviewFixtures(
   rows: LightingPreviewFixtureRow[],
-  options?: { fxtrDepthOn?: boolean }
+  _options?: { fxtrDepthOn?: boolean }
 ): MoverPreviewFixture[] {
-  const depthEnabled = options?.fxtrDepthOn !== false
+  // Always read location-mapping Z for 3D root placement. fxtrDepthOn only
+  // gates the 2D pad UI elsewhere — not Lighting 3D fixture positions.
   return rows.map((row) => {
     let panCoarseChannel: number | undefined
     let panFineChannel: number | undefined
@@ -396,9 +397,7 @@ export function mapRowsToPreviewFixtures(
               ? 0.5
               : subFixtureIndex / fallbackDenominator),
           relativeY: effectiveRelative?.y?.pos ?? 0.5,
-          relativeZ: depthEnabled
-            ? effectiveRelative?.z?.pos ?? 1
-            : 1,
+          relativeZ: effectiveRelative?.z?.pos ?? 1,
           colorChannels: subColorChannels,
           colorMapChannels: subColorMapChannels,
           masterChannels: subMasterChannels,
@@ -435,7 +434,7 @@ export function mapRowsToPreviewFixtures(
       groupName: `${row.groupName} (${row.moverMountOrientation === 'inverted' ? 'Hung' : 'Upright'})`,
       xPos: row.fixture.window?.x?.pos ?? 0.5,
       yPos: row.fixture.window?.y?.pos ?? 0.5,
-      zPos: depthEnabled ? row.fixture.window?.z?.pos ?? 1 : 1,
+      zPos: row.fixture.window?.z?.pos ?? 1,
       rotation: {
         x: Number.isFinite(fixtureRotation?.x) ? Number(fixtureRotation?.x) : 0,
         y: Number.isFinite(fixtureRotation?.y) ? Number(fixtureRotation?.y) : 0,

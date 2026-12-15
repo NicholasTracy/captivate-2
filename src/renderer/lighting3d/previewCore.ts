@@ -2491,6 +2491,20 @@ export function applyLiveValuesToPreviewTargets(
       groupColorByFixtureId.get(target.fixtureId) ??
       colorForGroup(fixture.groupName)
 
+    const fixtureWorld = fixtureWorldFromUniversePosition(
+      fixture.xPos,
+      fixture.yPos,
+      fixture.zPos,
+      floorSpec,
+      stageHeight
+    )
+    target.fixtureX = fixtureWorld.worldX
+    target.fixtureY = fixtureWorld.worldY
+    target.fixtureZ = fixtureWorld.worldZ
+    target.rotation.x = fixture.rotation.x
+    target.rotation.y = fixture.rotation.y
+    target.rotation.z = fixture.rotation.z
+
     if (target.isLedFixture) {
       const ledParams = resolveSplitParamsForFixture(
         fixture.groups,
@@ -2533,13 +2547,6 @@ export function applyLiveValuesToPreviewTargets(
       fixture.fixtureTypeName
     )
     const splitParams = splitParamsList[0] ?? fallbackParams
-    const fixtureWorld = fixtureWorldFromUniversePosition(
-      fixture.xPos,
-      fixture.yPos,
-      fixture.zPos,
-      floorSpec,
-      stageHeight
-    )
 
     if (target.isMoverModel) {
       const liveAxis = readLiveAxisValues(fixture, dmxOutByUniverse)

@@ -88,6 +88,7 @@ import {
   fixtureBodyCenterInRoot,
   fixturePlacementContextFromTarget,
   fixtureUniversePositionFromWorld,
+  fixtureWorldFromUniversePosition,
   fixtureVisualSignature,
   focusWidthScale,
   goboTextureForIndex,
@@ -146,19 +147,14 @@ export default function Lighting3DPage({
   const activeFixture = useDmxSelector((state) => state.activeFixture)
   const stage = useDmxSelector((state) => state.stage)
   const lighting3d = useDmxSelector((state) => state.lighting3d)
-  const fxtrDepthOn = useTypedSelector(
-    (state) => state.gui.fxtrDepthOn
-  )
   const dispatch = useDispatch()
 
   const previewFixtures = useMemo(() => {
     return [
-      ...mapRowsToPreviewFixtures(fixtureRows, {
-        fxtrDepthOn,
-      }),
+      ...mapRowsToPreviewFixtures(fixtureRows),
       ...ledPreviewFixtures,
     ]
-  }, [fixtureRows, ledPreviewFixtures, fxtrDepthOn])
+  }, [fixtureRows, ledPreviewFixtures])
   const activeFixtureId = useMemo(() => {
     if (activeFixture === null) {
       if (activeLedFixture === null) {
@@ -1314,11 +1310,11 @@ function Lighting3DViewport({
       return clamp01(roundToStep(value, normalizedStep))
     }
 
+    // Always persist X/Y/Z from the gizmo into fixture location mapping.
+    // fxtrDepthOn only gates the 2D pad UI — 3D placement uses window.z as SoT.
     const nextX = snapNormalized(normalized.x, stage.widthFt)
     const nextY = snapNormalized(normalized.y, stage.heightFt)
-    const nextZ = fxtrDepthOn
-      ? snapNormalized(normalized.z, stage.depthFt)
-      : fixture.zPos
+    const nextZ = snapNormalized(normalized.z, stage.depthFt)
 
     const nextRotX = normalizeRotationDeg(
       THREE.MathUtils.radToDeg(visual.root.rotation.x)
@@ -1329,6 +1325,36 @@ function Lighting3DViewport({
     const nextRotZ = normalizeRotationDeg(
       THREE.MathUtils.radToDeg(visual.root.rotation.z)
     )
+
+    // Keep preview targets in sync immediately so the next sync pass does not
+    // snap the visual back to a stale pre-drag position before Redux re-renders.
+    const worldSnapped = fixtureWorldFromUniversePosition(
+      nextX,
+      nextY,
+      nextZ,
+      floorSpec,
+      stageHeight
+    )
+    target.fixtureX = worldSnapped.worldX
+    target.fixtureY = worldSnapped.worldY
+    target.fixtureZ = worldSnapped.worldZ
+    if (!fixture.isMover) {
+      target.rotation.x = nextRotX
+      target.rotation.y = nextRotY
+      target.rotation.z = nextRotZ
+    }
+    visual.root.position.set(
+      worldSnapped.worldX,
+      worldSnapped.worldY,
+      worldSnapped.worldZ
+    )
+    if (!fixture.isMover) {
+      visual.root.rotation.set(
+        THREE.MathUtils.degToRad(nextRotX),
+        THREE.MathUtils.degToRad(nextRotY),
+        THREE.MathUtils.degToRad(nextRotZ)
+      )
+    }
 
     if (
       Math.abs(nextX - fixture.xPos) > 0.0001 ||
@@ -1384,7 +1410,6 @@ function Lighting3DViewport({
     stage.unit,
     stage.widthFt,
     stageHeight,
-    fxtrDepthOn,
   ])
 
   useEffect(() => {
