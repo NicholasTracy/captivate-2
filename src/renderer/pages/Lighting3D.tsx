@@ -98,8 +98,6 @@ import {
   isFiniteVector3,
   LED_AGGREGATE_FOG_GAIN,
   LED_AGGREGATE_LIGHT_GAIN,
-  EMITTER_EMISSIVE_GAIN,
-  LED_EMISSIVE_GAIN,
   lerp,
   LIGHTING3D_PERF_HUD_STORAGE_KEY,
   LIGHTING3D_WARMUP_MIN_MS,
@@ -115,8 +113,10 @@ import {
   PREVIEW_ESSENTIALS_MODE,
   PREVIEW_SYNC_MIN_INTERVAL_MS,
   suppressFixtureSecondaryVisuals,
+  syncPreviewEmitterLights,
   updateEmitterBeam,
   updateEmitterGlow,
+  luminousEmitterColor,
   readPersistedCameraState,
   releaseLighting3DGlobalTextureCaches,
   ROOM_HEIGHT,
@@ -1785,18 +1785,18 @@ function Lighting3DViewport({
     window.addEventListener('keydown', keyDown)
     window.addEventListener('keyup', keyUp)
 
-    const ambient = new THREE.AmbientLight('#eef1f8', 0.18)
+    const ambient = new THREE.AmbientLight('#eef1f8', 0.1)
     scene.add(ambient)
 
-    const hemi = new THREE.HemisphereLight('#c8d4f5', '#1e222c', 0.26)
+    const hemi = new THREE.HemisphereLight('#c8d4f5', '#1e222c', 0.14)
     hemi.position.set(0, 12, 0)
     scene.add(hemi)
 
-    const keyLight = new THREE.DirectionalLight('#ffffff', 0.3)
+    const keyLight = new THREE.DirectionalLight('#ffffff', 0.16)
     keyLight.position.set(6, 10, 4)
     scene.add(keyLight)
 
-    const fillLight = new THREE.DirectionalLight('#e2e9f7', 0.2)
+    const fillLight = new THREE.DirectionalLight('#e2e9f7', 0.1)
     fillLight.position.set(-6, 5, -7)
     scene.add(fillLight)
 
@@ -2739,9 +2739,10 @@ function Lighting3DViewport({
         visual.root.traverse((object) => {
           if (object instanceof THREE.Mesh) {
             object.castShadow =
-              !PREVIEW_ESSENTIALS_MODE &&
               !webgl1FallbackRef.current &&
-              !emitterMeshes.has(object)
+              !emitterMeshes.has(object) &&
+              (object.userData as { emitterBeam?: boolean; emitterGlow?: boolean }).emitterBeam !== true &&
+              (object.userData as { emitterGlow?: boolean }).emitterGlow !== true
             object.receiveShadow = !webgl1FallbackRef.current
           }
         })
@@ -2853,6 +2854,7 @@ function Lighting3DViewport({
         const surfaceSplat = fixtureVisual.surfaceSplats[emitterIndex]
 
         const material = emitterMesh.material as THREE.MeshStandardMaterial
+        const emitterDisplayColor = luminousEmitterColor(emitterTarget.color)
         const emitterIntensity = resolveEmitterIntensity(emitterTarget.intensity)
         const outputActive = isEmitterOutputActive(
           emitterIntensity,
@@ -2865,18 +2867,20 @@ function Lighting3DViewport({
         const visualIntensity = target.isLedFixture
           ? Math.pow(emitterIntensity, 0.58)
           : Math.pow(emitterIntensity, 0.72)
-        material.color.copy(emitterTarget.color)
+        material.color.copy(emitterDisplayColor)
         if (!outputActive) {
           material.color.multiplyScalar(0.06)
           material.emissive.setRGB(0, 0, 0)
           material.emissiveIntensity = 0
         } else {
-          const lensBrightness = clamp(visualIntensity * 0.72 + 0.05, 0.05, 1)
-          material.color.multiplyScalar(lensBrightness)
-          material.emissive.copy(emitterTarget.color)
+          const lensBrightness = clamp(0.62 + visualIntensity * 0.38, 0.62, 1)
+          material.color.copy(emitterDisplayColor).multiplyScalar(lensBrightness)
+          material.emissive.copy(emitterDisplayColor).multiplyScalar(
+            0.35 + visualIntensity * 0.65
+          )
           material.emissiveIntensity = target.isLedFixture
-            ? visualIntensity * LED_EMISSIVE_GAIN
-            : lensBrightness * EMITTER_EMISSIVE_GAIN
+            ? visualIntensity * 2.4
+            : 1.05
         }
         if (target.modelKind === 'atmosphericFxtr') {
           emitterMesh.visible = outputActive
@@ -2906,18 +2910,20 @@ function Lighting3DViewport({
             glowShell !== undefined &&
             glowShell.material instanceof THREE.MeshBasicMaterial
           ) {
-            glowShell.material.color.copy(emitterTarget.color)
+            glowShell.material.color.copy(emitterDisplayColor)
             glowShell.material.opacity = outputActive
-              ? clamp(0.2 + Math.pow(visualIntensity, 0.68) * 0.62, 0, 0.9)
+              ? clamp(visualIntensity * 0.7, 0, 0.7)
               : 0
-            glowShell.visible = outputActive && emitterIntensity > 0.02
+            glowShell.material.depthTest = false
+            glowShell.visible = outputActive && emitterIntensity > 0.08
+            glowShell.scale.setScalar(1.6 + visualIntensity * 1.4)
           }
           if (beamMesh !== undefined) {
             updateEmitterBeam({
               beamMesh,
               emitterMesh,
               target,
-              color: emitterTarget.color,
+              color: emitterDisplayColor,
               intensity: emitterIntensity,
               outputActive,
               surfaceSpec: surfaceSpecRef.current,
@@ -2971,7 +2977,7 @@ function Lighting3DViewport({
 
         updateEmitterGlow(
           emitterMesh,
-          emitterTarget.color,
+          emitterDisplayColor,
           visualIntensity,
           outputActive
         )
@@ -2983,7 +2989,7 @@ function Lighting3DViewport({
               beamMesh,
               emitterMesh,
               target,
-              color: emitterTarget.color,
+              color: emitterDisplayColor,
               intensity: emitterIntensity,
               outputActive,
               surfaceSpec: surfaceSpecRef.current,
@@ -2994,7 +3000,7 @@ function Lighting3DViewport({
 
         updateEmitterGlow(
           emitterMesh,
-          emitterTarget.color,
+          emitterDisplayColor,
           visualIntensity,
           outputActive
         )
@@ -3101,15 +3107,11 @@ function Lighting3DViewport({
                 localBeamDirection
               )
               beamMesh.scale.set(beamRadius, beamRadius, coneLength)
-              beamMaterial.color.copy(emitterTarget.color)
-              const beamStrength =
-                Math.pow(emitterIntensity, target.modelKind === 'moverSpot' ? 1.1 : 0.95) *
-                beamHazeMix
+              beamMaterial.color.copy(emitterDisplayColor)
               beamMaterial.opacity = clamp(
-                beamStrength *
-                  (target.modelKind === 'moverSpot' ? 0.92 : 0.8),
+                Math.pow(emitterIntensity, 0.75) * 0.28,
                 0,
-                0.74
+                0.24
               )
               beamMesh.visible = beamMaterial.opacity > 0.012
             }
@@ -3421,6 +3423,21 @@ function Lighting3DViewport({
           emitters: fixtureVisual.emitters,
           surfaceSpec: surfaceSpecRef.current,
           hazeAmount: 0,
+          previewLightingSuppressed,
+          resolveEmitterIntensity,
+        })
+      }
+
+      if (PREVIEW_ESSENTIALS_MODE) {
+        const roots: THREE.Object3D[] = []
+        visuals.forEach((item) => {
+          roots.push(item.root)
+        })
+        syncPreviewEmitterLights({
+          visual: fixtureVisual,
+          target,
+          roots,
+          surfaceSpec: surfaceSpecRef.current,
           previewLightingSuppressed,
           resolveEmitterIntensity,
         })

@@ -59,6 +59,7 @@ export interface FixtureVisual {
   emitterLights: Array<THREE.Light | undefined>
   emitterLightTargets: Array<THREE.Object3D | undefined>
   emitterFillRects: Array<THREE.RectAreaLight | undefined>
+  spillLight?: THREE.PointLight
   atmosphereJets: Array<THREE.Points | undefined>
   surfaceSplats: Array<THREE.Mesh | undefined>
   ledAggregateLight?: THREE.SpotLight
@@ -186,7 +187,7 @@ export const PREVIEW_ESSENTIALS_MODE = true
 export const ENABLE_BEAM_CONE_MESHES = true
 export const ENABLE_RECT_AREA_FILL_LIGHTS = !PREVIEW_ESSENTIALS_MODE
 /** Emissive gain for DMX emitter lenses (toneMapped: false on material). */
-export const EMITTER_EMISSIVE_GAIN = 3.4
+export const EMITTER_EMISSIVE_GAIN = 2.6
 export const ENABLE_LED_PIXEL_LIGHTS = false
 export const ENABLE_LED_AGGREGATE_LIGHT = !PREVIEW_ESSENTIALS_MODE
 export const ENABLE_SURFACE_SPLATS = false
@@ -529,11 +530,10 @@ export function createLightingRenderer(heavyScene: boolean): LightingRendererIni
 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxPixelRatio))
   renderer.localClippingEnabled = false
-  renderer.shadowMap.enabled = !webgl1Fallback && !effectiveHeavy
-  renderer.shadowMap.type =
-    webgl1Fallback || effectiveHeavy
-      ? THREE.BasicShadowMap
-      : THREE.PCFSoftShadowMap
+  renderer.shadowMap.enabled = !webgl1Fallback
+  renderer.shadowMap.type = webgl1Fallback
+    ? THREE.BasicShadowMap
+    : THREE.PCFShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.0
   renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -2823,6 +2823,7 @@ const _groupedBeamScratch = {
   quat: new THREE.Quaternion(),
   color: new THREE.Color(),
 }
+const _groupedBeamHue = new THREE.Color()
 
 export function syncGroupedBeamCones(options: {
   groups: BeamConeGroupVisual[]
@@ -2897,9 +2898,10 @@ export function syncGroupedBeamCones(options: {
       activeCount += 1
       maxIntensity = Math.max(maxIntensity, emitterIntensity)
       blendWeight += emitterIntensity
-      scratch.color.r += emitterTarget.color.r * emitterIntensity
-      scratch.color.g += emitterTarget.color.g * emitterIntensity
-      scratch.color.b += emitterTarget.color.b * emitterIntensity
+      const hue = luminousEmitterColor(emitterTarget.color, _groupedBeamHue)
+      scratch.color.r += hue.r * emitterIntensity
+      scratch.color.g += hue.g * emitterIntensity
+      scratch.color.b += hue.b * emitterIntensity
       scratch.center.addScaledVector(emitterMesh.position, emitterIntensity)
     }
 
@@ -2967,18 +2969,24 @@ export function syncGroupedBeamCones(options: {
     beamMesh.quaternion.setFromUnitVectors(LOCAL_AXIS_Z, localBeamDirection)
     beamMesh.scale.set(scaleX, scaleY, coneLength)
     beamMaterial.color.copy(scratch.color)
-    const beamStrength =
-      Math.pow(maxIntensity, target.modelKind === 'moverSpot' ? 1.05 : 0.9) *
-      hazeMix
-    beamMaterial.opacity = clamp(
-      beamStrength * (target.modelKind === 'moverSpot' ? 0.92 : 0.8),
-      0,
-      0.74
-    )
-    beamMesh.visible = maxIntensity > 0.02 && beamMaterial.opacity > 0.012
+    const beamStrength = Math.pow(maxIntensity, 0.7) * hazeMix
+    beamMaterial.opacity = clamp(beamStrength * 0.42, 0, 0.36)
+    beamMesh.visible = maxIntensity > 0.06 && beamMaterial.opacity > 0.02
     beamMesh.userData.emitterBeam = true
     beamMesh.userData.beamIntensity = maxIntensity
   }
+}
+
+export function luminousEmitterColor(
+  color: THREE.Color,
+  target = new THREE.Color()
+): THREE.Color {
+  target.copy(color)
+  const peak = Math.max(color.r, color.g, color.b)
+  if (peak > 0.001) {
+    target.multiplyScalar(1 / peak)
+  }
+  return target
 }
 
 export function updateEmitterGlow(
@@ -2997,10 +3005,10 @@ export function updateEmitterGlow(
   }
   glow.material.color.copy(color)
   glow.material.opacity = outputActive
-    ? clamp(0.16 + intensity * 0.7, 0, 0.88)
+    ? clamp(intensity * 0.55, 0, 0.55)
     : 0
-  glow.visible = outputActive && intensity > 0.02
-  const scale = 1.35 + clamp(intensity, 0, 1) * 1.7
+  glow.visible = outputActive && intensity > 0.08
+  const scale = 1.35 + clamp(intensity, 0, 1) * 1.05
   glow.scale.setScalar(scale)
 }
 
@@ -3017,7 +3025,7 @@ export function updateEmitterBeam(options: {
     options
   const material = beamMesh.material as THREE.MeshBasicMaterial
   beamMesh.userData.emitterBeam = true
-  if (!outputActive || intensity <= 0.02) {
+  if (!outputActive || intensity <= 0.06) {
     material.opacity = 0
     beamMesh.visible = false
     beamMesh.scale.set(0, 0, 0)
@@ -3057,15 +3065,253 @@ export function updateEmitterBeam(options: {
   beamMesh.quaternion.setFromUnitVectors(LOCAL_AXIS_Z, localBeamDirection)
   beamMesh.scale.set(beamRadius, beamRadius, coneLength)
   material.color.copy(color)
-  material.opacity = clamp(
-    Math.pow(intensity, 0.85) *
-      (target.modelKind === 'moverSpot' ? 0.78 : 0.7),
-    0,
-    0.74
-  )
+  material.opacity = clamp(Math.pow(intensity, 0.75) * 0.28, 0, 0.24)
   beamMesh.visible = material.opacity > 0.012
   beamMesh.userData.beamIntensity = intensity
   beamMesh.userData.beamColor = `#${color.getHexString()}`
+}
+
+const _previewOccluderRay = new THREE.Raycaster()
+const _previewLightWorld = new THREE.Vector3()
+const _previewLightDir = new THREE.Vector3()
+
+export function nearestFixtureOccluderDistance(
+  origin: THREE.Vector3,
+  direction: THREE.Vector3,
+  roots: THREE.Object3D[],
+  ignoreRoot: THREE.Object3D,
+  maxDistance: number
+): number | undefined {
+  _previewOccluderRay.set(origin, direction)
+  _previewOccluderRay.near = 0.03
+  _previewOccluderRay.far = Math.max(0.05, maxDistance)
+  let best: number | undefined
+  for (const root of roots) {
+    if (root === ignoreRoot || root.visible === false) {
+      continue
+    }
+    const hits = _previewOccluderRay.intersectObject(root, true)
+    for (const hit of hits) {
+      const object = hit.object
+      if (!(object instanceof THREE.Mesh) || object.visible === false) {
+        continue
+      }
+      const flags = object.userData as {
+        emitterBeam?: boolean
+        emitterGlow?: boolean
+        ledGlow?: boolean
+      }
+      if (flags.emitterBeam === true || flags.emitterGlow === true || flags.ledGlow === true) {
+        continue
+      }
+      if (hit.distance < 0.04) {
+        continue
+      }
+      if (best === undefined || hit.distance < best) {
+        best = hit.distance
+      }
+      break
+    }
+  }
+  return best
+}
+
+function previewBeamLocalDirection(target: PreviewTarget): THREE.Vector3 {
+  const atmosphericUp =
+    target.modelKind === 'atmosphericFxtr' &&
+    target.atmosphereNozzleDirection === 'up'
+  return target.modelKind === 'uplight' || atmosphericUp ? LOCAL_AXIS_Y : LOCAL_AXIS_Z
+}
+
+function clipBeamLength(beam: THREE.Mesh, length: number): void {
+  if (!beam.visible) {
+    return
+  }
+  if (beam.scale.z > length) {
+    beam.scale.z = Math.max(0.08, length)
+  }
+}
+
+export function syncPreviewEmitterLights(options: {
+  visual: FixtureVisual
+  target: PreviewTarget
+  roots: THREE.Object3D[]
+  surfaceSpec: SurfaceSpec
+  previewLightingSuppressed: boolean
+  resolveEmitterIntensity: (rawIntensity: number) => number
+}): void {
+  const {
+    visual,
+    target,
+    roots,
+    surfaceSpec,
+    previewLightingSuppressed,
+    resolveEmitterIntensity,
+  } = options
+  const localDirection = previewBeamLocalDirection(target)
+  const defaultReach = target.isLedFixture
+    ? feetToWorld(8)
+    : feetToWorld(previewBeamDefaultReachFt(target))
+  const halfAngle = THREE.MathUtils.degToRad(previewBeamHalfAngleDeg(target))
+
+  let spillWeight = 0
+  let spillR = 0
+  let spillG = 0
+  let spillB = 0
+  let spillIntensity = 0
+  const spillOrigin = visual.emitters[0]
+  const activeEmitters: Array<{
+    mesh: THREE.Mesh
+    intensity: number
+    color: THREE.Color
+  }> = []
+
+  for (let emitterIndex = 0; emitterIndex < visual.emitters.length; emitterIndex++) {
+    const emitterMesh = visual.emitters[emitterIndex]
+    const emitterTarget = target.emitters[emitterIndex]
+    if (emitterMesh === undefined || emitterTarget === undefined) {
+      continue
+    }
+    const intensity = resolveEmitterIntensity(emitterTarget.intensity)
+    const active =
+      !previewLightingSuppressed &&
+      isEmitterOutputActive(intensity, emitterTarget.color) &&
+      intensity > 0.06
+    if (!active) {
+      continue
+    }
+    const display = luminousEmitterColor(emitterTarget.color).clone()
+    activeEmitters.push({ mesh: emitterMesh, intensity, color: display })
+    spillWeight += intensity
+    spillR += display.r * intensity
+    spillG += display.g * intensity
+    spillB += display.b * intensity
+    spillIntensity = Math.max(spillIntensity, intensity)
+  }
+  activeEmitters.sort((a, b) => b.intensity - a.intensity)
+
+  const spots: Array<{ light: THREE.SpotLight; target: THREE.Object3D | undefined }> = []
+  visual.emitterLights.forEach((light, emitterIndex) => {
+    if (!(light instanceof THREE.SpotLight)) {
+      return
+    }
+    light.intensity = 0
+    light.visible = false
+    spots.push({ light, target: visual.emitterLightTargets[emitterIndex] })
+  })
+
+  for (let spotIndex = 0; spotIndex < spots.length; spotIndex++) {
+    const source = activeEmitters[spotIndex]
+    const slot = spots[spotIndex]
+    if (source === undefined || slot === undefined) {
+      continue
+    }
+    const { light, target: lightTarget } = slot
+    const emitterMesh = source.mesh
+    if (light.parent === emitterMesh.parent) {
+      light.position.copy(emitterMesh.position)
+    } else {
+      const local = emitterMesh.getWorldPosition(new THREE.Vector3())
+      light.parent?.worldToLocal(local)
+      light.position.copy(local)
+    }
+    light.color.copy(source.color)
+    light.intensity = source.intensity * (target.modelKind === 'washBar' ? 16 : 26)
+    light.decay = 2
+    light.angle = clamp(halfAngle, THREE.MathUtils.degToRad(4), THREE.MathUtils.degToRad(62))
+    light.penumbra = target.modelKind === 'parCan' || target.modelKind === 'moverSpot' ? 0.22 : 0.4
+    light.castShadow = spotIndex === 0
+
+    emitterMesh.getWorldPosition(_previewLightWorld)
+    _previewLightDir.copy(localDirection)
+    const parent = emitterMesh.parent
+    if (parent !== null) {
+      _previewLightDir.applyQuaternion(parent.getWorldQuaternion(new THREE.Quaternion())).normalize()
+    }
+    const surfaceHit = nearestSurfaceHit(
+      _previewLightWorld.clone().addScaledVector(_previewLightDir, 0.02),
+      _previewLightDir,
+      surfaceSpec
+    )
+    const occluder = nearestFixtureOccluderDistance(
+      _previewLightWorld.clone().addScaledVector(_previewLightDir, 0.03),
+      _previewLightDir,
+      roots,
+      visual.root,
+      surfaceHit?.distance ?? defaultReach
+    )
+    let reach = surfaceHit !== undefined ? surfaceHit.distance : defaultReach
+    if (occluder !== undefined && occluder < reach) {
+      reach = occluder
+    }
+    reach = clamp(reach, 0.12, defaultReach)
+    light.distance = reach
+    light.shadow.camera.far = Math.max(reach * 1.2, 1)
+    light.visible = true
+    if (lightTarget !== undefined) {
+      const aim = emitterMesh.position.clone().addScaledVector(localDirection, reach)
+      if (lightTarget.parent === emitterMesh.parent) {
+        lightTarget.position.copy(aim)
+      } else {
+        const worldAim = aim.clone()
+        emitterMesh.parent?.localToWorld(worldAim)
+        lightTarget.parent?.worldToLocal(worldAim)
+        lightTarget.position.copy(worldAim)
+      }
+    }
+
+    const beam = visual.beamMeshes[activeEmitters.indexOf(source)]
+    if (beam !== undefined) {
+      clipBeamLength(beam, reach)
+    }
+  }
+
+  if (visual.beamConeGroups !== undefined) {
+    for (const group of visual.beamConeGroups) {
+      const anchor = visual.emitters[group.emitterIndices[0] ?? -1]
+      if (anchor === undefined || !group.mesh.visible) {
+        continue
+      }
+      anchor.getWorldPosition(_previewLightWorld)
+      _previewLightDir.copy(localDirection)
+      const parent = anchor.parent
+      if (parent !== null) {
+        _previewLightDir.applyQuaternion(parent.getWorldQuaternion(new THREE.Quaternion())).normalize()
+      }
+      const surfaceHit = nearestSurfaceHit(
+        _previewLightWorld.clone().addScaledVector(_previewLightDir, 0.02),
+        _previewLightDir,
+        surfaceSpec
+      )
+      const occluder = nearestFixtureOccluderDistance(
+        _previewLightWorld.clone().addScaledVector(_previewLightDir, 0.03),
+        _previewLightDir,
+        roots,
+        visual.root,
+        surfaceHit?.distance ?? defaultReach
+      )
+      if (occluder !== undefined) {
+        clipBeamLength(group.mesh, occluder)
+      }
+    }
+  }
+
+  const spill = visual.spillLight
+  if (spill !== undefined) {
+    if (spillWeight <= PREVIEW_EMITTER_OUTPUT_EPSILON || spillOrigin === undefined) {
+      spill.intensity = 0
+      spill.visible = false
+    } else {
+      spill.color.setRGB(spillR / spillWeight, spillG / spillWeight, spillB / spillWeight)
+      spill.intensity = spillIntensity * 1.6
+      spill.distance = feetToWorld(16)
+      spill.decay = 2
+      const world = spillOrigin.getWorldPosition(new THREE.Vector3())
+      visual.root.worldToLocal(world)
+      spill.position.copy(world)
+      spill.visible = true
+    }
+  }
 }
 
 export function shouldCreateDynamicEmitterLight(
@@ -3073,7 +3319,23 @@ export function shouldCreateDynamicEmitterLight(
   emitterIndex: number
 ): boolean {
   if (PREVIEW_ESSENTIALS_MODE) {
-    return false
+    if (target.isLedFixture) {
+      return false
+    }
+    if (target.modelKind === 'atmosphericFxtr' && !target.hasAtmosLighting) {
+      return false
+    }
+    if (target.modelKind === 'moverSpot' || target.modelKind === 'moverWash') {
+      return emitterIndex === 0
+    }
+    if (
+      target.modelKind === 'washBar' ||
+      target.modelKind === 'parCan' ||
+      target.modelKind === 'uplight'
+    ) {
+      return emitterIndex < 3
+    }
+    return emitterIndex < 2
   }
   if (target.isLedFixture) {
     return ENABLE_LED_PIXEL_LIGHTS
@@ -3422,13 +3684,14 @@ export function createEmitterMesh(
     })
   )
   const glow = new THREE.Mesh(
-    new THREE.SphereGeometry(0.04, 12, 10),
+    new THREE.SphereGeometry(0.055, 12, 10),
     new THREE.MeshBasicMaterial({
       color,
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      depthTest: false,
       toneMapped: false,
     })
   )
@@ -3497,8 +3760,10 @@ export function createBeamMesh(color: THREE.Color): THREE.Mesh {
   })
 
   const mesh = new THREE.Mesh(geometry, material)
+  mesh.userData.emitterBeam = true
   mesh.renderOrder = 4
   mesh.visible = false
+  mesh.castShadow = false
   return mesh
 }
 
@@ -3683,8 +3948,8 @@ export function createSpotEmitterLight(
   const light = new THREE.SpotLight(color, 0, feetToWorld(180), THREE.MathUtils.degToRad(18), 0.35, 1.2)
   light.castShadow = castShadow
   if (castShadow) {
-    light.shadow.mapSize.set(1024, 1024)
-    light.shadow.radius = 2.4
+    light.shadow.mapSize.set(512, 512)
+    light.shadow.radius = 1.6
   } else {
     light.shadow.mapSize.set(256, 256)
   }
@@ -3922,6 +4187,10 @@ export function suppressFixtureSecondaryVisuals(visual: FixtureVisual): void {
       light.visible = false
     }
   }
+  if (visual.spillLight !== undefined) {
+    visual.spillLight.intensity = 0
+    visual.spillLight.visible = false
+  }
   for (const fill of visual.emitterFillRects) {
     if (fill !== undefined) {
       fill.intensity = 0
@@ -3982,6 +4251,10 @@ export function createFixtureVisual(target: PreviewTarget): FixtureVisual {
       atmosphereJets.push(undefined)
       surfaceSplats.push(undefined)
     }
+    const ledSpill = new THREE.PointLight(new THREE.Color('#ffffff'), 0, feetToWorld(16), 2)
+    ledSpill.castShadow = false
+    ledSpill.visible = false
+    root.add(ledSpill)
     if (ENABLE_LED_AGGREGATE_LIGHT) {
       const aggregate = new THREE.SpotLight(
         new THREE.Color('#ffffff'),
@@ -4043,6 +4316,7 @@ export function createFixtureVisual(target: PreviewTarget): FixtureVisual {
       surfaceSplats,
       ledAggregateLight,
       ledAggregateTarget,
+      spillLight: ledSpill,
     }
   }
 
@@ -4235,6 +4509,11 @@ export function createFixtureVisual(target: PreviewTarget): FixtureVisual {
       surfaceSplats.push(surfaceSplat)
     }
 
+    const moverSpill = new THREE.PointLight(new THREE.Color('#ffffff'), 0, feetToWorld(14), 2)
+    moverSpill.castShadow = false
+    moverSpill.visible = false
+    root.add(moverSpill)
+
     const goboLabel = createGoboLabelMesh()
     root.add(goboLabel)
 
@@ -4254,6 +4533,7 @@ export function createFixtureVisual(target: PreviewTarget): FixtureVisual {
       panPivot,
       headPivot,
       beamStartLocal,
+      spillLight: moverSpill,
     }
   }
 
@@ -4396,6 +4676,11 @@ export function createFixtureVisual(target: PreviewTarget): FixtureVisual {
     surfaceSplats.push(surfaceSplat)
   }
 
+  const spillLight = new THREE.PointLight(new THREE.Color('#ffffff'), 0, feetToWorld(14), 2)
+  spillLight.castShadow = false
+  spillLight.visible = false
+  root.add(spillLight)
+
   const beamConeGroups: BeamConeGroupVisual[] | undefined =
     groupedBeamSpecs !== null && ENABLE_BEAM_CONE_MESHES
       ? groupedBeamSpecs.map((spec) => {
@@ -4421,6 +4706,7 @@ export function createFixtureVisual(target: PreviewTarget): FixtureVisual {
     emitterFillRects,
     atmosphereJets,
     surfaceSplats,
+    spillLight,
   }
 }
 
