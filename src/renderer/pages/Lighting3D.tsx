@@ -2050,12 +2050,13 @@ function Lighting3DViewport({
             const outside =
               outsideLeft || outsideRight || outsideBack || outsideFront || outsideAbove
 
+            // Hide the face the camera is outside of so we can look into the room
+            // (same rule for walls and ceiling).
             leftWall.visible = !outsideLeft
             rightWall.visible = !outsideRight
             backWall.visible = !outsideBack
             frontWall.visible = !outsideFront
-            // Keep ceiling visible so projected light remains readable from all camera angles.
-            ceiling.visible = true
+            ceiling.visible = !outsideAbove
 
             if (!outside) {
               leftWall.visible = true
