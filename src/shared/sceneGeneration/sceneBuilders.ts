@@ -435,11 +435,19 @@ export function splitModsForCount(
   return Array.from({ length: splitCount }, (_, index) => fn(index) ?? {})
 }
 
+/**
+ * Place `moverMod` on the last of `splitCount` slots (wash splits stay empty).
+ * Callers pass the **total** split count after the Movers split exists.
+ * (Previously appended past the end → axis LFOs were pruned as unused.)
+ */
 export function padSplitMods(
-  existingSplitCount: number,
+  splitCount: number,
   moverMod: Modulation
 ): Modulation[] {
-  return [...Array(existingSplitCount).fill({}), moverMod]
+  const n = Math.max(1, splitCount)
+  return Array.from({ length: n }, (_, index) =>
+    index === n - 1 ? moverMod : {}
+  )
 }
 
 const MOVER_GROUPS = { Movers: true }
