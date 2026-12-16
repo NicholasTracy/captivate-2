@@ -36,6 +36,10 @@ import {
 import { normalizeOneShots } from './oneShots'
 import type { CleanReduxState } from '../renderer/redux/store'
 import { normalizeFixtureChannelPreviewOverride } from './fixtureChannelPreview'
+import {
+  clampOpenDmxRefreshRateHz,
+  OPEN_DMX_REFRESH_HZ_DEFAULT,
+} from './dmxOutputRate'
 import { clampSacnPriority, normalizeSacnRoutes } from './sacn'
 import { MixerState } from 'renderer/redux/mixerSlice'
 import { ColorChannel, inferColorKind } from './dmxColors'
@@ -1240,7 +1244,7 @@ export function fixDeviceState(deviceState: DeviceState) {
   // Add ConnectionSettings
   if (deviceState.connectionSettings === undefined) {
     deviceState.connectionSettings = {
-      openDmxRefreshRateHz: 30,
+      openDmxRefreshRateHz: OPEN_DMX_REFRESH_HZ_DEFAULT,
       universeCount: 1,
       dmxUniverseByDevice: {},
       dmxUsbUseWidgetProtocolByDevice: {},
@@ -1265,6 +1269,12 @@ export function fixDeviceState(deviceState: DeviceState) {
       atmos: initAtmosSettings(),
     }
   }
+
+  deviceState.connectionSettings.openDmxRefreshRateHz =
+    clampOpenDmxRefreshRateHz(
+      deviceState.connectionSettings.openDmxRefreshRateHz ??
+        OPEN_DMX_REFRESH_HZ_DEFAULT
+    )
 
   deviceState.connectionSettings.midiClockBpmEnabled =
     deviceState.connectionSettings.midiClockBpmEnabled === true

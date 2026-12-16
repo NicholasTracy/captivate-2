@@ -69,6 +69,54 @@ export class SerialConnection {
     this.flushPendingWrite()
   }
 
+  /**
+   * Write `buffer` and resolve only after the serial port drains.
+   * Used by Open DMX so the next BREAK cannot start mid-frame.
+   */
+  writeAsync(buffer: Buffer): Promise<void> {
+    return new Promise((resolve) => {
+      const finish = () => resolve()
+
+      if (!this.connection.isOpen || !this.connection.writable) {
+        finish()
+        return
+      }
+
+      // Wait out any coalesce-path write before taking exclusive ownership.
+      const startExclusive = () => {
+        if (this.writeInFlight) {
+          this.drainWaiters.push(startExclusive)
+          return
+        }
+        // Drop a stale pending coalesce write; exclusive callers own the line.
+        this.pendingWrite = null
+        this.writeInFlight = true
+        this.connection.write(buffer, (err) => {
+          if (err) console.error(err)
+        })
+        this.connection.drain(() => {
+          this.writeInFlight = false
+          this.flushDrainWaiters()
+          if (this.pendingWrite !== null) {
+            this.flushPendingWrite()
+          }
+          finish()
+        })
+      }
+
+      startExclusive()
+    })
+  }
+
+  private drainWaiters: Array<() => void> = []
+
+  private flushDrainWaiters() {
+    if (this.drainWaiters.length === 0) return
+    const waiters = this.drainWaiters
+    this.drainWaiters = []
+    for (const waiter of waiters) waiter()
+  }
+
   private flushPendingWrite() {
     if (this.writeInFlight || this.pendingWrite === null) {
       return
@@ -83,6 +131,7 @@ export class SerialConnection {
     this.connection.write(buffer)
     this.connection.drain(() => {
       this.writeInFlight = false
+      this.flushDrainWaiters()
       if (this.pendingWrite !== null) {
         this.flushPendingWrite()
       }
