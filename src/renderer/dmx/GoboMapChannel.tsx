@@ -192,7 +192,7 @@ export default function GoboMapChannel({
         const isDefault = safeDefaultIndex === index
         const isEditing = safeActiveIndex === index
         return (
-          <GoboRow key={`${index}-${gobo.name}`}>
+          <GoboRow key={index}>
             <DefaultDot
               isDefault={isDefault}
               onClick={wrapClick(() => setDefaultIndex(index))}

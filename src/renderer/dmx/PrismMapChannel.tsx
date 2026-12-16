@@ -187,7 +187,7 @@ export default function PrismMapChannel({
         const isDefault = safeDefaultIndex === index
         const isEditing = safeActiveIndex === index
         return (
-          <PrismRow key={`${index}-${prism.name}`}>
+          <PrismRow key={index}>
             <DefaultDot
               isDefault={isDefault}
               onClick={wrapClick(() => setDefaultIndex(index))}
