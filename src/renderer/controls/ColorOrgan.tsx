@@ -152,15 +152,15 @@ export default function ColorOrgan({ splitIndex }: Props) {
           </EnvelopeNumberSlot>
         </EnvelopeModuleRow>
         <EnvelopeModuleRow>
-          <EnvelopeSliderSlot title="Hue shift — how far hue travels between the selected band colors">
+          <EnvelopeSliderSlot title="Decay — how long color peaks hang after the signal drops">
             <Slider
-              value={options.hueShift}
+              value={options.decay}
               orientation="horizontal"
               onChange={(newVal) =>
                 dispatch(
                   setColorOrgan({
                     splitIndex,
-                    patch: { hueShift: newVal },
+                    patch: { decay: newVal },
                   })
                 )
               }

@@ -48,8 +48,11 @@ export interface ColorOrganOptions {
   colors: string[]
   /** How far spectrum energy moves each color band, 0..1. */
   positionShift: number
-  /** How far hue travels toward the neighboring band color, 0..1. */
-  hueShift: number
+  /**
+   * Peak hold / release for band levels, 0..1.
+   * 0 = follow the spectrum instantly; 1 = peaks hang for several beats.
+   */
+  decay: number
   /**
    * Fixture / LED mapping across the spectrum.
    * left-to-right: low→high left to right (default).
@@ -78,9 +81,27 @@ export function initColorOrganOptions(): ColorOrganOptions {
   return {
     colors: DEFAULT_COLOR_ORGAN_COLORS.slice(0, 6),
     positionShift: 0.65,
-    hueShift: 0.7,
+    decay: 0.45,
     fixtureLayout: 'left-to-right',
   }
+}
+
+/** Peak-hold release: snap up with the signal, fall at a decay-controlled rate. */
+export function applyColorOrganPeakDecay(
+  held: number,
+  instant: number,
+  dtBeats: number,
+  decay: number
+): number {
+  const safeInstant = clamp01(instant)
+  const safeHeld = clamp01(held)
+  if (safeInstant >= safeHeld) return safeInstant
+  const amount = clamp01(decay)
+  if (amount <= 0.001) return safeInstant
+  const tauBeats = 0.06 + amount * 3.5
+  const safeDt = Math.max(0, Number.isFinite(dtBeats) ? dtBeats : 0)
+  if (safeDt <= 0 || !(tauBeats > 0)) return safeHeld
+  return clamp01(safeHeld * Math.exp(-safeDt / tauBeats))
 }
 
 /**
@@ -187,15 +208,14 @@ export function normalizeColorOrganOptions(
     )
   )
   const positionShift = Number(source.positionShift)
-  const hueShift = Number(source.hueShift)
+  const decay = Number((source as Partial<ColorOrganOptions>).decay)
   return {
     colors,
     positionShift: Number.isFinite(positionShift)
       ? clampNormalized(positionShift)
       : defaults.positionShift,
-    hueShift: Number.isFinite(hueShift)
-      ? clampNormalized(hueShift)
-      : defaults.hueShift,
+    // Legacy hueShift on this control is ignored; missing decay uses the default.
+    decay: Number.isFinite(decay) ? clampNormalized(decay) : defaults.decay,
     fixtureLayout: normalizeColorOrganFixtureLayout(
       (source as Partial<ColorOrganOptions>).fixtureLayout
     ),
@@ -294,7 +314,9 @@ function spectrumBandLevel(
 /** Turn the current spectrum into colored bands with position, hue, and brightness. */
 export function computeColorOrganState(
   options: ColorOrganOptions | undefined,
-  audio: Pick<AudioEngineMetrics, 'enabled' | 'spectrum' | 'nyquistHz'> | undefined
+  audio: Pick<AudioEngineMetrics, 'enabled' | 'spectrum' | 'nyquistHz'> | undefined,
+  prevState?: ColorOrganState,
+  dtBeats: number = 0
 ): ColorOrganState {
   const normalized = normalizeColorOrganOptions(options)
   const count = normalized.colors.length
@@ -317,13 +339,22 @@ export function computeColorOrganState(
   })
   const peakActivity = activity.reduce((peak, level) => Math.max(peak, level), 0)
   const presence = clamp01(peakRaw * 1.45)
-  const levels = rawLevels.map((level, index) => {
+  const instantLevels = rawLevels.map((level, index) => {
     if (peakRaw <= 0.0001) return 0
     const share = level / peakRaw
     if (peakActivity <= 0.0001) return clamp01(share * presence)
     const relative = (activity[index] ?? 0) / peakActivity
     return clamp01((relative * 0.8 + share * 0.2) * presence)
   })
+  const prevBands = prevState?.bands ?? []
+  const levels = instantLevels.map((level, index) =>
+    applyColorOrganPeakDecay(
+      prevBands[index]?.brightness ?? 0,
+      level,
+      dtBeats,
+      normalized.decay
+    )
+  )
   const mean =
     levels.reduce((sum, level) => sum + level, 0) / Math.max(1, levels.length)
   let weightSum = 0
@@ -352,15 +383,9 @@ export function computeColorOrganState(
       ((level - mean) * 0.7 + (level - (prev + next) * 0.5) * 0.3) *
       normalized.positionShift *
       0.42
-    const nextColor =
-      normalized.colors[(index + rotation + 1) % count] ?? color
-    const nextHsv = hexToHsv(nextColor)
-    const hue = wrapHue(
-      hsv.hue + shortestHueDelta(hsv.hue, nextHsv.hue) * level * normalized.hueShift
-    )
     return {
       color,
-      hue,
+      hue: hsv.hue,
       saturation: hsv.saturation,
       brightness: level,
       position: clamp01(base + shift),

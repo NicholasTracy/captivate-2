@@ -1890,9 +1890,15 @@ function getNextRealtimeState(
         normalizeChaseOptions(splitScene.chase ?? {})
       )
 
+      const colorOrganDtBeats = Math.max(0, beatsNow - beatsLast)
       const newColorOrganState =
         splitScene.baseParams.colorOrgan !== undefined
-          ? computeColorOrganState(splitScene.colorOrgan, _latestAudioMetrics)
+          ? computeColorOrganState(
+              splitScene.colorOrgan,
+              _latestAudioMetrics,
+              realtimeState.splitStates[splitIndex]?.colorOrgan,
+              colorOrganDtBeats
+            )
           : initColorOrganState()
 
       // After getOutputParams advanced envelopes, read current LFO values without
