@@ -2,7 +2,10 @@ import styled from 'styled-components'
 import { DefaultParam } from 'shared/params'
 import { useDispatch } from 'react-redux'
 import { deleteBaseParams } from 'renderer/redux/controlSlice'
-import { SPLIT_CONTROL_X_OUTSET } from './splitControlSpacing'
+import {
+  SPLIT_CONTROL_X_INSET,
+  SPLIT_CONTROL_X_TOP,
+} from './splitControlSpacing'
 
 interface Props {
   splitIndex: number
@@ -80,7 +83,7 @@ const Root = styled.button<{ $toolbar: boolean }>`
   `
       : `
     position: absolute;
-    top: -0.42rem;
-    right: calc(-1 * ${SPLIT_CONTROL_X_OUTSET});
+    top: ${SPLIT_CONTROL_X_TOP};
+    right: ${SPLIT_CONTROL_X_INSET};
   `}
 `

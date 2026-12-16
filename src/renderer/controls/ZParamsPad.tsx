@@ -19,7 +19,9 @@ import { initParams } from '../../shared/params'
 import {
   SPLIT_CONTROL_MARGIN_RIGHT,
   SPLIT_CONTROL_NESTED_GAP,
-  SPLIT_CONTROL_X_OUTSET,
+  SPLIT_CONTROL_X_INSET,
+  SPLIT_CONTROL_X_SLOT,
+  SPLIT_CONTROL_X_TOP,
 } from './splitControlSpacing'
 
 interface Props {
@@ -312,6 +314,8 @@ const Root = styled.div`
   min-width: 200px;
   height: 180px;
   margin-right: ${SPLIT_CONTROL_MARGIN_RIGHT};
+  padding-right: ${SPLIT_CONTROL_X_SLOT};
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -320,8 +324,8 @@ const Root = styled.div`
 
 const ParamToolbar = styled.div`
   position: absolute;
-  top: -0.42rem;
-  right: calc(-1 * ${SPLIT_CONTROL_X_OUTSET});
+  top: ${SPLIT_CONTROL_X_TOP};
+  right: ${SPLIT_CONTROL_X_INSET};
   left: auto;
   height: auto;
   display: flex;

@@ -13,7 +13,10 @@ import { indexArray } from '../../shared/util'
 import ParamXButton from './ParamXButton'
 import { fixtureChannelLeafChannels } from '../../shared/dmxFixtures'
 import { opticsParamKey } from '../../shared/opticsParams'
-import { SPLIT_CONTROL_MARGIN_RIGHT } from './splitControlSpacing'
+import {
+  SPLIT_CONTROL_MARGIN_RIGHT,
+  SPLIT_CONTROL_X_SLOT,
+} from './splitControlSpacing'
 
 interface Props {
   splitIndex: number
@@ -122,6 +125,7 @@ export default function GoboControl({
     marginRight: SPLIT_CONTROL_MARGIN_RIGHT,
     position: 'relative',
     paddingLeft: '1.25rem',
+    paddingRight: SPLIT_CONTROL_X_SLOT,
     boxSizing: 'border-box',
   }
 

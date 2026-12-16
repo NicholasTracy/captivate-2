@@ -17,7 +17,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import styled, { useTheme } from 'styled-components'
 import {
   SPLIT_CONTROL_MARGIN_RIGHT,
-  SPLIT_CONTROL_X_OUTSET,
+  SPLIT_CONTROL_X_INSET,
+  SPLIT_CONTROL_X_SLOT,
+  SPLIT_CONTROL_X_TOP,
 } from './splitControlSpacing'
 
 interface Props {
@@ -161,6 +163,7 @@ export default function ParamSlider({
     marginRight: SPLIT_CONTROL_MARGIN_RIGHT,
     position: 'relative',
     paddingLeft: showDegreeTicks ? '1.65rem' : '1.25rem',
+    paddingRight: hideRemoveButton ? 0 : SPLIT_CONTROL_X_SLOT,
     boxSizing: 'border-box',
   }
 
@@ -181,8 +184,8 @@ export default function ParamSlider({
 
 const CornerRemoveButton = styled.button`
   position: absolute;
-  top: -0.42rem;
-  right: calc(-1 * ${SPLIT_CONTROL_X_OUTSET});
+  top: ${SPLIT_CONTROL_X_TOP};
+  right: ${SPLIT_CONTROL_X_INSET};
   z-index: 6;
   width: 1rem;
   height: 1rem;
