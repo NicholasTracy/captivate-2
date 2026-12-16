@@ -1124,10 +1124,8 @@ export function getDmxValue(
       const rawFocus = params.focus
       const focusSpan = continuousSpan ?? ch
       if (!Number.isFinite(rawFocus)) {
-        return Math.min(
-          focusSpan.max,
-          Math.max(focusSpan.min, clampColorMapDmxValue(ch.default, focusSpan.min))
-        )
+        // Keep authored default (may sit outside the controllable span).
+        return clampColorMapDmxValue(ch.default, focusSpan.min)
       }
       return rLerp(focusSpan, clampNormalized(rawFocus as number))
     }
@@ -1161,45 +1159,32 @@ export function getDmxValue(
       const paramKey = RANGE_MOTION_PARAM_BY_TYPE[ch.type]
       const rawMotion = params[paramKey]
       if (!Number.isFinite(rawMotion)) {
-        return Math.min(
-          motionSpan.max,
-          Math.max(
-            motionSpan.min,
-            clampColorMapDmxValue(ch.default, rangeMotionInactiveDmx(motionSpan))
-          )
+        // Idle motion uses the authored default (typically stop / band min).
+        return clampColorMapDmxValue(
+          ch.default,
+          rangeMotionInactiveDmx(motionSpan)
         )
       }
       return rangeMotionDmxValue(motionSpan, rawMotion as number)
     }
     case 'custom': {
       const customParam = params[ch.name]
-      const customSpan = continuousSpan ?? ch
       if (customParam === undefined) {
-        return Math.min(
-          customSpan.max,
-          Math.max(
-            customSpan.min,
-            clampColorMapDmxValue(ch.default, customSpan.min)
-          )
-        )
-      } else {
-        return rLerp(customSpan, customParam)
+        // Defaults may intentionally sit outside min/max (e.g. Reset default 0
+        // with an active band of 250–255). Only lerp into the span when driven.
+        return clampColorMapDmxValue(ch.default, DMX_DEFAULT_VALUE)
       }
+      const customSpan = continuousSpan ?? ch
+      return rLerp(customSpan, customParam)
     }
     case 'fxtrTrigger':
       return ch.off
     case 'fxtrLevel': {
       const customParam = params[ch.name]
-      const levelSpan = continuousSpan ?? ch
       if (customParam === undefined) {
-        return Math.min(
-          levelSpan.max,
-          Math.max(
-            levelSpan.min,
-            clampColorMapDmxValue(ch.default, levelSpan.min)
-          )
-        )
+        return clampColorMapDmxValue(ch.default, DMX_DEFAULT_VALUE)
       }
+      const levelSpan = continuousSpan ?? ch
       return rLerp(levelSpan, customParam)
     }
     default:
