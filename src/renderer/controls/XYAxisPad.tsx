@@ -493,61 +493,84 @@ const PadSurface = styled.div`
   border: 1px solid ${(props) => props.theme.colors.divider};
 `
 
-/** Min pad separation before pan/tilt labels share a row/column (normalized). */
-const LABEL_COLLIDE_X = 0.13
-const LABEL_COLLIDE_Y = 0.12
+/**
+ * Place a label at the midpoint of the longest open segment between crossings
+ * (pad edges count as bounds). Falls back to the line midpoint.
+ */
+function midpointBetweenCrossings(
+  crossings: ReadonlyArray<number>,
+  lo = 0,
+  hi = 1
+): number {
+  const pts = [
+    lo,
+    hi,
+    ...crossings.filter((c) => Number.isFinite(c) && c > lo + 1e-6 && c < hi - 1e-6),
+  ]
+    .sort((a, b) => a - b)
+    .filter((v, i, arr) => i === 0 || Math.abs(v - arr[i - 1]) > 1e-5)
 
-type LaidOutPanLabel = {
-  guide: MoverPadGuides['pan'][number]
-  /** 0 = outer edge, 1 = inset row when colliding */
-  slot: number
-}
-
-type LaidOutTiltLabel = {
-  guide: MoverPadGuides['tilt'][number]
-  /** 0 = outer edge, 1 = inset column when colliding */
-  slot: number
-}
-
-/** Stagger labels that sit too close on the same edge. */
-function layoutPanLabels(
-  guides: MoverPadGuides['pan']
-): LaidOutPanLabel[] {
-  const sorted = [...guides].sort((a, b) => a.x - b.x)
-  const slots: number[] = []
-  for (let i = 0; i < sorted.length; i++) {
-    let slot = 0
-    for (let j = 0; j < i; j++) {
-      if (Math.abs(sorted[i].x - sorted[j].x) < LABEL_COLLIDE_X) {
-        slot = Math.max(slot, slots[j] + 1)
-      }
-    }
-    slots.push(slot % 2)
+  if (pts.length < 2) {
+    return (lo + hi) * 0.5
   }
-  return sorted.map((guide, i) => ({ guide, slot: slots[i] }))
-}
 
-function layoutTiltLabels(
-  guides: MoverPadGuides['tilt']
-): LaidOutTiltLabel[] {
-  const sorted = [...guides].sort((a, b) => b.y - a.y)
-  const slots: number[] = []
-  for (let i = 0; i < sorted.length; i++) {
-    let slot = 0
-    for (let j = 0; j < i; j++) {
-      if (Math.abs(sorted[i].y - sorted[j].y) < LABEL_COLLIDE_Y) {
-        slot = Math.max(slot, slots[j] + 1)
-      }
+  let bestMid = (pts[0] + pts[1]) * 0.5
+  let bestLen = pts[1] - pts[0]
+  for (let i = 0; i < pts.length - 1; i++) {
+    const len = pts[i + 1] - pts[i]
+    if (len > bestLen + 1e-9) {
+      bestLen = len
+      bestMid = (pts[i] + pts[i + 1]) * 0.5
     }
-    slots.push(slot % 2)
   }
-  return sorted.map((guide, i) => ({ guide, slot: slots[i] }))
+  return bestMid
 }
 
-/** Faint calibration guides + labels; pad y=0 is bottom (matches useDragMapped). */
+type OnLineLabel = {
+  key: string
+  text: string
+  x: number
+  y: number
+  /** CSS degrees; 0 = horizontal along tilt, -90 = vertical along pan. */
+  angleDeg: number
+  wrap: boolean
+}
+
+function buildOnLineLabels(guides: MoverPadGuides): OnLineLabel[] {
+  const panXs = guides.pan.map((g) => g.x)
+  const tiltYs = guides.tilt.map((g) => g.y)
+  const labels: OnLineLabel[] = []
+
+  for (const g of guides.pan) {
+    const y = midpointBetweenCrossings(tiltYs)
+    labels.push({
+      key: `pan-${g.label}-${g.wrapIndex}`,
+      text: g.label,
+      x: g.x,
+      y,
+      angleDeg: -90,
+      wrap: !g.primary,
+    })
+  }
+
+  for (const g of guides.tilt) {
+    const x = midpointBetweenCrossings(panXs)
+    labels.push({
+      key: `tilt-${g.label}-${g.wrapIndex}`,
+      text: g.label,
+      x,
+      y: g.y,
+      angleDeg: 0,
+      wrap: !g.primary,
+    })
+  }
+
+  return labels
+}
+
+/** Faint calibration guides + one on-line label per guide. */
 function AxisGuideOverlay({ guides }: { guides: MoverPadGuides }) {
-  const panLabels = layoutPanLabels(guides.pan)
-  const tiltLabels = layoutTiltLabels(guides.tilt)
+  const labels = buildOnLineLabels(guides)
 
   return (
     <GuideLayer>
@@ -600,27 +623,16 @@ function AxisGuideOverlay({ guides }: { guides: MoverPadGuides }) {
           className="center-dot"
         />
       </GuideSvg>
-      {panLabels.map(({ guide: g, slot }) => (
-        <PanLabel
-          key={`pan-lbl-${g.label}-${g.wrapIndex}`}
-          $x={g.x}
-          $edge={g.primary ? 'top' : 'bottom'}
-          $slot={slot}
-          $wrap={!g.primary}
+      {labels.map((label) => (
+        <OnLineLabel
+          key={label.key}
+          $x={label.x}
+          $y={label.y}
+          $angle={label.angleDeg}
+          $wrap={label.wrap}
         >
-          {g.label}
-        </PanLabel>
-      ))}
-      {tiltLabels.map(({ guide: g, slot }) => (
-        <TiltLabel
-          key={`tilt-lbl-${g.label}-${g.wrapIndex}`}
-          $y={g.y}
-          $edge={g.primary ? 'right' : 'left'}
-          $slot={slot}
-          $wrap={!g.primary}
-        >
-          {g.label}
-        </TiltLabel>
+          {label.text}
+        </OnLineLabel>
       ))}
     </GuideLayer>
   )
@@ -664,49 +676,27 @@ const GuideSvg = styled.svg`
   }
 `
 
-const PanLabel = styled.span<{
+const OnLineLabel = styled.span<{
   $x: number
-  $edge: 'top' | 'bottom'
-  $slot: number
-  $wrap: boolean
-}>`
-  position: absolute;
-  left: ${(p) => Math.min(96, Math.max(4, p.$x * 100))}%;
-  ${(p) =>
-    p.$edge === 'top'
-      ? `top: ${0.18 + p.$slot * 0.72}rem;`
-      : `bottom: ${0.18 + p.$slot * 0.72}rem;`}
-  transform: translateX(-50%);
-  font-size: 0.52rem;
-  letter-spacing: 0.02em;
-  color: ${(p) => (p.$wrap ? '#c5d2e655' : '#c5d2e688')};
-  line-height: 1;
-  white-space: nowrap;
-  user-select: none;
-  max-width: 3.2rem;
-  overflow: hidden;
-  text-overflow: clip;
-`
-
-const TiltLabel = styled.span<{
   $y: number
-  $edge: 'left' | 'right'
-  $slot: number
+  $angle: number
   $wrap: boolean
 }>`
   position: absolute;
-  ${(p) =>
-    p.$edge === 'right'
-      ? `right: ${0.18 + p.$slot * 1.55}rem;`
-      : `left: ${0.18 + p.$slot * 1.55}rem;`}
-  top: ${(p) => Math.min(94, Math.max(6, (1 - p.$y) * 100))}%;
-  transform: translateY(-50%);
-  font-size: 0.52rem;
-  letter-spacing: 0.02em;
-  color: ${(p) => (p.$wrap ? '#c5d2e655' : '#c5d2e688')};
+  left: ${(p) => p.$x * 100}%;
+  top: ${(p) => (1 - p.$y) * 100}%;
+  transform: translate(-50%, -50%) rotate(${(p) => p.$angle}deg);
+  font-size: 0.5rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: ${(p) => (p.$wrap ? '#d2dce8aa' : '#e4ecf6cc')};
   line-height: 1;
   white-space: nowrap;
   user-select: none;
+  padding: 0.08rem 0.18rem;
+  border-radius: 0.12rem;
+  background: #00000088;
+  text-shadow: 0 0 2px #000c;
 `
 
 const MoverControls = styled.div`
