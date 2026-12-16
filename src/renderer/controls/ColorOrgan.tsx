@@ -4,6 +4,7 @@ import { useRealtimeSelector } from 'renderer/redux/realtimeStore'
 import { useActiveLightScene, useBaseParam } from '../redux/store'
 import { setColorOrgan } from '../redux/controlSlice'
 import Slider from '../base/Slider'
+import Select from '../base/Select'
 import ParamSlider from './ParamSlider'
 import {
   COLOR_ORGAN_FIXTURE_LAYOUTS,
@@ -26,6 +27,18 @@ import DraggableNumber from '../base/DraggableNumber'
 
 interface Props {
   splitIndex: number
+}
+
+function layoutTitle(layout: ColorOrganFixtureLayout): string {
+  switch (layout) {
+    case 'right-to-left':
+      return 'Flip across this fixture bank so the spectrum runs right to left'
+    case 'center-out':
+      return '50/50 split across this fixture bank: spectrum from the middle outward on both sides'
+    case 'left-to-right':
+    default:
+      return 'Spread the spectrum left to right across this fixture bank'
+  }
 }
 
 export default function ColorOrgan({ splitIndex }: Props) {
@@ -53,7 +66,7 @@ export default function ColorOrgan({ splitIndex }: Props) {
 
   return (
     <>
-      <EnvelopeModuleRoot data-color-organ="module">
+      <Root data-color-organ="module">
         <Title>Color Organ</Title>
         <BandTrack data-color-organ="bands" data-offset={offset.toFixed(4)}>
           {options.colors.map((color, index) => {
@@ -61,7 +74,8 @@ export default function ColorOrgan({ splitIndex }: Props) {
             const hue = live?.hue ?? 0
             const saturation = live?.saturation ?? 1
             const brightness = live?.brightness ?? 0
-            const position = live?.position ?? (index + 0.5) / options.colors.length
+            const position =
+              live?.position ?? (index + 0.5) / options.colors.length
             const rgb = hsvToRgb(hue, saturation, Math.max(0.18, brightness))
             return (
               <Band
@@ -75,7 +89,9 @@ export default function ColorOrgan({ splitIndex }: Props) {
                 style={{
                   left: `${position * 100}%`,
                   height: `${Math.max(12, brightness * 100)}%`,
-                  background: `rgb(${Math.round(rgb.red * 255)}, ${Math.round(rgb.green * 255)}, ${Math.round(rgb.blue * 255)})`,
+                  background: `rgb(${Math.round(rgb.red * 255)}, ${Math.round(
+                    rgb.green * 255
+                  )}, ${Math.round(rgb.blue * 255)})`,
                   opacity: 0.35 + mix * 0.65,
                 }}
               />
@@ -150,62 +166,69 @@ export default function ColorOrgan({ splitIndex }: Props) {
               }
             />
           </EnvelopeSliderSlot>
-        </EnvelopeModuleRow>
-        <LayoutLabel data-active-layout={options.fixtureLayout}>
-          Fixture Map · {colorOrganFixtureLayoutLabel(options.fixtureLayout)}
-        </LayoutLabel>
-        <LayoutRow
-          role="radiogroup"
-          aria-label="Color Organ fixture map"
-          data-color-organ="fixture-layout"
-          data-active-layout={options.fixtureLayout}
-        >
-          {COLOR_ORGAN_FIXTURE_LAYOUTS.map((layout) => {
-            const selected = options.fixtureLayout === layout
-            return (
-              <LayoutButton
-                key={layout}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                data-layout={layout}
-                data-selected={selected ? 'true' : 'false'}
-                title={layoutTitle(layout)}
-                $selected={selected}
-                onClick={() =>
+          <EnvelopeNumberSlot>
+            <LayoutSelectWrap
+              title={layoutTitle(options.fixtureLayout)}
+              data-color-organ="fixture-layout"
+              data-active-layout={options.fixtureLayout}
+            >
+              <Select
+                label="Fixture Map"
+                val={options.fixtureLayout}
+                items={COLOR_ORGAN_FIXTURE_LAYOUTS}
+                labelForItem={colorOrganFixtureLayoutLabel}
+                onChange={(fixtureLayout) =>
                   dispatch(
                     setColorOrgan({
                       splitIndex,
-                      patch: { fixtureLayout: layout },
+                      patch: { fixtureLayout },
                     })
                   )
                 }
-              >
-                {colorOrganFixtureLayoutLabel(layout)}
-              </LayoutButton>
-            )
-          })}
-        </LayoutRow>
-      </EnvelopeModuleRoot>
-      <ParamSlider param={'colorOrgan'} splitIndex={splitIndex} label="Color Organ" />
+                sx={{
+                  fontSize: '0.62rem',
+                  '& .MuiSelect-select': {
+                    paddingTop: '0.2rem',
+                    paddingBottom: '0.2rem',
+                    paddingRight: '1.4rem !important',
+                  },
+                }}
+              />
+            </LayoutSelectWrap>
+          </EnvelopeNumberSlot>
+        </EnvelopeModuleRow>
+      </Root>
+      <ParamSlider
+        param={'colorOrgan'}
+        splitIndex={splitIndex}
+        label="Color Organ"
+      />
     </>
   )
 }
 
+const Root = styled(EnvelopeModuleRoot)`
+  height: 180px;
+  margin-right: 0.85rem;
+  overflow: hidden;
+`
+
 const Title = styled.div`
   width: ${ENVELOPE_MODULE_WIDTH_PX - 2}px;
   box-sizing: border-box;
-  padding: 0.2rem 0.35rem 0;
+  padding: 0.12rem 0.35rem 0;
   font-size: 0.68rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: ${(props) => props.theme.colors.text.secondary};
+  flex: 0 0 auto;
 `
 
 const BandTrack = styled.div`
   position: relative;
-  height: 64px;
-  margin: 0.2rem 0.3rem 0.15rem;
+  flex: 1 1 auto;
+  min-height: 48px;
+  margin: 0.12rem 0.3rem 0.1rem;
   background: #000;
   overflow: hidden;
 `
@@ -221,68 +244,29 @@ const Band = styled.div`
 const SwatchRow = styled.div`
   display: flex;
   gap: 0.2rem;
-  padding: 0 0.3rem 0.25rem;
+  padding: 0 0.3rem 0.15rem;
   box-sizing: border-box;
+  flex: 0 0 auto;
 `
 
 const Swatch = styled.input`
   flex: 1 1 0;
   min-width: 0;
-  height: 18px;
+  height: 16px;
   padding: 0;
   border: 1px solid ${(props) => props.theme.colors.divider};
   background: transparent;
   cursor: pointer;
 `
 
-function layoutTitle(layout: ColorOrganFixtureLayout): string {
-  switch (layout) {
-    case 'right-to-left':
-      return 'Flip across this fixture bank so the spectrum runs right to left'
-    case 'center-out':
-      return '50/50 split across this fixture bank: spectrum from the middle outward on both sides'
-    case 'left-to-right':
-    default:
-      return 'Spread the spectrum left to right across this fixture bank'
-  }
-}
-
-const LayoutLabel = styled.div`
-  width: ${ENVELOPE_MODULE_WIDTH_PX - 2}px;
-  box-sizing: border-box;
-  padding: 0.05rem 0.35rem 0;
-  font-size: 0.62rem;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  color: ${(props) => props.theme.colors.text.secondary};
-`
-
-const LayoutRow = styled.div`
+const LayoutSelectWrap = styled.div`
   display: flex;
-  gap: 0.2rem;
-  padding: 0.15rem 0.3rem 0.35rem;
-  box-sizing: border-box;
-`
+  align-items: center;
+  min-width: 6.4rem;
+  max-width: 7.2rem;
+  height: 100%;
 
-const LayoutButton = styled.button<{ $selected: boolean }>`
-  flex: 1 1 0;
-  min-width: 0;
-  height: 1.55rem;
-  padding: 0 0.15rem;
-  border: 1px solid
-    ${(props) =>
-      props.$selected
-        ? props.theme.colors.text.secondary
-        : props.theme.colors.divider};
-  border-radius: 2px;
-  background: ${(props) =>
-    props.$selected ? props.theme.colors.bg.primary : 'transparent'};
-  color: ${(props) =>
-    props.$selected
-      ? props.theme.colors.text.primary
-      : props.theme.colors.text.secondary};
-  font-size: 0.58rem;
-  line-height: 1.1;
-  letter-spacing: 0.01em;
-  cursor: pointer;
+  & .MuiInputBase-root {
+    height: 100%;
+  }
 `
