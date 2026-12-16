@@ -493,37 +493,35 @@ const PadSurface = styled.div`
   border: 1px solid ${(props) => props.theme.colors.divider};
 `
 
-/**
- * Place a label at the midpoint of the longest open segment between crossings
- * (pad edges count as bounds). Falls back to the line midpoint.
- */
-function midpointBetweenCrossings(
+/** Crossing bounds + midpoints of each open segment, longest first. */
+function segmentMidpoints(
   crossings: ReadonlyArray<number>,
   lo = 0,
   hi = 1
-): number {
+): number[] {
   const pts = [
     lo,
     hi,
-    ...crossings.filter((c) => Number.isFinite(c) && c > lo + 1e-6 && c < hi - 1e-6),
+    ...crossings.filter(
+      (c) => Number.isFinite(c) && c > lo + 1e-6 && c < hi - 1e-6
+    ),
   ]
     .sort((a, b) => a - b)
     .filter((v, i, arr) => i === 0 || Math.abs(v - arr[i - 1]) > 1e-5)
 
   if (pts.length < 2) {
-    return (lo + hi) * 0.5
+    return [(lo + hi) * 0.5]
   }
 
-  let bestMid = (pts[0] + pts[1]) * 0.5
-  let bestLen = pts[1] - pts[0]
+  const mids: Array<{ mid: number; len: number }> = []
   for (let i = 0; i < pts.length - 1; i++) {
-    const len = pts[i + 1] - pts[i]
-    if (len > bestLen + 1e-9) {
-      bestLen = len
-      bestMid = (pts[i] + pts[i + 1]) * 0.5
-    }
+    mids.push({
+      mid: (pts[i] + pts[i + 1]) * 0.5,
+      len: pts[i + 1] - pts[i],
+    })
   }
-  return bestMid
+  mids.sort((a, b) => b.len - a.len)
+  return mids.map((m) => m.mid)
 }
 
 type OnLineLabel = {
@@ -536,36 +534,149 @@ type OnLineLabel = {
   wrap: boolean
 }
 
+/** Approx label AABB in pad-normalized space (pad ~200×180). */
+function labelAabb(label: OnLineLabel): {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+} {
+  const vertical = Math.abs(label.angleDeg) > 45
+  // "CENTER" ~0.16 wide × 0.055 tall when horizontal; swapped when rotated.
+  const halfW = vertical ? 0.038 : 0.095
+  const halfH = vertical ? 0.095 : 0.038
+  return {
+    x0: label.x - halfW,
+    y0: label.y - halfH,
+    x1: label.x + halfW,
+    y1: label.y + halfH,
+  }
+}
+
+function aabbsOverlap(
+  a: { x0: number; y0: number; x1: number; y1: number },
+  b: { x0: number; y0: number; x1: number; y1: number },
+  pad = 0.012
+): boolean {
+  return !(
+    a.x1 + pad < b.x0 ||
+    b.x1 + pad < a.x0 ||
+    a.y1 + pad < b.y0 ||
+    b.y1 + pad < a.y0
+  )
+}
+
+function clampPad(value: number): number {
+  return Math.min(0.92, Math.max(0.08, value))
+}
+
+/**
+ * Prefer mid-gap on the line; if that collides, try other gaps, then nudge
+ * along the line, then a slight perpendicular off-line shift.
+ */
+function placeLabelAvoidingCollisions(
+  seed: OnLineLabel,
+  alongMids: ReadonlyArray<number>,
+  placed: ReadonlyArray<OnLineLabel>,
+  axis: 'pan' | 'tilt'
+): OnLineLabel {
+  const alongNudge = [0, 0.05, -0.05, 0.1, -0.1, 0.15, -0.15, 0.22, -0.22]
+  const offNudge = [0, 0.028, -0.028, 0.045, -0.045]
+
+  const candidates: OnLineLabel[] = []
+  for (const mid of alongMids) {
+    for (const along of alongNudge) {
+      for (const off of offNudge) {
+        if (axis === 'pan') {
+          candidates.push({
+            ...seed,
+            x: clampPad(seed.x + off),
+            y: clampPad(mid + along),
+          })
+        } else {
+          candidates.push({
+            ...seed,
+            x: clampPad(mid + along),
+            y: clampPad(seed.y + off),
+          })
+        }
+      }
+    }
+  }
+
+  for (const candidate of candidates) {
+    const box = labelAabb(candidate)
+    const hits = placed.some((other) => aabbsOverlap(box, labelAabb(other)))
+    if (!hits) {
+      return candidate
+    }
+  }
+
+  // Last resort: keep preferred mid-gap even if slightly overlapping.
+  if (axis === 'pan') {
+    return { ...seed, y: clampPad(alongMids[0] ?? 0.5) }
+  }
+  return { ...seed, x: clampPad(alongMids[0] ?? 0.5) }
+}
+
 function buildOnLineLabels(guides: MoverPadGuides): OnLineLabel[] {
   const panXs = guides.pan.map((g) => g.x)
   const tiltYs = guides.tilt.map((g) => g.y)
-  const labels: OnLineLabel[] = []
+  const panGapMids = segmentMidpoints(tiltYs)
+  const tiltGapMids = segmentMidpoints(panXs)
 
-  for (const g of guides.pan) {
-    const y = midpointBetweenCrossings(tiltYs)
-    labels.push({
+  // Primaries first so wrap labels yield space.
+  const panOrdered = [...guides.pan].sort((a, b) => {
+    if (a.primary !== b.primary) return a.primary ? -1 : 1
+    return a.x - b.x
+  })
+  const tiltOrdered = [...guides.tilt].sort((a, b) => {
+    if (a.primary !== b.primary) return a.primary ? -1 : 1
+    return b.y - a.y
+  })
+
+  const placed: OnLineLabel[] = []
+
+  panOrdered.forEach((g, index) => {
+    // Rotate preferred gap so neighboring pan lines don't stack on one Y.
+    const rotatedMids =
+      panGapMids.length === 0
+        ? [0.5]
+        : [
+            ...panGapMids.slice(index % panGapMids.length),
+            ...panGapMids.slice(0, index % panGapMids.length),
+          ]
+    const seed: OnLineLabel = {
       key: `pan-${g.label}-${g.wrapIndex}`,
       text: g.label,
       x: g.x,
-      y,
+      y: rotatedMids[0] ?? 0.5,
       angleDeg: -90,
       wrap: !g.primary,
-    })
-  }
+    }
+    placed.push(placeLabelAvoidingCollisions(seed, rotatedMids, placed, 'pan'))
+  })
 
-  for (const g of guides.tilt) {
-    const x = midpointBetweenCrossings(panXs)
-    labels.push({
+  tiltOrdered.forEach((g, index) => {
+    const rotatedMids =
+      tiltGapMids.length === 0
+        ? [0.5]
+        : [
+            ...tiltGapMids.slice(index % tiltGapMids.length),
+            ...tiltGapMids.slice(0, index % tiltGapMids.length),
+          ]
+    const seed: OnLineLabel = {
       key: `tilt-${g.label}-${g.wrapIndex}`,
       text: g.label,
-      x,
+      x: rotatedMids[0] ?? 0.5,
       y: g.y,
       angleDeg: 0,
       wrap: !g.primary,
-    })
-  }
+    }
+    placed.push(placeLabelAvoidingCollisions(seed, rotatedMids, placed, 'tilt'))
+  })
 
-  return labels
+  return placed
 }
 
 /** Faint calibration guides + one on-line label per guide. */
