@@ -74,12 +74,6 @@ export default function XYAxispad({ splitIndex }: Props) {
   const moverAdvancedControlEnabled = useTypedSelector(
     (state) => state.gui.moverAdvancedControlEnabled
   )
-  const hasAnyMover = useDmxSelector((state) => {
-    return state.universe.some((fixture) => {
-      const fixtureType = state.fixtureTypesByID[fixture.type]
-      return fixtureType !== undefined && isMoverFixtureType(fixtureType)
-    })
-  })
   const splitGroups = useActiveLightScene(
     (scene) => scene.splitScenes[splitIndex]?.groups ?? {}
   )
@@ -297,9 +291,6 @@ export default function XYAxispad({ splitIndex }: Props) {
           </SelectRow>
         ) : (
           <SelectRow>
-            <MirrorOnlyHint>
-              Raw pad → DMX. Enable kinematics for Spot / Tandem.
-            </MirrorOnlyHint>
             <ModeIconRow>
               <IconToggle
                 type="button"
@@ -330,93 +321,82 @@ export default function XYAxispad({ splitIndex }: Props) {
           </SelectRow>
         )}
 
-        {!hasAnyMover && (
-          <DisabledHint>
-            Add movers to enable pan/tilt patterns.
-          </DisabledHint>
-        )}
-
         {kinematicsUiEnabled && displayMode === MOVER_MODE_TANDEM && (
-          <>
-            <ControlLabel>Distance</ControlLabel>
-            <SpreadInput
-              type="range"
-              title="Spacing between movers in tandem mode"
-              min={0}
-              max={MOVER_TANDEM_MAX_SPREAD}
-              step={0.01}
-              value={moverSpread}
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => e.stopPropagation()}
-              onChange={(event) => {
-                dispatch(
-                  setBaseParams({
-                    splitIndex,
-                    params: {
-                      moverSpread: Math.max(
-                        0,
-                        Math.min(
-                          MOVER_TANDEM_MAX_SPREAD,
-                          Number(event.target.value) || 0
-                        )
-                      ),
-                    },
-                  })
-                )
-              }}
-            />
-          </>
+          <SpreadInput
+            type="range"
+            title="Tandem distance"
+            aria-label="Tandem distance"
+            min={0}
+            max={MOVER_TANDEM_MAX_SPREAD}
+            step={0.01}
+            value={moverSpread}
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            onChange={(event) => {
+              dispatch(
+                setBaseParams({
+                  splitIndex,
+                  params: {
+                    moverSpread: Math.max(
+                      0,
+                      Math.min(
+                        MOVER_TANDEM_MAX_SPREAD,
+                        Number(event.target.value) || 0
+                      )
+                    ),
+                  },
+                })
+              )
+            }}
+          />
         )}
 
         {(displayMode === MOVER_MODE_MIRROR ||
           (!kinematicsUiEnabled && moverMode === MOVER_MODE_MIRROR)) && (
-          <>
-            <ControlLabel>Axis</ControlLabel>
-            <ModeIconRow>
-              <IconToggle
-                type="button"
-                $active={mirrorXEnabled}
-                title="Mirror left/right"
-                aria-label="Mirror left/right"
-                aria-pressed={mirrorXEnabled}
-                onClick={() => {
-                  const nextX = mirrorXEnabled ? 0 : 1
-                  const safeNextX = nextX === 0 && !mirrorYEnabled ? 1 : nextX
-                  dispatch(
-                    setBaseParams({
-                      splitIndex,
-                      params: {
-                        moverMirrorX: safeNextX,
-                      },
-                    })
-                  )
-                }}
-              >
-                <SwapHorizIcon fontSize="inherit" />
-              </IconToggle>
-              <IconToggle
-                type="button"
-                $active={mirrorYEnabled}
-                title="Mirror top/bottom"
-                aria-label="Mirror top/bottom"
-                aria-pressed={mirrorYEnabled}
-                onClick={() => {
-                  const nextY = mirrorYEnabled ? 0 : 1
-                  const safeNextY = nextY === 0 && !mirrorXEnabled ? 1 : nextY
-                  dispatch(
-                    setBaseParams({
-                      splitIndex,
-                      params: {
-                        moverMirrorY: safeNextY,
-                      },
-                    })
-                  )
-                }}
-              >
-                <SwapVertIcon fontSize="inherit" />
-              </IconToggle>
-            </ModeIconRow>
-          </>
+          <ModeIconRow>
+            <IconToggle
+              type="button"
+              $active={mirrorXEnabled}
+              title="Mirror left/right"
+              aria-label="Mirror left/right"
+              aria-pressed={mirrorXEnabled}
+              onClick={() => {
+                const nextX = mirrorXEnabled ? 0 : 1
+                const safeNextX = nextX === 0 && !mirrorYEnabled ? 1 : nextX
+                dispatch(
+                  setBaseParams({
+                    splitIndex,
+                    params: {
+                      moverMirrorX: safeNextX,
+                    },
+                  })
+                )
+              }}
+            >
+              <SwapHorizIcon fontSize="inherit" />
+            </IconToggle>
+            <IconToggle
+              type="button"
+              $active={mirrorYEnabled}
+              title="Mirror top/bottom"
+              aria-label="Mirror top/bottom"
+              aria-pressed={mirrorYEnabled}
+              onClick={() => {
+                const nextY = mirrorYEnabled ? 0 : 1
+                const safeNextY = nextY === 0 && !mirrorXEnabled ? 1 : nextY
+                dispatch(
+                  setBaseParams({
+                    splitIndex,
+                    params: {
+                      moverMirrorY: safeNextY,
+                    },
+                  })
+                )
+              }}
+            >
+              <SwapVertIcon fontSize="inherit" />
+            </IconToggle>
+          </ModeIconRow>
         )}
           </>
         ) : null}
@@ -483,9 +463,8 @@ const CenterMarker = styled.div`
 `
 
 const MoverControls = styled.div`
-  width: 180px;
-  min-width: 180px;
-  max-width: 180px;
+  width: max-content;
+  max-width: max-content;
   height: 100%;
   align-self: stretch;
   flex-shrink: 0;
@@ -495,7 +474,7 @@ const MoverControls = styled.div`
   background: #000b;
   border: 1px solid #ffffff22;
   border-radius: 0.35rem;
-  padding: 0.3rem 0.35rem;
+  padding: 0.25rem 0.3rem;
   scrollbar-width: thin;
   scrollbar-color: #7a7a7a99 #0000;
 
@@ -516,18 +495,20 @@ const MoverControls = styled.div`
 const ControlLabelRow = styled.div`
   display: flex;
   align-items: center;
-  gap: 0.15rem;
+  gap: 0.1rem;
+  white-space: nowrap;
 `
 
 const ControlLabel = styled.div`
   font-size: 0.62rem;
   color: #cfd8e8;
-  margin-bottom: 0.16rem;
-  margin-top: 0.22rem;
+  margin-bottom: 0.12rem;
+  margin-top: 0.1rem;
+  line-height: 1.1;
 `
 
 const SelectRow = styled.div`
-  margin-bottom: 0.14rem;
+  margin-bottom: 0.12rem;
 `
 
 const SpreadInput = styled.input`
@@ -557,20 +538,21 @@ const SpreadInput = styled.input`
 
 const ModeIconRow = styled.div`
   display: flex;
-  gap: 0.22rem;
+  flex-direction: column;
+  gap: 0.18rem;
+  width: 100%;
 `
 
 const IconToggle = styled.button<{ $active: boolean }>`
-  flex: 1 1 0;
-  min-width: 0;
+  width: 100%;
   border: 1px solid ${(props) => (props.$active ? '#8fb4ffbb' : '#ffffff33')};
   background: ${(props) => (props.$active ? '#1a3f7a' : '#101317')};
   color: ${(props) => (props.$active ? '#eaf2ff' : '#d9e3f2')};
-  font-size: 1.05rem;
+  font-size: 1rem;
   line-height: 1;
   border-radius: 0.28rem;
   cursor: pointer;
-  padding: 0.28rem 0.18rem;
+  padding: 0.22rem 0.12rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -578,17 +560,4 @@ const IconToggle = styled.button<{ $active: boolean }>`
   .MuiSvgIcon-root {
     font-size: inherit;
   }
-`
-
-const DisabledHint = styled.div`
-  font-size: 0.58rem;
-  color: #e6b7b7;
-  margin-top: 0.2rem;
-`
-
-const MirrorOnlyHint = styled.div`
-  font-size: 0.55rem;
-  color: #b8c4d4;
-  line-height: 1.25;
-  margin-bottom: 0.2rem;
 `
