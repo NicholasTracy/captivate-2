@@ -90,7 +90,7 @@ export const paramBundles: { [key in ParamBundle]: DefaultParam[] } = {
     'moverMode',
   ],
   position: ['x', 'y', 'width', 'height', 'positionFeather'],
-  depth: ['z', 'depth'],
+  depth: ['z', 'depth', 'depthFeather'],
   hsb: ['hue', 'saturation', 'brightness'],
   wwauv: ['white', 'warmWhite', 'amber', 'uv'],
 }
@@ -540,6 +540,7 @@ export default function ParamAddButton({ splitIndex }: Props) {
                     // Stage-center full depth (z=1 + depth=1 yields an empty window).
                     newParams.z = 0
                     newParams.depth = 1
+                    newParams.depthFeather = initialParams.depthFeather ?? 0
                     newParams.zCenterReference = 0
                     dispatch(setFxtrDepthOn(true))
                   } else if (option === 'hsb') {

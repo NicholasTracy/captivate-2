@@ -131,10 +131,14 @@ interface Params {
 }
 
 const auxColorSliderStyle: CSSProperties = {
+  height: '180px',
+  minHeight: '180px',
   marginRight: '0.35rem',
 }
 
 const auxColorSliderLastStyle: CSSProperties = {
+  height: '180px',
+  minHeight: '180px',
   marginRight: '0.85rem',
 }
 
@@ -142,6 +146,7 @@ const auxColorSliderLastStyle: CSSProperties = {
 const stageLightMapSliderWrapperStyle: CSSProperties = {
   height: '180px',
   minHeight: '180px',
+  marginRight: '0.85rem',
 }
 
 export default function ParamsControl({ splitIndex }: Params) {

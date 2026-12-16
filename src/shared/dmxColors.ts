@@ -100,24 +100,42 @@ export function getColorChannelLevel(
   )
 }
 
-type StandardHueName = 'Red' | 'Yellow' | 'Green' | 'Cyan' | 'Blue' | 'Magenta'
-type SpecialColorName = 'White' | 'Warm White' | 'Amber' | 'UV'
+type StandardHueName =
+  | 'Red'
+  | 'Orange'
+  | 'Yellow'
+  | 'Green'
+  | 'Cyan'
+  | 'Blue'
+  | 'Purple'
+  | 'Magenta'
+/** Specialty LED emitters (dedicated sliders) vs RGB-mixed white for wheels. */
+type SpecialColorName =
+  | 'White'
+  | 'White (RGB)'
+  | 'Warm White'
+  | 'Amber'
+  | 'UV'
 
 export const huesByName: { [key in StandardHueName]: Normalized } = {
   Red: 0.0,
+  Orange: 0.08,
   Yellow: 0.166,
   Green: 0.333,
   Cyan: 0.5,
   Blue: 0.666,
+  Purple: 0.78,
   Magenta: 0.833,
 }
 
 const hueNames: [StandardHueName, Normalized][] = [
   ['Red', 0.0],
+  ['Orange', 0.08],
   ['Yellow', 0.16],
   ['Green', 0.33],
   ['Cyan', 0.5],
   ['Blue', 0.66],
+  ['Purple', 0.78],
   ['Magenta', 0.83],
   ['Red', 1.0],
 ]
@@ -156,11 +174,14 @@ type StandardColorName = StandardHueName | SpecialColorName
 
 export const standardColorNames: StandardColorName[] = [
   'Red',
+  'Orange',
   'Yellow',
   'Green',
   'Cyan',
   'Blue',
+  'Purple',
   'Magenta',
+  'White (RGB)',
   'White',
   'Warm White',
   'Amber',
@@ -170,6 +191,10 @@ export const standardColorNames: StandardColorName[] = [
 export function colorByName(color: StandardColorName): ColorChannel {
   if (color === 'White') {
     return { kind: 'white', hue: 0, saturation: 0 }
+  } else if (color === 'White (RGB)') {
+    // Explicit kind 'color' so HSV/RGB mixing can hit this wheel slot without
+    // routing through the specialty white emitter path.
+    return { kind: 'color', hue: 0, saturation: 0 }
   } else if (color === 'Warm White') {
     return {
       kind: 'warmWhite',
@@ -196,10 +221,20 @@ export function approximateStandardColor(
 
   const delta = 0.02
   if (color.saturation < delta) {
-    return 'White'
+    // Explicit RGB-mixed white slot (kind color + low sat), not specialty White.
+    return 'White (RGB)'
   } else if (1.0 - color.saturation < delta) {
-    for (const [name, hue] of hueNames) {
-      if (Math.abs(hue - color.hue) < delta) {
+    for (const name of [
+      'Red',
+      'Orange',
+      'Yellow',
+      'Green',
+      'Cyan',
+      'Blue',
+      'Purple',
+      'Magenta',
+    ] as const) {
+      if (circularHueDelta(color.hue, huesByName[name]) < delta) {
         return name
       }
     }

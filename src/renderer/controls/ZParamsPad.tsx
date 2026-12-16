@@ -1,18 +1,21 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { CSSProperties } from 'react'
 import styled from 'styled-components'
 import { useDispatch } from 'react-redux'
 import useDragMapped from '../hooks/useDragMapped'
 import { incrementBaseParams, setBaseParams } from '../redux/controlSlice'
 import { useBaseParam, useDmxSelector } from '../redux/store'
-import { useOutputParam } from '../redux/realtimeStore'
+import { useOutputParam, useRealtimeSelector } from '../redux/realtimeStore'
 import { STAGE_SNAP_GRID_FEET, snapStageAxisNormalized } from '../../shared/stage'
 import { secondaryEnabled } from '../base/keyUtil'
 import Cursor from '../base/Cursor'
 import ParamXButton from './ParamXButton'
 import { paramBundles } from './ParamAddButton'
 import SplitDimensionSlider from './SplitDimensionSlider'
+import ParamSlider from './ParamSlider'
 import { SliderMidiOverlay } from '../base/MidiOverlay'
 import { makeSetBaseParamAction } from '../redux/deviceState'
+import { initParams } from '../../shared/params'
 
 interface Props {
   splitIndex: number
@@ -21,6 +24,13 @@ interface Props {
 type ZCenterMode = 'stage' | 'dance'
 
 const Z_DEPTH_CENTER_PARAM = 'zCenterReference'
+
+/** Match XY pad height / feather slider spacing. */
+const featherSliderStyle: CSSProperties = {
+  height: '180px',
+  minHeight: '180px',
+  marginRight: '0.85rem',
+}
 
 function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value))
@@ -45,8 +55,6 @@ function zCenterModeValue(mode: ZCenterMode): number {
 }
 
 function zCenterPreset(mode: ZCenterMode): number {
-  // Stage reference keeps Z anchored at the stage edge.
-  // Dance reference centers Z in the middle of the dance floor.
   return mode === 'dance' ? 0.5 : 0
 }
 
@@ -54,10 +62,12 @@ function ZWindow({
   z,
   depth,
   centerMode,
+  feather = 0,
 }: {
   z: number
   depth: number
   centerMode: ZCenterMode
+  feather?: number
 }) {
   const safeZ = clamp01(z)
   const safeDepth = clamp01(depth)
@@ -66,13 +76,45 @@ function ZWindow({
   const width =
     centerMode === 'dance' ? safeDepth : clamp01(safeZ + safeDepth) - safeZ
 
+  const f = clamp01(feather)
+  const fadeInsetPct = f * (40 + 60 * f)
+  const useFeather = f > 0.001
+  const maskImage = useFeather
+    ? `linear-gradient(to right, transparent 0%, #000 ${fadeInsetPct}%, #000 ${
+        100 - fadeInsetPct
+      }%, transparent 100%)`
+    : undefined
+
   return (
-    <WindowRoot
-      style={{
-        left: `${left * 100}%`,
-        width: `${width * 100}%`,
-      }}
-    />
+    <>
+      <WindowRoot
+        style={{
+          left: `${left * 100}%`,
+          width: `${Math.max(0, width) * 100}%`,
+          border: useFeather ? '1px solid #aff5' : '1px solid #aff3',
+          WebkitMaskImage: maskImage,
+          maskImage,
+          WebkitMaskComposite: useFeather ? 'source-in' : undefined,
+          maskComposite: useFeather ? 'intersect' : undefined,
+        }}
+      />
+      {useFeather ? (
+        <WindowCoreFrame
+          style={{
+            left: `${left * 100}%`,
+            width: `${Math.max(0, width) * 100}%`,
+          }}
+          aria-hidden
+        >
+          <WindowCoreEdge
+            style={{
+              left: `${fadeInsetPct}%`,
+              width: `${100 - fadeInsetPct * 2}%`,
+            }}
+          />
+        </WindowCoreFrame>
+      ) : null}
+    </>
   )
 }
 
@@ -83,10 +125,17 @@ export default function ZParamsPad({ splitIndex }: Props) {
 
   const z = useBaseParam('z', splitIndex)
   const depth = useBaseParam('depth', splitIndex)
+  const depthFeather = useBaseParam('depthFeather', splitIndex)
   const zCenterModeRaw = useBaseParam(Z_DEPTH_CENTER_PARAM, splitIndex)
 
   const outZ = useOutputParam('z', splitIndex)
   const outDepth = useOutputParam('depth', splitIndex)
+  const featherOut = useRealtimeSelector((state) => {
+    const modulated =
+      state.splitStates[splitIndex]?.outputParams?.depthFeather
+    if (modulated !== undefined) return modulated
+    return depthFeather ?? 0
+  })
 
   const isEnabled = z !== undefined && depth !== undefined
   const baseZ = axisPosZ(z)
@@ -94,6 +143,17 @@ export default function ZParamsPad({ splitIndex }: Props) {
   const outputDepth = axisWidthZ(outDepth)
 
   const centerMode = zCenterModeFromValue(zCenterModeRaw)
+
+  useEffect(() => {
+    if (!isEnabled) return
+    if (depthFeather !== undefined) return
+    dispatch(
+      setBaseParams({
+        splitIndex,
+        params: { depthFeather: initParams().depthFeather },
+      })
+    )
+  }, [depthFeather, dispatch, isEnabled, splitIndex])
 
   function applyCenterMode(mode: ZCenterMode) {
     dispatch(
@@ -148,7 +208,7 @@ export default function ZParamsPad({ splitIndex }: Props) {
           params={[...paramBundles.depth, Z_DEPTH_CENTER_PARAM]}
         />
       </ParamToolbar>
-      <ParamBodyRow>
+      <PadRow>
         <SliderMidiOverlay
           action={makeSetBaseParamAction(splitIndex, 'z')}
           style={{
@@ -159,9 +219,15 @@ export default function ZParamsPad({ splitIndex }: Props) {
             flexShrink: 0,
           }}
         >
-          <PadRoot ref={dragContainer} onPointerDown={onPointerDown}>
-            <ZWindow z={outputZ} depth={outputDepth} centerMode={centerMode} />
-            <Cursor x={outputZ} y={0.5} color="#f2c66daa" withVertical />
+          <PlotArea ref={dragContainer} onPointerDown={onPointerDown}>
+            <CenterMarker aria-hidden />
+            <ZWindow
+              z={outputZ}
+              depth={outputDepth}
+              centerMode={centerMode}
+              feather={featherOut}
+            />
+            <Cursor x={outputZ} y={0.5} color="#aff9" withVertical />
             <Cursor x={baseZ} y={0.5} color="#fff" withVertical />
             <CenterButton
               type="button"
@@ -205,8 +271,8 @@ export default function ZParamsPad({ splitIndex }: Props) {
                 </CenterOption>
               </CenterPopup>
             )}
-            <PadCaption>Z Depth Axis</PadCaption>
-          </PadRoot>
+            <PadCaption>Z Depth</PadCaption>
+          </PlotArea>
         </SliderMidiOverlay>
 
         <DepthControls
@@ -222,7 +288,15 @@ export default function ZParamsPad({ splitIndex }: Props) {
             />
           </DepthRack>
         </DepthControls>
-      </ParamBodyRow>
+
+        <ParamSlider
+          param="depthFeather"
+          splitIndex={splitIndex}
+          hideRemoveButton
+          label="Feather"
+          wrapperStyle={featherSliderStyle}
+        />
+      </PadRow>
     </Root>
   )
 }
@@ -232,7 +306,7 @@ const Root = styled.div`
   width: max-content;
   min-width: 200px;
   height: 180px;
-  margin-right: 1rem;
+  margin-right: 0.85rem;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -253,36 +327,92 @@ const ParamToolbar = styled.div`
   pointer-events: auto;
 `
 
-const ParamBodyRow = styled.div`
+const PadRow = styled.div`
   flex: 1 1 auto;
   min-height: 0;
-  padding-top: 0;
-  box-sizing: border-box;
   display: flex;
   flex-direction: row;
   align-items: stretch;
   gap: 0.42rem;
 `
 
-const PadRoot = styled.div`
+const PlotArea = styled.div`
   position: relative;
   width: 200px;
   min-width: 200px;
   height: 100%;
   min-height: 180px;
   flex-shrink: 0;
+  overflow: hidden;
   background: #000;
   border: 1px solid ${(props) => props.theme.colors.divider};
-  overflow: hidden;
 `
 
 const WindowRoot = styled.div`
   position: absolute;
   top: 0;
   height: 100%;
-  background: #ffd9662f;
-  border: 1px solid #ffd96688;
+  background: #aff2;
   border-radius: 0.2rem;
+  box-sizing: border-box;
+  pointer-events: none;
+`
+
+const WindowCoreFrame = styled.div`
+  position: absolute;
+  top: 0;
+  height: 100%;
+  pointer-events: none;
+  box-sizing: border-box;
+`
+
+const WindowCoreEdge = styled.div`
+  position: absolute;
+  top: 8%;
+  height: 84%;
+  border: 1px dashed rgba(170, 255, 255, 0.55);
+  border-radius: 0.12rem;
+  box-sizing: border-box;
+  pointer-events: none;
+`
+
+const CenterMarker = styled.div`
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.9rem;
+  height: 0.9rem;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  border: 1px solid #ffffff6a;
+  background: radial-gradient(
+    circle at center,
+    #ffffff55 0 22%,
+    #ffffff05 58%,
+    #0000 100%
+  );
+  pointer-events: none;
+  z-index: 0;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    background: #ffffff5a;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  &::before {
+    width: 0.04rem;
+    height: 1.1rem;
+  }
+
+  &::after {
+    width: 1.1rem;
+    height: 0.04rem;
+  }
 `
 
 const PadCaption = styled.div`
@@ -290,7 +420,7 @@ const PadCaption = styled.div`
   left: 0.3rem;
   bottom: 0.2rem;
   font-size: 0.62rem;
-  color: #ffe7a9;
+  color: #cfefff;
   background: #0009;
   border-radius: 0.2rem;
   padding: 0.06rem 0.28rem;
@@ -301,7 +431,7 @@ const CenterButton = styled.button`
   left: 0.3rem;
   top: 0.3rem;
   font-size: 0.6rem;
-  color: #ffe9ba;
+  color: #cfefff;
   background: #0008;
   border: 1px solid #ffffff3d;
   border-radius: 0.2rem;

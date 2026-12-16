@@ -215,16 +215,21 @@ export function windowAxisOverlapMultiplier(
 export function getWindowMultiplier2D(
   fixtureWindow: Window2D_t,
   movingWindow: Window2D_t,
-  feather: Normalized = 0
+  feather: Normalized = 0,
+  /** Soft edge for Z only; defaults to XY `feather` when omitted. */
+  depthFeather?: Normalized
 ) {
   const f = clampNormalized(feather)
+  const zf = clampNormalized(
+    depthFeather === undefined ? feather : depthFeather
+  )
   const axes: number[] = [
     windowAxisOverlapMultiplier(fixtureWindow.x, movingWindow.x, f),
     windowAxisOverlapMultiplier(fixtureWindow.y, movingWindow.y, f),
   ]
   if (fixtureWindow.z !== undefined && movingWindow.z !== undefined) {
     axes.push(
-      windowAxisOverlapMultiplier(fixtureWindow.z, movingWindow.z, f)
+      windowAxisOverlapMultiplier(fixtureWindow.z, movingWindow.z, zf)
     )
   }
   // Geometric mean: corners stay brighter than raw X×Y×Z product at high feather.
@@ -950,6 +955,20 @@ export function getDmxValue(
             chaseLevel
           ) * master
 
+      // Specialty emitters only follow their dedicated sliders — never HSV pad mix.
+      if (
+        kind === 'white' ||
+        kind === 'warmWhite' ||
+        kind === 'amber' ||
+        kind === 'uv'
+      ) {
+        const dedicated = dedicatedColorParam(params, kind)
+        if (dedicated === null) {
+          return 0
+        }
+        return clampNormalized(dedicated) * outputScale * DMX_MAX_VALUE
+      }
+
       const dedicated = dedicatedColorParam(params, kind)
       if (dedicated !== null) {
         return clampNormalized(dedicated) * outputScale * DMX_MAX_VALUE
@@ -1202,7 +1221,10 @@ export function getWindowRandomizerLevel(
   const windowLevel = getWindowMultiplier2D(
     fixtureWindow,
     movingWindow,
-    getParam(params, 'positionFeather')
+    getParam(params, 'positionFeather'),
+    params.depthFeather !== undefined
+      ? getParam(params, 'depthFeather')
+      : undefined
   )
   return applyEnvelopeGates(
     windowLevel,

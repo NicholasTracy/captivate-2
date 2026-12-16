@@ -155,7 +155,7 @@ const Root = styled.div`
   width: max-content;
   min-width: 200px;
   height: 180px;
-  margin-right: 1rem;
+  margin-right: 0.85rem;
   display: flex;
   flex-direction: column;
   align-items: stretch;

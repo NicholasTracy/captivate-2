@@ -13,6 +13,7 @@ export type DefaultParam =
   | 'positionFeather'
   | 'z'
   | 'depth'
+  | 'depthFeather'
   | 'intensity'
   | 'strobe'
   | 'strobeRgb'
@@ -92,6 +93,7 @@ export function initParams(): { [key in DefaultParam]: number } {
     positionFeather: 0.0,
     z: 1.0,
     depth: 1.0,
+    depthFeather: 0.0,
     intensity: 1.0,
     strobe: 0.0,
     strobeRgb: 1.0,
@@ -141,6 +143,7 @@ const defaultParams: { [key in DefaultParam]: number } = {
   positionFeather: 0.0,
   z: 1.0,
   depth: 1.0,
+  depthFeather: 0.0,
   intensity: 1.0,
   strobe: 0.0,
   strobeRgb: 1.0,
@@ -255,6 +258,7 @@ export const defaultParamsList: DefaultParam[] = [
   'positionFeather',
   'z',
   'depth',
+  'depthFeather',
   'intensity',
   'strobe',
   'randomize',
@@ -295,6 +299,7 @@ const paramDisplayNames: { [key: string]: string } = {
   uv: 'UV',
   z: 'Z',
   depth: 'Depth',
+  depthFeather: 'Feather',
   positionFeather: 'Feather',
   randomize: 'Randomize',
   chase: 'Chase',

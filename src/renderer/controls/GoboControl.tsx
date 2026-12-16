@@ -96,17 +96,27 @@ export default function GoboControl({ splitIndex }: Props) {
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
-    height: '10rem',
-    marginRight: '1rem',
+    height: '180px',
+    minHeight: '180px',
+    marginRight: '0.85rem',
     position: 'relative',
-    paddingTop: '1.05rem',
+    paddingLeft: '1.25rem',
     boxSizing: 'border-box',
   }
 
   const content = (
     <>
       <ParamXButton splitIndex={splitIndex} params={['gobo']} />
-      <div style={{ flex: '1 1 auto', minHeight: 0, alignSelf: 'stretch', width: '100%' }}>
+      <SideLabel aria-hidden>Gobo</SideLabel>
+      <div
+        style={{
+          flex: '1 1 auto',
+          minHeight: 0,
+          alignSelf: 'stretch',
+          width: '100%',
+        }}
+        title={selectedLabel}
+      >
         <SliderBase orientation="vertical" radius={sliderRadius} onChange={onChange}>
           <Detents slotCount={slotCount} />
           <SliderCursor
@@ -126,8 +136,7 @@ export default function GoboControl({ splitIndex }: Props) {
           />
         </SliderBase>
       </div>
-      <div style={{ marginTop: '1rem' }}>Gobo</div>
-      <SelectedLabel>{selectedLabel}</SelectedLabel>
+      <SelectedLabel title={selectedLabel}>{selectedLabel}</SelectedLabel>
     </>
   )
 
@@ -154,6 +163,20 @@ function Detents({ slotCount }: { slotCount: number }) {
   )
 }
 
+const SideLabel = styled.div`
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translate(-10%, -50%) rotate(-90deg);
+  transform-origin: center center;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  color: ${(props) => props.theme.colors.text.primary};
+  pointer-events: none;
+  white-space: nowrap;
+`
+
 const Detent = styled.div`
   position: absolute;
   left: -0.15rem;
@@ -165,10 +188,16 @@ const Detent = styled.div`
 `
 
 const SelectedLabel = styled.div`
-  font-size: 0.68rem;
+  position: absolute;
+  left: 1.25rem;
+  right: 0;
+  bottom: 0.08rem;
+  font-size: 0.58rem;
   color: ${(props) => props.theme.colors.text.secondary};
-  width: 4.8rem;
   text-align: center;
-  margin-top: 0.2rem;
-  line-height: 1.15;
+  line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
 `

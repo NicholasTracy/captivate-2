@@ -79,7 +79,7 @@ const Root = styled.button<{ $toolbar: boolean }>`
   `
       : `
     position: absolute;
-    top: 0.22rem;
-    right: calc(0.22rem - 10px);
+    top: -0.42rem;
+    right: calc(-0.72rem - 10px);
   `}
 `
