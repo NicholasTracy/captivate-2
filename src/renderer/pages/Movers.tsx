@@ -291,6 +291,18 @@ export default function MoversPage() {
   }, [calibrationFixtureId, moverFixtures])
 
   const calibrationFixtureType = calibrationFixtureRow?.fixtureType ?? null
+  const calibrationLiveAxis = useMemo(() => {
+    if (calibrationFixtureId === null) {
+      return null
+    }
+    const index = moverFixtures.findIndex(
+      (fixture) => fixture.fixtureId === calibrationFixtureId
+    )
+    if (index < 0) {
+      return null
+    }
+    return moverAxisSnapshots[index] ?? null
+  }, [calibrationFixtureId, moverAxisSnapshots, moverFixtures])
   const mapMovers = useMemo<MoverMapView[]>(() => {
     return moverFixtures.map((row, index) => {
       const axis = moverAxisSnapshots[index] ?? null
@@ -848,9 +860,15 @@ export default function MoversPage() {
         <DialogContent dividers>
           <DialogHint>
             Fixture: {calibrationFixtureLabel || 'Selected mover fixture'}. Click or
-            focus a field to preview that DMX value live on the head (master opens
-            so the beam is visible). Close clears the override.
+            focus a field to preview that DMX value live on the head (master +
+            shutter open). Close clears the override.
           </DialogHint>
+          <LiveDmxReadout>
+            Live DMX out:{' '}
+            {calibrationLiveAxis !== null
+              ? `pan ${Math.round(calibrationLiveAxis.panRaw)} · tilt ${Math.round(calibrationLiveAxis.tiltRaw)}`
+              : '— (no axis signal yet)'}
+          </LiveDmxReadout>
 
           {calibrationFixtureRow !== null && (
             <MountRow>
@@ -1933,6 +1951,17 @@ const DialogHint = styled.div`
   font-size: 0.82rem;
   color: ${(props) => props.theme.colors.text.secondary};
   margin-bottom: 0.8rem;
+`
+
+const LiveDmxReadout = styled.div`
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: ${(props) => props.theme.colors.text.primary};
+  background: ${(props) => props.theme.colors.bg.primary};
+  border: 1px solid ${(props) => props.theme.colors.divider};
+  border-radius: 0.3rem;
+  padding: 0.35rem 0.55rem;
+  margin: -0.35rem 0 0.85rem;
 `
 
 

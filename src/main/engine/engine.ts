@@ -766,6 +766,12 @@ export function start(
     on_new_control_state: (newState) => {
       const prevState = _controlState
       const liveOutputChanged = controlStateAffectsLiveDmxOutput(prevState, newState)
+      const hasLivePreviewOverride =
+        newState.gui.moverCalibrationOverride != null ||
+        newState.gui.fixtureChannelPreviewOverride != null ||
+        newState.gui.colorMapCalibrationOverride != null ||
+        newState.gui.goboMapCalibrationOverride != null ||
+        newState.gui.prismMapCalibrationOverride != null
       if (shouldResetMoverJointMotion(prevState, newState)) {
         resetMoverJointMotionState()
       }
@@ -778,7 +784,9 @@ export function start(
         newState.control.light.byId[newState.control.light.active]?.splitScenes
           ?.length ?? 0
       )
-      if (liveOutputChanged) {
+      // Always flush while a live preview override is active so calibration
+      // clicks reach DMX even if reference-equality checks miss a change.
+      if (liveOutputChanged || hasLivePreviewOverride) {
         scheduleLiveOutputFlush()
       }
     },

@@ -600,29 +600,113 @@ function applyFixtureChannelPreview(
   })
 }
 
+function isPanTiltSpeedChannel(channel: FixtureChannel): boolean {
+  if (channel.type !== 'custom') {
+    return false
+  }
+  const name = channel.name?.toLowerCase() ?? ''
+  return name.includes('speed') && (name.includes('pan') || name.includes('tilt') || name.includes('pt') || name.includes('p/t') || name === 'speed')
+}
+
 /**
  * Final-pass mover calibration preview — always wins over scene/axis math so
  * focus/click in the Movers calibration dialog moves the head whether or not
  * transport is playing or the active scene has an axis split.
+ *
+ * Writes by absolute patched address from `state.dmx.universe` (not flatten
+ * partitions), so fixtureId / channel-family splits cannot miss the head.
  */
 function applyMoverCalibrationOverride(
   state: CleanReduxState,
   allFixtures: FlattenedFixture[],
-  channels: number[]
+  channels: number[],
+  universeIndex: number
 ): void {
   const override = state.gui.moverCalibrationOverride ?? null
   if (override === null) {
     return
   }
 
+  const patched = state.dmx.universe.find(
+    (fixture) =>
+      fixture.id === override.fixtureId &&
+      (fixture.universe ?? 1) === universeIndex
+  )
+
+  if (patched !== undefined) {
+    const fixtureType = state.dmx.fixtureTypesByID[patched.type]
+    if (fixtureType === undefined) {
+      return
+    }
+
+    const startCh = patched.ch
+    fixtureType.channels.forEach((channel, channelIndex) => {
+      const channelIdx = startCh + channelIndex - 1
+
+      if (channel.type === 'master') {
+        writeDmxChannel(channels, channelIdx, channel.max)
+        return
+      }
+
+      if (channel.type === 'strobe') {
+        // default_solid is the non-strobe open value Captivate scenes use.
+        writeDmxChannel(
+          channels,
+          channelIdx,
+          clampDmxValue(channel.default_solid, DMX_MIN_VALUE)
+        )
+        return
+      }
+
+      if (channel.type === 'custom' && isPanTiltSpeedChannel(channel)) {
+        // Most movers: 0 = fastest. Prefer min (usually 0) so the head slews.
+        writeDmxChannel(channels, channelIdx, channel.min)
+        return
+      }
+
+      if (channel.type !== 'axis') {
+        return
+      }
+
+      const overrideDmx =
+        channel.dir === 'x' ? override.panDmx : override.tiltDmx
+
+      if (channel.isFine) {
+        writeDmxChannel(channels, channelIdx, channel.min)
+        return
+      }
+
+      writeDmxChannel(
+        channels,
+        channelIdx,
+        clampDmxValue(overrideDmx, channel.min)
+      )
+    })
+    return
+  }
+
+  // Legacy fixtures without id: fall back to flatten fixtureId matching.
   forEachChannel(allFixtures, (_fixtureIdx, fixture, channelIdx, channel) => {
     if (fixture.fixtureId !== override.fixtureId) {
       return
     }
 
-    // Open intensity so bound-corner / home aim is visible on the floor.
     if (channel.type === 'master') {
       writeDmxChannel(channels, channelIdx, channel.max)
+      return
+    }
+
+    if (channel.type === 'strobe') {
+      writeDmxChannel(
+        channels,
+        channelIdx,
+        clampDmxValue(channel.default_solid, DMX_MIN_VALUE)
+      )
+      return
+    }
+
+    if (channel.type === 'custom' && isPanTiltSpeedChannel(channel)) {
+      writeDmxChannel(channels, channelIdx, channel.min)
       return
     }
 
@@ -1001,9 +1085,9 @@ function calculateDmxForUniverse(
   })
 
   applyFixtureChannelPreview(state, all_fixtures, channels)
-  applyMoverCalibrationOverride(state, all_fixtures, channels)
+  applyMoverCalibrationOverride(state, all_fixtures, channels, universeIndex)
 
-  // Apply any overwrites last.
+  // Apply any overwrites last. Mixer overwrites still win (intentional).
   // JSON-saved sparse mixer slots become `null`; only finite numbers override.
   const overwrites = getUniverseOverwrites(state.mixer, universeIndex)
   indexArray(DMX_NUM_CHANNELS).forEach((i) => {
