@@ -1,10 +1,14 @@
 import { useEffect, useMemo } from 'react'
 import styled from 'styled-components'
 import { useDispatch } from 'react-redux'
+import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong'
+import FlipIcon from '@mui/icons-material/Flip'
+import GroupWorkIcon from '@mui/icons-material/GroupWork'
+import SwapHorizIcon from '@mui/icons-material/SwapHoriz'
+import SwapVertIcon from '@mui/icons-material/SwapVert'
 import useDragMapped from '../hooks/useDragMapped'
 import { setBaseParams } from '../redux/controlSlice'
 import XYAxisCursor from './XYAxisCursor'
-import Select from '../base/Select'
 import { useBaseParam, useDmxSelector, useTypedSelector, useActiveLightScene } from 'renderer/redux/store'
 import { isMoverFixtureType } from '../../shared/dmxFixtures'
 import MidiOverlay_xy from '../base/MidiOverlay_xy'
@@ -53,10 +57,16 @@ function moverModeFromOption(option: MoverModeOption): number {
   return MOVER_MODE_FOLLOW_SPOT
 }
 
-function moverModeOptionLabel(option: MoverModeOption, kinematicsOn: boolean) {
+function moverModeTooltip(option: MoverModeOption, kinematicsOn: boolean) {
   if (option === 'tandem') return 'Tandem'
   if (option === 'mirror') return 'Mirror'
   return kinematicsOn ? 'Follow Spot' : 'Follow'
+}
+
+function MoverModeIcon({ option }: { option: MoverModeOption }) {
+  if (option === 'tandem') return <GroupWorkIcon fontSize="inherit" />
+  if (option === 'mirror') return <FlipIcon fontSize="inherit" />
+  return <CenterFocusStrongIcon fontSize="inherit" />
 }
 
 export default function XYAxispad({ splitIndex }: Props) {
@@ -236,52 +246,61 @@ export default function XYAxispad({ splitIndex }: Props) {
         {moverAdvancedControlEnabled ? (
           <>
         <ControlLabelRow>
-          <ControlLabel>Mover Pattern</ControlLabel>
+          <ControlLabel>Pattern</ControlLabel>
           <MoverPatternHelpButton />
         </ControlLabelRow>
         {kinematicsUiEnabled ? (
           <SelectRow>
-            <Select
-              label="Mover Pattern"
-              val={moverModeToOption(moverMode)}
-              items={modeOptions}
-              labelForItem={(option) =>
-                moverModeOptionLabel(option, kinematicsUiEnabled)
-              }
-              onChange={(newMode) => {
-                const nextMode = moverModeFromOption(newMode)
-                const nextParams: { [key: string]: number } = {
-                  moverMode: nextMode,
-                }
-                if (
-                  nextMode === MOVER_MODE_MIRROR &&
-                  !mirrorXEnabled &&
-                  !mirrorYEnabled
-                ) {
-                  nextParams.moverMirrorX = 1
-                  nextParams.moverMirrorY = 0
-                }
-                dispatch(
-                  setBaseParams({
-                    splitIndex,
-                    params: nextParams,
-                  })
+            <ModeIconRow>
+              {modeOptions.map((option) => {
+                const active = moverModeToOption(moverMode) === option
+                return (
+                  <IconToggle
+                    key={option}
+                    type="button"
+                    $active={active}
+                    title={moverModeTooltip(option, kinematicsUiEnabled)}
+                    aria-label={moverModeTooltip(option, kinematicsUiEnabled)}
+                    aria-pressed={active}
+                    onClick={() => {
+                      const nextMode = moverModeFromOption(option)
+                      const nextParams: { [key: string]: number } = {
+                        moverMode: nextMode,
+                      }
+                      if (
+                        nextMode === MOVER_MODE_MIRROR &&
+                        !mirrorXEnabled &&
+                        !mirrorYEnabled
+                      ) {
+                        nextParams.moverMirrorX = 1
+                        nextParams.moverMirrorY = 0
+                      }
+                      dispatch(
+                        setBaseParams({
+                          splitIndex,
+                          params: nextParams,
+                        })
+                      )
+                    }}
+                  >
+                    <MoverModeIcon option={option} />
+                  </IconToggle>
                 )
-              }}
-              style={{ width: '100%' }}
-            />
+              })}
+            </ModeIconRow>
           </SelectRow>
         ) : (
           <SelectRow>
             <MirrorOnlyHint>
-              Raw pad → DMX. Enable kinematics on a mover group for Follow Spot /
-              Tandem.
+              Raw pad → DMX. Enable kinematics for Spot / Tandem.
             </MirrorOnlyHint>
-            <ToggleRow>
-              <RadioButton
+            <ModeIconRow>
+              <IconToggle
                 type="button"
                 $active={moverMode === MOVER_MODE_MIRROR}
-                title="Enable mirror mode"
+                title="Mirror"
+                aria-label="Mirror"
+                aria-pressed={moverMode === MOVER_MODE_MIRROR}
                 onClick={() => {
                   const nextOn = moverMode !== MOVER_MODE_MIRROR
                   dispatch(
@@ -299,10 +318,9 @@ export default function XYAxispad({ splitIndex }: Props) {
                   )
                 }}
               >
-                <RadioDot $active={moverMode === MOVER_MODE_MIRROR} aria-hidden />
-                <span>Mirror</span>
-              </RadioButton>
-            </ToggleRow>
+                <FlipIcon fontSize="inherit" />
+              </IconToggle>
+            </ModeIconRow>
           </SelectRow>
         )}
 
@@ -314,7 +332,7 @@ export default function XYAxispad({ splitIndex }: Props) {
 
         {kinematicsUiEnabled && displayMode === MOVER_MODE_TANDEM && (
           <>
-            <ControlLabel>Tandem Distance</ControlLabel>
+            <ControlLabel>Distance</ControlLabel>
             <SpreadInput
               type="range"
               title="Spacing between movers in tandem mode"
@@ -347,12 +365,14 @@ export default function XYAxispad({ splitIndex }: Props) {
         {(displayMode === MOVER_MODE_MIRROR ||
           (!kinematicsUiEnabled && moverMode === MOVER_MODE_MIRROR)) && (
           <>
-            <ControlLabel>Mirror Axis</ControlLabel>
-            <RadioGroup>
-              <RadioButton
+            <ControlLabel>Axis</ControlLabel>
+            <ModeIconRow>
+              <IconToggle
                 type="button"
                 $active={mirrorXEnabled}
-                title="Mirror on left/right axis"
+                title="Mirror left/right"
+                aria-label="Mirror left/right"
+                aria-pressed={mirrorXEnabled}
                 onClick={() => {
                   const nextX = mirrorXEnabled ? 0 : 1
                   const safeNextX = nextX === 0 && !mirrorYEnabled ? 1 : nextX
@@ -366,13 +386,14 @@ export default function XYAxispad({ splitIndex }: Props) {
                   )
                 }}
               >
-                <RadioDot $active={mirrorXEnabled} aria-hidden />
-                <span>L/R</span>
-              </RadioButton>
-              <RadioButton
+                <SwapHorizIcon fontSize="inherit" />
+              </IconToggle>
+              <IconToggle
                 type="button"
                 $active={mirrorYEnabled}
-                title="Mirror on top/bottom axis"
+                title="Mirror top/bottom"
+                aria-label="Mirror top/bottom"
+                aria-pressed={mirrorYEnabled}
                 onClick={() => {
                   const nextY = mirrorYEnabled ? 0 : 1
                   const safeNextY = nextY === 0 && !mirrorXEnabled ? 1 : nextY
@@ -386,10 +407,9 @@ export default function XYAxispad({ splitIndex }: Props) {
                   )
                 }}
               >
-                <RadioDot $active={mirrorYEnabled} aria-hidden />
-                <span>T/B</span>
-              </RadioButton>
-            </RadioGroup>
+                <SwapVertIcon fontSize="inherit" />
+              </IconToggle>
+            </ModeIconRow>
           </>
         )}
           </>
@@ -452,21 +472,22 @@ const CenterMarker = styled.div`
 `
 
 const MoverControls = styled.div`
-  width: 14rem;
-  min-width: 13rem;
-  max-width: 16rem;
+  width: 180px;
+  min-width: 180px;
+  max-width: 180px;
   height: 180px;
+  flex-shrink: 0;
   overflow-y: auto;
   overflow-x: hidden;
   background: #000b;
   border: 1px solid #ffffff22;
   border-radius: 0.35rem;
-  padding: 0.35rem 0.45rem;
+  padding: 0.3rem 0.35rem;
   scrollbar-width: thin;
   scrollbar-color: #7a7a7a99 #0000;
 
   &::-webkit-scrollbar {
-    width: 9px;
+    width: 7px;
   }
 
   &::-webkit-scrollbar-track {
@@ -521,40 +542,29 @@ const SpreadInput = styled.input`
   }
 `
 
-const ToggleRow = styled.div`
+const ModeIconRow = styled.div`
   display: flex;
   gap: 0.22rem;
 `
 
-const RadioGroup = styled.div`
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.22rem;
-`
-
-const RadioButton = styled.button<{ $active: boolean }>`
+const IconToggle = styled.button<{ $active: boolean }>`
+  flex: 1 1 0;
+  min-width: 0;
   border: 1px solid ${(props) => (props.$active ? '#8fb4ffbb' : '#ffffff33')};
   background: ${(props) => (props.$active ? '#1a3f7a' : '#101317')};
   color: ${(props) => (props.$active ? '#eaf2ff' : '#d9e3f2')};
-  font-size: 0.64rem;
+  font-size: 1.05rem;
+  line-height: 1;
   border-radius: 0.28rem;
   cursor: pointer;
-  padding: 0.18rem 0.28rem;
+  padding: 0.28rem 0.18rem;
   display: flex;
   align-items: center;
-  gap: 0.24rem;
-  justify-content: flex-start;
-`
+  justify-content: center;
 
-const RadioDot = styled.span<{ $active: boolean }>`
-  width: 0.58rem;
-  height: 0.58rem;
-  border-radius: 999px;
-  border: 1px solid ${(props) => (props.$active ? '#dbe7ff' : '#7d8795')};
-  background: ${(props) => (props.$active ? '#cfe0ff' : 'transparent')};
-  box-shadow: ${(props) =>
-    props.$active ? '0 0 0 2px rgba(16, 19, 23, 0.6) inset' : 'none'};
-  flex: 0 0 auto;
+  .MuiSvgIcon-root {
+    font-size: inherit;
+  }
 `
 
 const DisabledHint = styled.div`
@@ -564,8 +574,8 @@ const DisabledHint = styled.div`
 `
 
 const MirrorOnlyHint = styled.div`
-  font-size: 0.58rem;
+  font-size: 0.55rem;
   color: #b8c4d4;
-  line-height: 1.3;
-  margin-bottom: 0.25rem;
+  line-height: 1.25;
+  margin-bottom: 0.2rem;
 `
