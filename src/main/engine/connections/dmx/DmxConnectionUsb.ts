@@ -76,7 +76,7 @@ export class DmxConnectionUsb {
   private async tick() {
     if (this.stopped) return
 
-    const startedAt = Date.now()
+    const startedAt = performance.now()
 
     if (!this.sendInFlight) {
       this.sendInFlight = true
@@ -93,7 +93,7 @@ export class DmxConnectionUsb {
 
     const hz = Math.max(1, this.config.refreshHz(this.c))
     const periodMs = 1000 / hz
-    const elapsed = Date.now() - startedAt
+    const elapsed = performance.now() - startedAt
     // If the frame took longer than the period, send the next one immediately
     // (self-throttles instead of stacking overlapping BREAK/data).
     this.scheduleNext(Math.max(0, periodMs - elapsed))

@@ -160,7 +160,7 @@ export default function Devices({
           {hasOpenDmx && (
             <SettingRow>
               <SettingLabel>Open Dmx Refresh Rate</SettingLabel>
-              <Tooltip title="Refresh rate for Open DMX / FTDI USB adapters. Lower if movers glitch; Captivate never overlaps frames.">
+              <Tooltip title="Open DMX / FTDI refresh. Captivate finishes each BREAK+UART frame (plus settle) before the next. Use ≤25 Hz with wireless DMX; lower further if movers glitch.">
                 <div>
                   <DraggableNumber
                     value={deviceSetup.connectionSettings.openDmxRefreshRateHz}

@@ -3,12 +3,13 @@ export const ARTNET_DMX_PERIOD_MS = 1000 / 44
 
 /**
  * Open DMX (FTDI break / RS-485) refresh bounds.
- * A full 513-byte DMX frame at 250 kbaud needs ~23 ms on the wire after break/MAB,
- * so rates above ~40 Hz cannot complete without overlapping frames.
+ * A full frame needs BREAK + MAB + ~22.6 ms UART + post-TX settle (~26 ms total),
+ * so rates above ~38 Hz cannot complete without self-throttling. Wireless links
+ * prefer more idle mark between frames — 25 Hz is a safer default than 30.
  */
 export const OPEN_DMX_REFRESH_HZ_MIN = 5
 export const OPEN_DMX_REFRESH_HZ_MAX = 40
-export const OPEN_DMX_REFRESH_HZ_DEFAULT = 30
+export const OPEN_DMX_REFRESH_HZ_DEFAULT = 25
 
 export function clampOpenDmxRefreshRateHz(hz: number): number {
   if (!Number.isFinite(hz)) return OPEN_DMX_REFRESH_HZ_DEFAULT

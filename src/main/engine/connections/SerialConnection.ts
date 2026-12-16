@@ -1,4 +1,5 @@
 import { SerialPort } from 'serialport'
+import { delayMsPrecise } from 'shared/openDmxTiming'
 
 export interface SetOptions {
   brk?: boolean
@@ -55,13 +56,18 @@ export class SerialConnection {
     this.connection.destroy()
   }
 
+  /**
+   * Apply line flags (e.g. FTDI BREAK), then hold for `ms` with a high-res delay
+   * so Open DMX BREAK/MAB are not stretched by coarse Windows timers.
+   */
   async set(options: SetOptions, ms: number): Promise<void> {
-    return new Promise((resolve, _reject) => {
+    await new Promise<void>((resolve) => {
       this.connection.set(options, (err) => {
         if (err) console.error(err)
-        setTimeout(resolve, ms)
+        resolve()
       })
     })
+    await delayMsPrecise(ms)
   }
 
   write(buffer: Buffer) {
