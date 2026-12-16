@@ -1,7 +1,7 @@
 import { useDmxSelector, useBaseParam } from '../redux/store'
 import {
-  fixtureChannelLeafChannels,
   isRangeMotionChannel,
+  preferredSplitRangeLabel,
   RangeMotionChannelType,
 } from '../../shared/dmxFixtures'
 import ParamSlider from './ParamSlider'
@@ -14,45 +14,47 @@ interface Props {
 
 export default function RangeMotionControl({ splitIndex, motionType }: Props) {
   const paramKey = motionType
-  const hasChannels = useDmxSelector((dmx) => {
+  const labelInfo = useDmxSelector((dmx) => {
+    let hasChannels = false
+    let bipolar = false
     for (const fixtureTypeId of dmx.fixtureTypes) {
       const fixtureType = dmx.fixtureTypesByID[fixtureTypeId]
       if (fixtureType === undefined) continue
       for (const channel of fixtureType.channels) {
-        for (const leaf of fixtureChannelLeafChannels(channel)) {
-          if (leaf.type === motionType) {
-            return true
+        const leaves =
+          channel.type === 'split'
+            ? channel.ranges.map((range) => range.channel)
+            : [channel]
+        for (const leaf of leaves) {
+          if (leaf.type !== motionType) continue
+          hasChannels = true
+          if (
+            isRangeMotionChannel(leaf) &&
+            leaf.stop !== null &&
+            leaf.stop !== undefined
+          ) {
+            bipolar = true
           }
         }
       }
     }
-    return false
-  })
-
-  const bipolar = useDmxSelector((dmx) => {
-    for (const fixtureTypeId of dmx.fixtureTypes) {
-      const fixtureType = dmx.fixtureTypesByID[fixtureTypeId]
-      if (fixtureType === undefined) continue
-      for (const channel of fixtureType.channels) {
-        for (const leaf of fixtureChannelLeafChannels(channel)) {
-          if (isRangeMotionChannel(leaf) && leaf.type === motionType) {
-            if (leaf.stop !== null && leaf.stop !== undefined) {
-              return true
-            }
-          }
-        }
-      }
-    }
-    return false
+    const fallback = paramDisplayName(paramKey)
+    const baseLabel = preferredSplitRangeLabel(
+      dmx.fixtureTypesByID,
+      dmx.fixtureTypes,
+      motionType,
+      fallback
+    )
+    return { hasChannels, bipolar, baseLabel }
   })
 
   const baseValue = useBaseParam(paramKey, splitIndex)
 
-  if (!hasChannels || baseValue === undefined) return null
+  if (!labelInfo.hasChannels || baseValue === undefined) return null
 
-  const label = bipolar
-    ? `${paramDisplayName(paramKey)} (dir/speed)`
-    : `${paramDisplayName(paramKey)} (speed)`
+  const label = labelInfo.bipolar
+    ? `${labelInfo.baseLabel} (dir/speed)`
+    : `${labelInfo.baseLabel} (speed)`
 
   return <ParamSlider param={paramKey} splitIndex={splitIndex} label={label} />
 }

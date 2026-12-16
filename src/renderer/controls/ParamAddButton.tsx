@@ -39,7 +39,10 @@ import {
   fixtureChannelLeafChannels,
   universeHasMovers,
   isMoverFixtureType,
+  preferredSplitRangeLabel,
+  type NamedSplitLeafChannelType,
 } from 'shared/dmxFixtures'
+import type { DmxState } from '../redux/dmxSlice'
 import { listAtmosFxtrs } from '../../shared/atmosphericsMapping'
 import { sumAtmosSliders } from '../atmospherics/atmosSliderAssignments'
 import { visSplitIdx } from '../scenes/splitUiVisibility'
@@ -117,9 +120,21 @@ const icons: {
 
 const initialParams = initParams()
 
+const OPTION_LEAF_TYPE: Partial<
+  Record<string, NamedSplitLeafChannelType>
+> = {
+  gobo: 'goboMap',
+  prism: 'prismMap',
+  focus: 'focus',
+  rangeRotate: 'rangeRotate',
+  rangeShake: 'rangeShake',
+  rangeMove: 'rangeMove',
+}
+
 function optionDisplayName(
   option: DefaultParam | ParamBundle | string,
-  visualSliderLabels: Partial<Record<string, string>>
+  visualSliderLabels: Partial<Record<string, string>>,
+  dmx?: Pick<DmxState, 'fixtureTypes' | 'fixtureTypesByID'>
 ): string {
   if (option === 'axis') return 'Pan/Tilt'
   if (option === 'position') return 'Position'
@@ -128,6 +143,15 @@ function optionDisplayName(
   if (option === 'wwauv') return 'White / Warm / Amber / UV'
   if (visualSliderParamSet.has(option)) {
     return visualSliderLabels[option] ?? paramDisplayName(option)
+  }
+  const leafType = OPTION_LEAF_TYPE[option]
+  if (leafType !== undefined && dmx !== undefined) {
+    return preferredSplitRangeLabel(
+      dmx.fixtureTypesByID,
+      dmx.fixtureTypes,
+      leafType,
+      paramDisplayName(option)
+    )
   }
   return paramDisplayName(option)
 }
@@ -583,7 +607,7 @@ export default function ParamAddButton({ splitIndex }: Props) {
                 }}
               >
                 {icon ? icon({}) : null}
-                {optionDisplayName(option, mergedSliderLabels)}
+                {optionDisplayName(option, mergedSliderLabels, dmx)}
               </Option>
             )
           })}

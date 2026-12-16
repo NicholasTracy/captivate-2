@@ -1,5 +1,8 @@
 import { useDmxSelector, useBaseParam } from '../redux/store'
-import { fixtureChannelLeafChannels } from '../../shared/dmxFixtures'
+import {
+  fixtureChannelLeafChannels,
+  preferredSplitRangeLabel,
+} from '../../shared/dmxFixtures'
 import ParamSlider from './ParamSlider'
 
 interface Props {
@@ -7,26 +10,42 @@ interface Props {
 }
 
 export default function FocusControl({ splitIndex }: Props) {
-  const hasFocusChannels = useDmxSelector((dmx) => {
+  const labelInfo = useDmxSelector((dmx) => {
+    let hasFocusChannels = false
     for (const fixtureTypeId of dmx.fixtureTypes) {
       const fixtureType = dmx.fixtureTypesByID[fixtureTypeId]
       if (fixtureType === undefined) continue
       for (const channel of fixtureType.channels) {
         for (const leaf of fixtureChannelLeafChannels(channel)) {
           if (leaf.type === 'focus') {
-            return true
+            hasFocusChannels = true
+            break
           }
         }
+        if (hasFocusChannels) break
       }
+      if (hasFocusChannels) break
     }
-    return false
+    return {
+      hasFocusChannels,
+      label: preferredSplitRangeLabel(
+        dmx.fixtureTypesByID,
+        dmx.fixtureTypes,
+        'focus',
+        'Focus'
+      ),
+    }
   })
 
   const baseFocus = useBaseParam('focus', splitIndex)
 
-  if (!hasFocusChannels || baseFocus === undefined) return null
+  if (!labelInfo.hasFocusChannels || baseFocus === undefined) return null
 
   return (
-    <ParamSlider param="focus" splitIndex={splitIndex} label="Focus" />
+    <ParamSlider
+      param="focus"
+      splitIndex={splitIndex}
+      label={labelInfo.label}
+    />
   )
 }

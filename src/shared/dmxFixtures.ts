@@ -424,6 +424,62 @@ export function fixtureChannelLeafChannels(
   return [channel]
 }
 
+/** Leaf types that can sit inside a named split range and drive a split slider. */
+export type NamedSplitLeafChannelType =
+  | 'goboMap'
+  | 'prismMap'
+  | 'focus'
+  | RangeMotionChannelType
+
+/**
+ * Unique custom names from split ranges whose sub-channel matches `leafType`.
+ * Standalone (non-split) channels have no range name and are skipped.
+ */
+export function splitRangeNamesForLeafType(
+  fixtureTypesByID: { [id: string]: FixtureType | undefined },
+  fixtureTypeIds: readonly string[],
+  leafType: NamedSplitLeafChannelType
+): string[] {
+  const names: string[] = []
+  const seen = new Set<string>()
+  for (const id of fixtureTypeIds) {
+    const fixtureType = fixtureTypesByID[id]
+    if (fixtureType === undefined) continue
+    for (const channel of fixtureType.channels) {
+      if (channel.type !== 'split') continue
+      for (const range of channel.ranges) {
+        if (range.channel.type !== leafType) continue
+        const name = range.name.trim()
+        if (name.length === 0 || seen.has(name)) continue
+        seen.add(name)
+        names.push(name)
+      }
+    }
+  }
+  return names
+}
+
+/**
+ * Label for a split slider: prefer a custom range name over the subtype fallback.
+ * When several fixtures disagree, prefer a name that is not the generic fallback.
+ */
+export function preferredSplitRangeLabel(
+  fixtureTypesByID: { [id: string]: FixtureType | undefined },
+  fixtureTypeIds: readonly string[],
+  leafType: NamedSplitLeafChannelType,
+  fallback: string
+): string {
+  const names = splitRangeNamesForLeafType(
+    fixtureTypesByID,
+    fixtureTypeIds,
+    leafType
+  )
+  if (names.length === 0) return fallback
+  const fallbackLower = fallback.trim().toLowerCase()
+  const custom = names.find((name) => name.toLowerCase() !== fallbackLower)
+  return custom ?? names[0]!
+}
+
 export function initChannelColorMap(colors: ColorMapColor[]): ChannelColorMap {
   return {
     type: 'colorMap',

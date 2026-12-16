@@ -11,7 +11,10 @@ import { SliderMidiOverlay } from '../base/MidiOverlay'
 import { makeSetBaseParamAction } from '../redux/deviceState'
 import { indexArray } from '../../shared/util'
 import ParamXButton from './ParamXButton'
-import { fixtureChannelLeafChannels } from '../../shared/dmxFixtures'
+import {
+  fixtureChannelLeafChannels,
+  preferredSplitRangeLabel,
+} from '../../shared/dmxFixtures'
 
 interface Props {
   splitIndex: number
@@ -40,7 +43,7 @@ function snapToDetent(value: number, slotCount: number): number {
 export default function PrismControl({ splitIndex }: Props) {
   const dispatch = useDispatch()
 
-  const { slotCount, labels } = useDmxSelector((dmx) => {
+  const { slotCount, labels, controlLabel } = useDmxSelector((dmx) => {
     let maxSlots = 0
     let selectedLabels: string[] = []
 
@@ -66,6 +69,12 @@ export default function PrismControl({ splitIndex }: Props) {
     return {
       slotCount: maxSlots,
       labels: selectedLabels,
+      controlLabel: preferredSplitRangeLabel(
+        dmx.fixtureTypesByID,
+        dmx.fixtureTypes,
+        'prismMap',
+        'Prism'
+      ),
     }
   })
 
@@ -107,7 +116,7 @@ export default function PrismControl({ splitIndex }: Props) {
   const content = (
     <>
       <ParamXButton splitIndex={splitIndex} params={['prism']} />
-      <SideLabel aria-hidden>Prism</SideLabel>
+      <SideLabel aria-hidden>{controlLabel}</SideLabel>
       <div
         style={{
           flex: '1 1 auto',
