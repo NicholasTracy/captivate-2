@@ -600,6 +600,48 @@ function applyFixtureChannelPreview(
   })
 }
 
+/**
+ * Final-pass mover calibration preview — always wins over scene/axis math so
+ * focus/click in the Movers calibration dialog moves the head whether or not
+ * transport is playing or the active scene has an axis split.
+ */
+function applyMoverCalibrationOverride(
+  state: CleanReduxState,
+  allFixtures: FlattenedFixture[],
+  channels: number[]
+): void {
+  const override = state.gui.moverCalibrationOverride ?? null
+  if (override === null) {
+    return
+  }
+
+  forEachChannel(allFixtures, (_fixtureIdx, fixture, channelIdx, channel) => {
+    if (fixture.fixtureId !== override.fixtureId) {
+      return
+    }
+
+    // Open intensity so bound-corner / home aim is visible on the floor.
+    if (channel.type === 'master') {
+      writeDmxChannel(channels, channelIdx, channel.max)
+      return
+    }
+
+    if (channel.type !== 'axis') {
+      return
+    }
+
+    const overrideDmx =
+      channel.dir === 'x' ? override.panDmx : override.tiltDmx
+
+    if (channel.isFine) {
+      writeDmxChannel(channels, channelIdx, channel.min)
+      return
+    }
+
+    writeDmxChannel(channels, channelIdx, clampDmxValue(overrideDmx, channel.min))
+  })
+}
+
 function calculateDmxForUniverse(
   state: CleanReduxState,
   splitStates: SplitState[],
@@ -641,9 +683,11 @@ function calculateDmxForUniverse(
     colorMapCalibrationOverride !== null ||
     goboMapCalibrationOverride !== null ||
     prismMapCalibrationOverride !== null
+  // When transport is stopped, skip scene math and drive only the calibrated
+  // head (plus defaults). While playing, scene math still runs and
+  // applyMoverCalibrationOverride at the end forces the preview values.
   const axisOnlyOverrideMode =
     !timeState.isPlaying &&
-    state.gui.moverAdvancedControlEnabled === true &&
     moverCalibrationOverride !== null &&
     !fixtureMapCalibrationActive
   const fixtureMapOnlyOverrideMode = fixtureMapCalibrationActive
@@ -957,6 +1001,7 @@ function calculateDmxForUniverse(
   })
 
   applyFixtureChannelPreview(state, all_fixtures, channels)
+  applyMoverCalibrationOverride(state, all_fixtures, channels)
 
   // Apply any overwrites last.
   // JSON-saved sparse mixer slots become `null`; only finite numbers override.

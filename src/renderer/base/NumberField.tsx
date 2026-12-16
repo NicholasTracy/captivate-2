@@ -13,6 +13,7 @@ interface Props2 {
   onFocus?: () => void
   onBlur?: () => void
   onMouseDown?: () => void
+  onClick?: () => void
   highlightOnFocus?: boolean
   title?: string
   step?: number
@@ -31,6 +32,7 @@ export default function NumberField({
   onFocus,
   onBlur,
   onMouseDown,
+  onClick,
   highlightOnFocus = false,
   title,
   step,
@@ -82,6 +84,7 @@ export default function NumberField({
       onFocus={() => onFocus?.()}
       onBlur={() => onBlur?.()}
       onMouseDown={() => onMouseDown?.()}
+      onClick={() => onClick?.()}
       type="number"
       title={title}
       inputProps={step !== undefined ? { step } : undefined}

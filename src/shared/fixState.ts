@@ -351,6 +351,7 @@ function fixGuiState(gui: CleanReduxState['gui']) {
         fixtureId?: unknown
         panDmx?: unknown
         tiltDmx?: unknown
+        previewNonce?: unknown
       }
     | null
     | undefined
@@ -362,10 +363,12 @@ function fixGuiState(gui: CleanReduxState['gui']) {
     Number.isFinite(Number(moverOverride.panDmx)) &&
     Number.isFinite(Number(moverOverride.tiltDmx))
   ) {
+    const previewNonce = Number(moverOverride.previewNonce)
     _gui.moverCalibrationOverride = {
       fixtureId: moverOverride.fixtureId,
       panDmx: clampDmxValue(Number(moverOverride.panDmx), DMX_MIN_VALUE),
       tiltDmx: clampDmxValue(Number(moverOverride.tiltDmx), DMX_MIN_VALUE),
+      ...(Number.isFinite(previewNonce) ? { previewNonce } : {}),
     }
   } else {
     _gui.moverCalibrationOverride = null
@@ -504,15 +507,17 @@ export default function fixState(state: CleanReduxState): CleanReduxState {
   fixDeviceState(state.control.device)
   fixMixerState(state.mixer)
 
-  const selectedFixtureIndex = state.dmx.activeFixture
-  const selectedFixture =
-    selectedFixtureIndex !== null ? state.dmx.universe[selectedFixtureIndex] : undefined
+  // Mover calibration preview is owned by the Movers dialog (fixtureId), not
+  // Universe activeFixture — do not clear it when the two differ.
 
-  if (
-    state.gui.moverCalibrationOverride !== null &&
-    selectedFixture?.id !== state.gui.moverCalibrationOverride.fixtureId
-  ) {
-    state.gui.moverCalibrationOverride = null
+  if (state.gui.moverCalibrationOverride !== null) {
+    const overrideFixtureId = state.gui.moverCalibrationOverride.fixtureId
+    const stillPatched = state.dmx.universe.some(
+      (fixture) => fixture.id === overrideFixtureId
+    )
+    if (!stillPatched) {
+      state.gui.moverCalibrationOverride = null
+    }
   }
 
   if (state.gui.colorMapCalibrationOverride !== null) {

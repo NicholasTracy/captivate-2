@@ -28,6 +28,8 @@ export interface MoverCalibrationOverride {
   fixtureId: string
   panDmx: number
   tiltDmx: number
+  /** Bumps on each preview click so identical DMX values still flush to the engine. */
+  previewNonce?: number
 }
 
 export interface ColorMapCalibrationOverride {

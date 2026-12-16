@@ -374,6 +374,8 @@ export default function MoversPage() {
         fixtureId,
         panDmx: clampDmxValue(panDmx),
         tiltDmx: clampDmxValue(tiltDmx),
+        // Force a control-state publish even when pan/tilt match the last preview.
+        previewNonce: Date.now(),
       })
     )
   }
@@ -845,8 +847,9 @@ export default function MoversPage() {
         </DialogTitle>
         <DialogContent dividers>
           <DialogHint>
-            Fixture: {calibrationFixtureLabel || 'Selected mover fixture'}. Focus a
-            field to preview that DMX value on the selected head.
+            Fixture: {calibrationFixtureLabel || 'Selected mover fixture'}. Click or
+            focus a field to preview that DMX value live on the head (master opens
+            so the beam is visible). Close clears the override.
           </DialogHint>
 
           {calibrationFixtureRow !== null && (
@@ -1138,6 +1141,7 @@ function CalibrationEditor({
             highlightOnFocus
             onFocus={() => previewPan(calibration.pan.min)}
             onMouseDown={() => previewPan(calibration.pan.min)}
+            onClick={() => previewPan(calibration.pan.min)}
             onChange={(value) => setPanField('min', clampDmxValue(value))}
           />
           <NumberField
@@ -1149,6 +1153,7 @@ function CalibrationEditor({
             highlightOnFocus
             onFocus={() => previewPan(calibration.pan.max)}
             onMouseDown={() => previewPan(calibration.pan.max)}
+            onClick={() => previewPan(calibration.pan.max)}
             onChange={(value) => setPanField('max', clampDmxValue(value))}
           />
           <NumberField
@@ -1160,6 +1165,7 @@ function CalibrationEditor({
             highlightOnFocus
             onFocus={() => previewPan(calibration.pan.front)}
             onMouseDown={() => previewPan(calibration.pan.front)}
+            onClick={() => previewPan(calibration.pan.front)}
             onChange={(value) => setPanField('front', clampDmxValue(value))}
           />
           <NumberField
@@ -1171,6 +1177,7 @@ function CalibrationEditor({
             highlightOnFocus
             onFocus={() => previewPan(calibration.pan.back)}
             onMouseDown={() => previewPan(calibration.pan.back)}
+            onClick={() => previewPan(calibration.pan.back)}
             onChange={(value) => setPanField('back', clampDmxValue(value))}
           />
           <NumberField
@@ -1182,6 +1189,7 @@ function CalibrationEditor({
             highlightOnFocus
             onFocus={() => previewPan(calibration.pan.home)}
             onMouseDown={() => previewPan(calibration.pan.home)}
+            onClick={() => previewPan(calibration.pan.home)}
             onChange={(value) => setPanField('home', clampDmxValue(value))}
           />
           <NumberField
@@ -1229,6 +1237,7 @@ function CalibrationEditor({
             highlightOnFocus
             onFocus={() => previewTilt(calibration.tilt.min)}
             onMouseDown={() => previewTilt(calibration.tilt.min)}
+            onClick={() => previewTilt(calibration.tilt.min)}
             onChange={(value) => setTiltField('min', clampDmxValue(value))}
           />
           <NumberField
@@ -1240,6 +1249,7 @@ function CalibrationEditor({
             highlightOnFocus
             onFocus={() => previewTilt(calibration.tilt.max)}
             onMouseDown={() => previewTilt(calibration.tilt.max)}
+            onClick={() => previewTilt(calibration.tilt.max)}
             onChange={(value) => setTiltField('max', clampDmxValue(value))}
           />
           <NumberField
@@ -1251,6 +1261,7 @@ function CalibrationEditor({
             highlightOnFocus
             onFocus={() => previewTilt(calibration.tilt.forward)}
             onMouseDown={() => previewTilt(calibration.tilt.forward)}
+            onClick={() => previewTilt(calibration.tilt.forward)}
             onChange={(value) => setTiltField('forward', clampDmxValue(value))}
           />
           <NumberField
@@ -1262,6 +1273,7 @@ function CalibrationEditor({
             highlightOnFocus
             onFocus={() => previewTilt(tiltSecondaryValue)}
             onMouseDown={() => previewTilt(tiltSecondaryValue)}
+            onClick={() => previewTilt(tiltSecondaryValue)}
             onChange={(value) => setTiltField(tiltSecondaryField, clampDmxValue(value))}
           />
           <NumberField
@@ -1273,6 +1285,7 @@ function CalibrationEditor({
             highlightOnFocus
             onFocus={() => previewTilt(calibration.tilt.home)}
             onMouseDown={() => previewTilt(calibration.tilt.home)}
+            onClick={() => previewTilt(calibration.tilt.home)}
             onChange={(value) => setTiltField('home', clampDmxValue(value))}
           />
           <NumberField
@@ -1392,6 +1405,7 @@ function BoundsEditor({
                   highlightOnFocus
                   onFocus={() => previewCorner(cornerKey)}
                   onMouseDown={() => previewCorner(cornerKey)}
+                  onClick={() => previewCorner(cornerKey)}
                   onChange={(value) => setCornerField(cornerKey, 'pan', value)}
                 />
                 <NumberField
@@ -1403,6 +1417,7 @@ function BoundsEditor({
                   highlightOnFocus
                   onFocus={() => previewCorner(cornerKey)}
                   onMouseDown={() => previewCorner(cornerKey)}
+                  onClick={() => previewCorner(cornerKey)}
                   onChange={(value) => setCornerField(cornerKey, 'tilt', value)}
                 />
               </CornerFields>
