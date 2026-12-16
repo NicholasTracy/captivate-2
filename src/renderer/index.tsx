@@ -267,6 +267,10 @@ const IMMEDIATE_DMX_PUBLISH_ACTION_TYPES = new Set<string>([
   'gui/clearMoverCalibrationOverride',
   'gui/setColorMapCalibrationOverride',
   'gui/clearColorMapCalibrationOverride',
+  'gui/setGoboMapCalibrationOverride',
+  'gui/clearGoboMapCalibrationOverride',
+  'gui/setPrismMapCalibrationOverride',
+  'gui/clearPrismMapCalibrationOverride',
   'gui/setFixtureChannelPreviewOverride',
   'gui/clearFixtureChannelPreviewOverride',
 ])

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useDispatch } from 'react-redux'
 import styled from 'styled-components'
 import { IconButton } from '@mui/material'
@@ -20,6 +20,11 @@ interface Props {
   fixtureID: string
   channelIndex: number
   onChange: (newChannel: ChannelGoboMap) => void
+  /**
+   * When false (e.g. gobo map inside a split range), skip the global calibration
+   * override so multiple leaf editors cannot fight over one gui override slot.
+   */
+  enableCalibrationOverride?: boolean
 }
 
 export default function GoboMapChannel({
@@ -27,11 +32,13 @@ export default function GoboMapChannel({
   fixtureID,
   channelIndex,
   onChange,
+  enableCalibrationOverride = true,
 }: Props) {
   const dispatch = useDispatch()
-  const [activeIndex, setActiveIndex] = useState(
-    Math.max(0, Math.min(ch.defaultIndex, ch.gobos.length - 1))
-  )
+  const initialIndex = Number.isFinite(ch.defaultIndex)
+    ? Math.max(0, Math.min(Math.round(ch.defaultIndex), Math.max(0, ch.gobos.length - 1)))
+    : 0
+  const [activeIndex, setActiveIndex] = useState(initialIndex)
 
   const hasAssignedFixture = useDmxSelector((dmx) =>
     dmx.universe.some((fixture) => fixture.type === fixtureID)
@@ -39,9 +46,25 @@ export default function GoboMapChannel({
   const currentOverride = useTypedSelector(
     (state) => state.gui.goboMapCalibrationOverride
   )
+  // Keep override out of the effect dep list — putting it there re-fires on every
+  // set and can exceed React's max update depth when values fail to stabilize.
+  const currentOverrideRef = useRef(currentOverride)
+  currentOverrideRef.current = currentOverride
 
-  const safeDefaultIndex = Math.max(0, Math.min(ch.defaultIndex, ch.gobos.length - 1))
-  const safeActiveIndex = Math.max(0, Math.min(activeIndex, ch.gobos.length - 1))
+  const safeDefaultIndex = Math.max(
+    0,
+    Math.min(
+      Number.isFinite(ch.defaultIndex) ? Math.round(ch.defaultIndex) : 0,
+      Math.max(0, ch.gobos.length - 1)
+    )
+  )
+  const safeActiveIndex = Math.max(
+    0,
+    Math.min(
+      Number.isFinite(activeIndex) ? activeIndex : 0,
+      Math.max(0, ch.gobos.length - 1)
+    )
+  )
 
   function updateGobo(
     index: number,
@@ -97,24 +120,37 @@ export default function GoboMapChannel({
   }
 
   useEffect(() => {
+    if (!Number.isFinite(activeIndex) || activeIndex < 0) {
+      setActiveIndex(0)
+      return
+    }
+    if (ch.gobos.length === 0) {
+      if (activeIndex !== 0) setActiveIndex(0)
+      return
+    }
     if (activeIndex < ch.gobos.length) return
     setActiveIndex(Math.max(0, ch.gobos.length - 1))
   }, [activeIndex, ch.gobos.length])
 
   useEffect(() => {
+    if (!enableCalibrationOverride) {
+      return
+    }
+
     if (!hasAssignedFixture || ch.gobos.length === 0) {
-      if (currentOverride !== null) {
+      if (currentOverrideRef.current !== null) {
         dispatch(clearGoboMapCalibrationOverride())
       }
       return
     }
 
     const dmxValue = getGoboMapPreviewDmxValue(ch.gobos, safeActiveIndex)
+    const existing = currentOverrideRef.current
 
     if (
-      currentOverride?.fixtureTypeId === fixtureID &&
-      currentOverride.channelIndex === channelIndex &&
-      currentOverride.dmxValue === dmxValue
+      existing?.fixtureTypeId === fixtureID &&
+      existing.channelIndex === channelIndex &&
+      existing.dmxValue === dmxValue
     ) {
       return
     }
@@ -128,19 +164,22 @@ export default function GoboMapChannel({
     )
   }, [
     dispatch,
+    enableCalibrationOverride,
     hasAssignedFixture,
     ch.gobos,
     safeActiveIndex,
     fixtureID,
     channelIndex,
-    currentOverride,
   ])
 
   useEffect(() => {
+    if (!enableCalibrationOverride) {
+      return
+    }
     return () => {
       dispatch(clearGoboMapCalibrationOverride())
     }
-  }, [dispatch])
+  }, [dispatch, enableCalibrationOverride])
 
   return (
     <Root>

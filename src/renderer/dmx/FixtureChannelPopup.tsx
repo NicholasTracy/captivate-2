@@ -87,10 +87,31 @@ export default function FixtureChannelPopup(props: Props) {
   const prismMapOverride = useTypedSelector(
     (state) => state.gui.prismMapCalibrationOverride
   )
+  const currentPreviewOverride = useTypedSelector(
+    (state) => state.gui.fixtureChannelPreviewOverride
+  )
   const previousChannelRef = useRef<FixtureChannel | null>(null)
   const previewValueRef = useRef(defaultFixtureChannelPreviewValue(ch))
   const previewFixtureRef = useRef(fixtureID)
   const previewChannelRef = useRef(channelIndex)
+  const currentPreviewOverrideRef = useRef(currentPreviewOverride)
+  currentPreviewOverrideRef.current = currentPreviewOverride
+
+  // Prefer map-slot calibration overrides when they target this channel.
+  // Depend on primitive fields so a new override object with the same values
+  // does not re-trigger an unconditional preview dispatch (React #185).
+  const mapOverrideDmxValue = (() => {
+    for (const override of [colorMapOverride, goboMapOverride, prismMapOverride]) {
+      if (
+        override !== null &&
+        override.fixtureTypeId === fixtureID &&
+        override.channelIndex === channelIndex
+      ) {
+        return override.dmxValue
+      }
+    }
+    return null
+  })()
 
   useEffect(() => {
     if (
@@ -111,16 +132,21 @@ export default function FixtureChannelPopup(props: Props) {
     previousChannelRef.current = ch
     previewValueRef.current = nextValue
 
-    const mapOverride = [colorMapOverride, goboMapOverride, prismMapOverride].find(
-      (override) =>
-        override !== null &&
-        override.fixtureTypeId === fixtureID &&
-        override.channelIndex === channelIndex
-    )
-    const dmxValue = mapOverride?.dmxValue ?? nextValue
+    const dmxValue = mapOverrideDmxValue ?? nextValue
 
     if (!hasAssignedFixture) {
-      dispatch(clearFixtureChannelPreviewOverride())
+      if (currentPreviewOverrideRef.current !== null) {
+        dispatch(clearFixtureChannelPreviewOverride())
+      }
+      return
+    }
+
+    const existing = currentPreviewOverrideRef.current
+    if (
+      existing?.fixtureTypeId === fixtureID &&
+      existing.channelIndex === channelIndex &&
+      existing.dmxValue === dmxValue
+    ) {
       return
     }
 
@@ -134,12 +160,10 @@ export default function FixtureChannelPopup(props: Props) {
   }, [
     ch,
     channelIndex,
-    colorMapOverride,
     dispatch,
     fixtureID,
-    goboMapOverride,
     hasAssignedFixture,
-    prismMapOverride,
+    mapOverrideDmxValue,
   ])
 
   useEffect(() => {
@@ -487,6 +511,7 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
           fixtureID={fixtureID}
           channelIndex={channelIndex}
           onChange={options.compact ? (newChannel) => onChange(newChannel) : undefined}
+          enableCalibrationOverride={!options.compact}
         />
       )
     }
@@ -498,6 +523,7 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
           fixtureID={fixtureID}
           channelIndex={channelIndex}
           onChange={(newChannel) => onChange(newChannel)}
+          enableCalibrationOverride={!options.compact}
         />
       )
     }
@@ -513,6 +539,7 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
           fixtureID={fixtureID}
           channelIndex={channelIndex}
           onChange={(newChannel) => onChange(newChannel)}
+          enableCalibrationOverride={!options.compact}
         />
       )
     }

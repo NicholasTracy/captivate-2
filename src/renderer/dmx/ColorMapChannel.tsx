@@ -12,7 +12,7 @@ import Add from '@mui/icons-material/Add'
 import Remove from '@mui/icons-material/Remove'
 import HSpad, { ColorChannelProps } from 'renderer/base/HSpad'
 import { ChannelColorMap } from '../../shared/dmxFixtures'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import wrapClick from 'renderer/base/wrapClick'
 import ColorPicker from 'renderer/base/ColorPicker'
 import { getColorPreview, inferColorKind } from '../../shared/dmxColors'
@@ -29,6 +29,8 @@ interface Props {
   channelIndex: number
   /** When set (e.g. color map inside a split range), edits flow through this instead of Redux. */
   onChange?: (newChannel: ChannelColorMap) => void
+  /** When false, skip the global calibration override (avoids split-leaf fights / update loops). */
+  enableCalibrationOverride?: boolean
 }
 
 export default function ColorMapChannel({
@@ -36,6 +38,7 @@ export default function ColorMapChannel({
   fixtureID,
   channelIndex,
   onChange,
+  enableCalibrationOverride = true,
 }: Props) {
   const dispatch = useDispatch()
   const [activeColorIndex, setActiveColorIndex] = useState(0)
@@ -47,6 +50,8 @@ export default function ColorMapChannel({
   const currentOverride = useTypedSelector(
     (state) => state.gui.colorMapCalibrationOverride
   )
+  const currentOverrideRef = useRef(currentOverride)
+  currentOverrideRef.current = currentOverride
 
   function replaceColors(nextColors: ChannelColorMap['colors']) {
     onChange?.({
@@ -81,8 +86,12 @@ export default function ColorMapChannel({
   }, [activeColorIndex, ch.colors.length])
 
   useEffect(() => {
+    if (!enableCalibrationOverride) {
+      return
+    }
+
     if (!hasAssignedFixture || ch.colors.length === 0) {
-      if (currentOverride !== null) {
+      if (currentOverrideRef.current !== null) {
         dispatch(clearColorMapCalibrationOverride())
       }
       return
@@ -93,11 +102,12 @@ export default function ColorMapChannel({
       Math.min(activeColorIndex, ch.colors.length - 1)
     )
     const dmxValue = getColorMapSlotPreviewDmxValue(ch.colors, clampedColorIndex)
+    const existing = currentOverrideRef.current
 
     if (
-      currentOverride?.fixtureTypeId === fixtureID &&
-      currentOverride.channelIndex === channelIndex &&
-      currentOverride.dmxValue === dmxValue
+      existing?.fixtureTypeId === fixtureID &&
+      existing.channelIndex === channelIndex &&
+      existing.dmxValue === dmxValue
     ) {
       return
     }
@@ -111,19 +121,22 @@ export default function ColorMapChannel({
     )
   }, [
     dispatch,
+    enableCalibrationOverride,
     hasAssignedFixture,
     ch.colors,
     activeColorIndex,
     fixtureID,
     channelIndex,
-    currentOverride,
   ])
 
   useEffect(() => {
+    if (!enableCalibrationOverride) {
+      return
+    }
     return () => {
       dispatch(clearColorMapCalibrationOverride())
     }
-  }, [dispatch])
+  }, [dispatch, enableCalibrationOverride])
 
   const safeColorIndex = Math.max(0, Math.min(activeColorIndex, ch.colors.length - 1))
   const activeColor = ch.colors[safeColorIndex] ?? {

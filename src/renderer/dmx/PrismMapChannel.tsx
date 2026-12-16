@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useDispatch } from 'react-redux'
 import styled from 'styled-components'
 import { IconButton } from '@mui/material'
@@ -20,6 +20,8 @@ interface Props {
   fixtureID: string
   channelIndex: number
   onChange: (newChannel: ChannelPrismMap) => void
+  /** When false, skip the global calibration override (avoids split-leaf fights / update loops). */
+  enableCalibrationOverride?: boolean
 }
 
 export default function PrismMapChannel({
@@ -27,11 +29,13 @@ export default function PrismMapChannel({
   fixtureID,
   channelIndex,
   onChange,
+  enableCalibrationOverride = true,
 }: Props) {
   const dispatch = useDispatch()
-  const [activeIndex, setActiveIndex] = useState(
-    Math.max(0, Math.min(ch.defaultIndex, ch.prisms.length - 1))
-  )
+  const initialIndex = Number.isFinite(ch.defaultIndex)
+    ? Math.max(0, Math.min(Math.round(ch.defaultIndex), Math.max(0, ch.prisms.length - 1)))
+    : 0
+  const [activeIndex, setActiveIndex] = useState(initialIndex)
 
   const hasAssignedFixture = useDmxSelector((dmx) =>
     dmx.universe.some((fixture) => fixture.type === fixtureID)
@@ -39,9 +43,23 @@ export default function PrismMapChannel({
   const currentOverride = useTypedSelector(
     (state) => state.gui.prismMapCalibrationOverride
   )
+  const currentOverrideRef = useRef(currentOverride)
+  currentOverrideRef.current = currentOverride
 
-  const safeDefaultIndex = Math.max(0, Math.min(ch.defaultIndex, ch.prisms.length - 1))
-  const safeActiveIndex = Math.max(0, Math.min(activeIndex, ch.prisms.length - 1))
+  const safeDefaultIndex = Math.max(
+    0,
+    Math.min(
+      Number.isFinite(ch.defaultIndex) ? Math.round(ch.defaultIndex) : 0,
+      Math.max(0, ch.prisms.length - 1)
+    )
+  )
+  const safeActiveIndex = Math.max(
+    0,
+    Math.min(
+      Number.isFinite(activeIndex) ? activeIndex : 0,
+      Math.max(0, ch.prisms.length - 1)
+    )
+  )
 
   function updatePrism(
     index: number,
@@ -97,24 +115,37 @@ export default function PrismMapChannel({
   }
 
   useEffect(() => {
+    if (!Number.isFinite(activeIndex) || activeIndex < 0) {
+      setActiveIndex(0)
+      return
+    }
+    if (ch.prisms.length === 0) {
+      if (activeIndex !== 0) setActiveIndex(0)
+      return
+    }
     if (activeIndex < ch.prisms.length) return
     setActiveIndex(Math.max(0, ch.prisms.length - 1))
   }, [activeIndex, ch.prisms.length])
 
   useEffect(() => {
+    if (!enableCalibrationOverride) {
+      return
+    }
+
     if (!hasAssignedFixture || ch.prisms.length === 0) {
-      if (currentOverride !== null) {
+      if (currentOverrideRef.current !== null) {
         dispatch(clearPrismMapCalibrationOverride())
       }
       return
     }
 
     const dmxValue = getPrismMapPreviewDmxValue(ch.prisms, safeActiveIndex)
+    const existing = currentOverrideRef.current
 
     if (
-      currentOverride?.fixtureTypeId === fixtureID &&
-      currentOverride.channelIndex === channelIndex &&
-      currentOverride.dmxValue === dmxValue
+      existing?.fixtureTypeId === fixtureID &&
+      existing.channelIndex === channelIndex &&
+      existing.dmxValue === dmxValue
     ) {
       return
     }
@@ -128,19 +159,22 @@ export default function PrismMapChannel({
     )
   }, [
     dispatch,
+    enableCalibrationOverride,
     hasAssignedFixture,
     ch.prisms,
     safeActiveIndex,
     fixtureID,
     channelIndex,
-    currentOverride,
   ])
 
   useEffect(() => {
+    if (!enableCalibrationOverride) {
+      return
+    }
     return () => {
       dispatch(clearPrismMapCalibrationOverride())
     }
-  }, [dispatch])
+  }, [dispatch, enableCalibrationOverride])
 
   return (
     <Root>
