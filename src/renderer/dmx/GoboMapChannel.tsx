@@ -25,6 +25,8 @@ interface Props {
    * override so multiple leaf editors cannot fight over one gui override slot.
    */
   enableCalibrationOverride?: boolean
+  /** Live DMX value for the active gobo slot (used by split-range parent preview). */
+  onPreviewDmxValue?: (dmxValue: number) => void
 }
 
 export default function GoboMapChannel({
@@ -33,6 +35,7 @@ export default function GoboMapChannel({
   channelIndex,
   onChange,
   enableCalibrationOverride = true,
+  onPreviewDmxValue,
 }: Props) {
   const dispatch = useDispatch()
   const initialIndex = Number.isFinite(ch.defaultIndex)
@@ -131,6 +134,15 @@ export default function GoboMapChannel({
     if (activeIndex < ch.gobos.length) return
     setActiveIndex(Math.max(0, ch.gobos.length - 1))
   }, [activeIndex, ch.gobos.length])
+
+  const onPreviewDmxValueRef = useRef(onPreviewDmxValue)
+  onPreviewDmxValueRef.current = onPreviewDmxValue
+
+  useEffect(() => {
+    if (ch.gobos.length === 0) return
+    const dmxValue = getGoboMapPreviewDmxValue(ch.gobos, safeActiveIndex)
+    onPreviewDmxValueRef.current?.(dmxValue)
+  }, [ch.gobos, safeActiveIndex])
 
   useEffect(() => {
     if (!enableCalibrationOverride) {

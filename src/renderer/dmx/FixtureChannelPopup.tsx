@@ -276,6 +276,34 @@ function channelTypeLabel(type: ChannelType): string {
 
 function Fields({ ch, fixtureID, channelIndex }: Props) {
   const dispatch = useDispatch()
+  const hasAssignedFixture = useDmxSelector((state) =>
+    state.universe.some((fixture) => fixture.type === fixtureID)
+  )
+  const currentPreviewOverride = useTypedSelector(
+    (state) => state.gui.fixtureChannelPreviewOverride
+  )
+  const currentPreviewOverrideRef = useRef(currentPreviewOverride)
+  currentPreviewOverrideRef.current = currentPreviewOverride
+
+  function publishPreviewDmx(dmxValue: number) {
+    if (!hasAssignedFixture) return
+    const value = clampDmxValue(dmxValue)
+    const existing = currentPreviewOverrideRef.current
+    if (
+      existing?.fixtureTypeId === fixtureID &&
+      existing.channelIndex === channelIndex &&
+      existing.dmxValue === value
+    ) {
+      return
+    }
+    dispatch(
+      setFixtureChannelPreviewOverride({
+        fixtureTypeId: fixtureID,
+        channelIndex,
+        dmxValue: value,
+      })
+    )
+  }
 
   function updateChannel(newChannel: FixtureChannel) {
     dispatch(
@@ -291,7 +319,8 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
     channel: Ch,
     field: Key,
     label: string,
-    onChange: (nextChannel: LeafFixtureChannel) => void
+    onChange: (nextChannel: LeafFixtureChannel) => void,
+    fieldOptions?: { onFocus?: () => void }
   ) {
     return (
       <NumberField
@@ -300,6 +329,7 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
         label={label}
         min={DMX_MIN_VALUE}
         max={DMX_MAX_VALUE}
+        onFocus={fieldOptions?.onFocus}
         onChange={(newVal) =>
           onChange({
             ...channel,
@@ -313,7 +343,10 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
   function renderLeafFields(
     channel: LeafFixtureChannel,
     onChange: (nextChannel: LeafFixtureChannel) => void,
-    options: { compact: boolean }
+    options: {
+      compact: boolean
+      onPreviewDmxValue?: (dmxValue: number) => void
+    }
   ) {
     const useRangeBoundsForMinMax = options.compact
 
@@ -480,7 +513,10 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
               })
             }
           />
-          {dmxNumberField(channel, 'default', 'Default', onChange)}
+          {dmxNumberField(channel, 'default', 'Default', onChange, {
+            onFocus: () =>
+              options.onPreviewDmxValue?.(clampDmxValue(channel.default)),
+          })}
           <Sp2 />
           <Checkbox
             label="Controllable"
@@ -495,9 +531,15 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
           {channel.isControllable && !useRangeBoundsForMinMax && (
             <>
               <Sp2 />
-              {dmxNumberField(channel, 'min', 'Min', onChange)}
+              {dmxNumberField(channel, 'min', 'Min', onChange, {
+                onFocus: () =>
+                  options.onPreviewDmxValue?.(clampDmxValue(channel.min)),
+              })}
               <Sp2 />
-              {dmxNumberField(channel, 'max', 'Max', onChange)}
+              {dmxNumberField(channel, 'max', 'Max', onChange, {
+                onFocus: () =>
+                  options.onPreviewDmxValue?.(clampDmxValue(channel.max)),
+              })}
             </>
           )}
         </>
@@ -512,6 +554,7 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
           channelIndex={channelIndex}
           onChange={options.compact ? (newChannel) => onChange(newChannel) : undefined}
           enableCalibrationOverride={!options.compact}
+          onPreviewDmxValue={options.onPreviewDmxValue}
         />
       )
     }
@@ -524,6 +567,7 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
           channelIndex={channelIndex}
           onChange={(newChannel) => onChange(newChannel)}
           enableCalibrationOverride={!options.compact}
+          onPreviewDmxValue={options.onPreviewDmxValue}
         />
       )
     }
@@ -540,6 +584,7 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
           channelIndex={channelIndex}
           onChange={(newChannel) => onChange(newChannel)}
           enableCalibrationOverride={!options.compact}
+          onPreviewDmxValue={options.onPreviewDmxValue}
         />
       )
     }
@@ -549,7 +594,11 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
 
   if (ch.type === 'split') {
     const ranges = ch.ranges
-    const updateRange = (index: number, nextRange: SplitChannelRange) => {
+    const updateRange = (
+      index: number,
+      nextRange: SplitChannelRange,
+      previewDmx?: number
+    ) => {
       const nextRanges = ranges.map((range, rangeIndex) =>
         rangeIndex === index ? nextRange : range
       )
@@ -557,6 +606,9 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
         ...ch,
         ranges: nextRanges,
       })
+      if (previewDmx !== undefined) {
+        publishPreviewDmx(previewDmx)
+      }
     }
 
     return (
@@ -569,11 +621,20 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
             min: bounds.min,
             max: bounds.max,
           }
+          const rangeMidpoint = clampDmxValue(
+            Math.round((normalizedRange.min + normalizedRange.max) / 2)
+          )
 
           return (
-            <RangeCard key={range.id || `${rangeIndex}`}>
+            <RangeCard
+              key={range.id || `${rangeIndex}`}
+              onMouseDown={() => publishPreviewDmx(rangeMidpoint)}
+            >
               <RangeHeader>
-                <RangeTitle>{`Range ${rangeIndex + 1}`}</RangeTitle>
+                <RangeTitle
+                  onClick={() => publishPreviewDmx(rangeMidpoint)}
+                  title="Preview this range on patched fixtures"
+                >{`Range ${rangeIndex + 1}`}</RangeTitle>
                 <IconButton
                   size="small"
                   onClick={() => {
@@ -606,13 +667,18 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
                   label="Min"
                   min={DMX_MIN_VALUE}
                   max={DMX_MAX_VALUE}
+                  onFocus={() => publishPreviewDmx(normalizedRange.min)}
                   onChange={(nextMin) => {
                     const nextBounds = clampRangeBounds(nextMin, normalizedRange.max)
-                    updateRange(rangeIndex, {
-                      ...normalizedRange,
-                      min: nextBounds.min,
-                      max: nextBounds.max,
-                    })
+                    updateRange(
+                      rangeIndex,
+                      {
+                        ...normalizedRange,
+                        min: nextBounds.min,
+                        max: nextBounds.max,
+                      },
+                      nextBounds.min
+                    )
                   }}
                 />
                 <Sp2 />
@@ -621,13 +687,18 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
                   label="Max"
                   min={DMX_MIN_VALUE}
                   max={DMX_MAX_VALUE}
+                  onFocus={() => publishPreviewDmx(normalizedRange.max)}
                   onChange={(nextMax) => {
                     const nextBounds = clampRangeBounds(normalizedRange.min, nextMax)
-                    updateRange(rangeIndex, {
-                      ...normalizedRange,
-                      min: nextBounds.min,
-                      max: nextBounds.max,
-                    })
+                    updateRange(
+                      rangeIndex,
+                      {
+                        ...normalizedRange,
+                        min: nextBounds.min,
+                        max: nextBounds.max,
+                      },
+                      nextBounds.max
+                    )
                   }}
                 />
               </InlineRow>
@@ -639,10 +710,14 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
                   items={nonSplitChannelTypes}
                   labelForItem={channelTypeLabel}
                   onChange={(nextType) =>
-                    updateRange(rangeIndex, {
-                      ...normalizedRange,
-                      channel: initFixtureChannel(nextType) as LeafFixtureChannel,
-                    })
+                    updateRange(
+                      rangeIndex,
+                      {
+                        ...normalizedRange,
+                        channel: initFixtureChannel(nextType) as LeafFixtureChannel,
+                      },
+                      rangeMidpoint
+                    )
                   }
                 />
               </Row>
@@ -653,7 +728,10 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
                     ...normalizedRange,
                     channel: nextLeafChannel,
                   }),
-                { compact: true }
+                {
+                  compact: true,
+                  onPreviewDmxValue: publishPreviewDmx,
+                }
               )}
             </RangeCard>
           )
@@ -754,6 +832,7 @@ const RangeHeader = styled.div`
 `
 
 const RangeTitle = styled.div`
+  cursor: pointer;
   font-size: 0.85rem;
   color: ${(props) => props.theme.colors.text.secondary};
 `

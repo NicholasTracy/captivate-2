@@ -22,6 +22,8 @@ interface Props {
   onChange: (newChannel: ChannelPrismMap) => void
   /** When false, skip the global calibration override (avoids split-leaf fights / update loops). */
   enableCalibrationOverride?: boolean
+  /** Live DMX value for the active prism slot (used by split-range parent preview). */
+  onPreviewDmxValue?: (dmxValue: number) => void
 }
 
 export default function PrismMapChannel({
@@ -30,6 +32,7 @@ export default function PrismMapChannel({
   channelIndex,
   onChange,
   enableCalibrationOverride = true,
+  onPreviewDmxValue,
 }: Props) {
   const dispatch = useDispatch()
   const initialIndex = Number.isFinite(ch.defaultIndex)
@@ -45,6 +48,8 @@ export default function PrismMapChannel({
   )
   const currentOverrideRef = useRef(currentOverride)
   currentOverrideRef.current = currentOverride
+  const onPreviewDmxValueRef = useRef(onPreviewDmxValue)
+  onPreviewDmxValueRef.current = onPreviewDmxValue
 
   const safeDefaultIndex = Math.max(
     0,
@@ -126,6 +131,13 @@ export default function PrismMapChannel({
     if (activeIndex < ch.prisms.length) return
     setActiveIndex(Math.max(0, ch.prisms.length - 1))
   }, [activeIndex, ch.prisms.length])
+
+  useEffect(() => {
+    if (ch.prisms.length === 0) return
+    onPreviewDmxValueRef.current?.(
+      getPrismMapPreviewDmxValue(ch.prisms, safeActiveIndex)
+    )
+  }, [ch.prisms, safeActiveIndex])
 
   useEffect(() => {
     if (!enableCalibrationOverride) {

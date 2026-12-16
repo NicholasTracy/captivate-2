@@ -31,6 +31,8 @@ interface Props {
   onChange?: (newChannel: ChannelColorMap) => void
   /** When false, skip the global calibration override (avoids split-leaf fights / update loops). */
   enableCalibrationOverride?: boolean
+  /** Live DMX value for the active color slot (used by split-range parent preview). */
+  onPreviewDmxValue?: (dmxValue: number) => void
 }
 
 export default function ColorMapChannel({
@@ -39,6 +41,7 @@ export default function ColorMapChannel({
   channelIndex,
   onChange,
   enableCalibrationOverride = true,
+  onPreviewDmxValue,
 }: Props) {
   const dispatch = useDispatch()
   const [activeColorIndex, setActiveColorIndex] = useState(0)
@@ -52,6 +55,8 @@ export default function ColorMapChannel({
   )
   const currentOverrideRef = useRef(currentOverride)
   currentOverrideRef.current = currentOverride
+  const onPreviewDmxValueRef = useRef(onPreviewDmxValue)
+  onPreviewDmxValueRef.current = onPreviewDmxValue
 
   function replaceColors(nextColors: ChannelColorMap['colors']) {
     onChange?.({
@@ -84,6 +89,17 @@ export default function ColorMapChannel({
     if (activeColorIndex < ch.colors.length) return
     setActiveColorIndex(Math.max(0, ch.colors.length - 1))
   }, [activeColorIndex, ch.colors.length])
+
+  useEffect(() => {
+    if (ch.colors.length === 0) return
+    const clampedColorIndex = Math.max(
+      0,
+      Math.min(activeColorIndex, ch.colors.length - 1)
+    )
+    onPreviewDmxValueRef.current?.(
+      getColorMapSlotPreviewDmxValue(ch.colors, clampedColorIndex)
+    )
+  }, [activeColorIndex, ch.colors])
 
   useEffect(() => {
     if (!enableCalibrationOverride) {
