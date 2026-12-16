@@ -890,15 +890,23 @@ export function mapRawPadToIdealDmx(
   padX: number,
   padY: number
 ): { panDmx: number; tiltDmx: number } {
+  const pan = fixture.moverCalibration?.pan
+  const tilt = fixture.moverCalibration?.tilt
   return {
-    panDmx: mapNormalizedToAxisPhysicalDmx(
-      clampNormalized(padX),
-      fixture.moverCalibration?.pan
-    ),
-    tiltDmx: mapNormalizedToAxisPhysicalDmx(
-      clampNormalized(padY),
-      fixture.moverCalibration?.tilt
-    ),
+    // Pad dead-center = calibrated forward pan (front), not min/max midpoint.
+    panDmx: mapNormalizedToAxisPhysicalDmx(clampNormalized(padX), {
+      min: pan?.min ?? 0,
+      max: pan?.max ?? 255,
+      invert: pan?.invert === true,
+      center: pan?.front,
+    }),
+    // Pad mid-height = calibrated tilt home.
+    tiltDmx: mapNormalizedToAxisPhysicalDmx(clampNormalized(padY), {
+      min: tilt?.min ?? 0,
+      max: tilt?.max ?? 255,
+      invert: tilt?.invert === true,
+      center: tilt?.home,
+    }),
   }
 }
 

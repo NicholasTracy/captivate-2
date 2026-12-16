@@ -616,6 +616,12 @@ export type MoverAxisPhysicalCalibration = {
   min: number
   max: number
   invert: boolean
+  /**
+   * Free Aim pad anchor: normalized 0.5 maps here.
+   * Pan uses `front`; tilt uses `home`. When omitted, falls back to linear min→max
+   * (legacy / callers that only know travel limits).
+   */
+  center?: number
 }
 
 function clampAxisPhysicalDmxValue(
@@ -629,7 +635,11 @@ function clampAxisPhysicalDmxValue(
   return Math.min(DMX_MAX_VALUE, Math.max(DMX_MIN_VALUE, value))
 }
 
-/** Pad 0..1 -> calibrated axis DMX across physical min/max (Free Aim). */
+/**
+ * Pad 0..1 -> calibrated axis DMX (Free Aim).
+ * With `center`: piecewise 0→min, 0.5→center, 1→max (invert swaps ends).
+ * Without `center`: linear min→max (legacy).
+ */
 export function mapNormalizedToAxisPhysicalDmx(
   normalized: number,
   calibration?: MoverAxisPhysicalCalibration
@@ -643,10 +653,27 @@ export function mapNormalizedToAxisPhysicalDmx(
   const min = clampAxisDmxValue(calibration.min, DMX_MIN_VALUE)
   const max = clampAxisDmxValue(calibration.max, DMX_MAX_VALUE)
   const oriented = calibration.invert ? 1 - safe : safe
-  return clampAxisPhysicalDmxValue(lerp(min, max, oriented))
+  const centerRaw = Number(calibration.center)
+  if (!Number.isFinite(centerRaw)) {
+    return clampAxisPhysicalDmxValue(lerp(min, max, oriented))
+  }
+
+  const low = Math.min(min, max)
+  const high = Math.max(min, max)
+  const center = Math.min(high, Math.max(low, clampAxisDmxValue(centerRaw, min)))
+
+  if (oriented <= 0.5) {
+    const t = oriented * 2
+    return clampAxisPhysicalDmxValue(lerp(min, center, t))
+  }
+  const t = (oriented - 0.5) * 2
+  return clampAxisPhysicalDmxValue(lerp(center, max, t))
 }
 
-/** Calibrated axis DMX -> pad 0..1 across physical min/max (Free Aim). */
+/**
+ * Calibrated axis DMX -> pad 0..1 (Free Aim).
+ * Inverse of {@link mapNormalizedToAxisPhysicalDmx} (piecewise when `center` set).
+ */
 export function mapAxisPhysicalDmxToNormalized(
   dmx: number,
   calibration?: MoverAxisPhysicalCalibration
@@ -664,8 +691,28 @@ export function mapAxisPhysicalDmxToNormalized(
   const low = Math.min(min, max)
   const high = Math.max(min, max)
   const clamped = Math.min(high, Math.max(low, dmx))
-  const span = Math.max(1e-6, Math.abs(max - min))
-  const oriented = max >= min ? (clamped - min) / span : (min - clamped) / span
+  const centerRaw = Number(calibration.center)
+
+  let oriented: number
+  if (!Number.isFinite(centerRaw)) {
+    const span = Math.max(1e-6, Math.abs(max - min))
+    oriented = max >= min ? (clamped - min) / span : (min - clamped) / span
+  } else {
+    const center = Math.min(high, Math.max(low, clampAxisDmxValue(centerRaw, min)))
+    const leftSpan = Math.max(1e-6, Math.abs(center - min))
+    const rightSpan = Math.max(1e-6, Math.abs(max - center))
+    // Which side of center is this DMX on, along min→max?
+    const towardMax = max >= min ? clamped >= center : clamped <= center
+    if (!towardMax) {
+      const along = max >= min ? (clamped - min) / leftSpan : (min - clamped) / leftSpan
+      oriented = 0.5 * clampNormalized(along)
+    } else {
+      const along =
+        max >= min ? (clamped - center) / rightSpan : (center - clamped) / rightSpan
+      oriented = 0.5 + 0.5 * clampNormalized(along)
+    }
+  }
+
   return clampNormalized(calibration.invert ? 1 - oriented : oriented)
 }
 

@@ -267,12 +267,24 @@ function mapMoverHomeIdealDmx(fixture: FlattenedFixture): {
   const panHome = Number(fixture.moverCalibration?.pan?.home)
   const tiltHome = Number(fixture.moverCalibration?.tilt?.home)
 
+  const panCal = fixture.moverCalibration?.pan
+  const tiltCal = fixture.moverCalibration?.tilt
   const targetPanDmx = Number.isFinite(panHome)
-    ? clampAxisToCalibrationRange(panHome, fixture.moverCalibration?.pan)
-    : mapNormalizedToAxisPhysicalDmx(0.5, fixture.moverCalibration?.pan)
+    ? clampAxisToCalibrationRange(panHome, panCal)
+    : mapNormalizedToAxisPhysicalDmx(0.5, {
+        min: panCal?.min ?? 0,
+        max: panCal?.max ?? 255,
+        invert: panCal?.invert === true,
+        center: panCal?.front,
+      })
   const targetTiltDmx = Number.isFinite(tiltHome)
-    ? clampAxisToCalibrationRange(tiltHome, fixture.moverCalibration?.tilt)
-    : mapNormalizedToAxisPhysicalDmx(0.5, fixture.moverCalibration?.tilt)
+    ? clampAxisToCalibrationRange(tiltHome, tiltCal)
+    : mapNormalizedToAxisPhysicalDmx(0.5, {
+        min: tiltCal?.min ?? 0,
+        max: tiltCal?.max ?? 255,
+        invert: tiltCal?.invert === true,
+        center: tiltCal?.home,
+      })
 
   return {
     panDmx: clampAxisToCalibrationRange(

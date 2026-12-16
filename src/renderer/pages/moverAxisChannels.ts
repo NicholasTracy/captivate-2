@@ -100,8 +100,22 @@ export function buildMoverAxisChannelPlans(
       panMax,
       tiltMin,
       tiltMax,
-      panCalibration: row.fixtureType.moverCalibration?.pan,
-      tiltCalibration: row.fixtureType.moverCalibration?.tilt,
+      panCalibration: row.fixtureType.moverCalibration?.pan
+        ? {
+            min: row.fixtureType.moverCalibration.pan.min,
+            max: row.fixtureType.moverCalibration.pan.max,
+            invert: row.fixtureType.moverCalibration.pan.invert === true,
+            center: row.fixtureType.moverCalibration.pan.front,
+          }
+        : undefined,
+      tiltCalibration: row.fixtureType.moverCalibration?.tilt
+        ? {
+            min: row.fixtureType.moverCalibration.tilt.min,
+            max: row.fixtureType.moverCalibration.tilt.max,
+            invert: row.fixtureType.moverCalibration.tilt.invert === true,
+            center: row.fixtureType.moverCalibration.tilt.home,
+          }
+        : undefined,
     }
   })
 }

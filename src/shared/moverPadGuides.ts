@@ -58,12 +58,24 @@ function average(values: number[]): number {
   return values.reduce((sum, v) => sum + v, 0) / values.length
 }
 
+/** Same Free Aim pad space as {@link mapRawPadToIdealDmx}: 0.5 = pan.front. */
 function panNorm(dmx: number, cal: MoverCalibration['pan']): number {
-  return mapAxisPhysicalDmxToNormalized(dmx, cal)
+  return mapAxisPhysicalDmxToNormalized(dmx, {
+    min: cal.min,
+    max: cal.max,
+    invert: cal.invert === true,
+    center: cal.front,
+  })
 }
 
+/** Same Free Aim pad space as {@link mapRawPadToIdealDmx}: 0.5 = tilt.home. */
 function tiltNorm(dmx: number, cal: MoverCalibration['tilt']): number {
-  return mapAxisPhysicalDmxToNormalized(dmx, cal)
+  return mapAxisPhysicalDmxToNormalized(dmx, {
+    min: cal.min,
+    max: cal.max,
+    invert: cal.invert === true,
+    center: cal.home,
+  })
 }
 
 function leftPanDmx(cal: MoverCalibration, bounds?: MoverBounds): number {
@@ -100,14 +112,16 @@ function clampTiltRangeDeg(rangeDeg: number): number {
 
 /**
  * Emit the calibrated guide plus every ±360° repeat that still lands on the pad.
- * Pad 0..1 spans `rangeDeg` of travel (Free Aim min→max).
+ * Expands in DMX (uniform degrees across min→max), then converts to Free Aim pad space.
  */
-function expandAxisWraps(
-  primaries: ReadonlyArray<{ value: number; label: string }>,
-  rangeDeg: number,
-  axis: 'pan' | 'tilt'
-): Array<{ value: number; label: string; primary: boolean; wrapIndex: number }> {
-  const minFullTurn = axis === 'pan' ? 360 : 360
+function expandDmxWraps(options: {
+  primaries: ReadonlyArray<{ dmx: number; label: string }>
+  rangeDeg: number
+  min: number
+  max: number
+  toPad: (dmx: number) => number
+}): Array<{ value: number; label: string; primary: boolean; wrapIndex: number }> {
+  const { primaries, rangeDeg, min, max, toPad } = options
   const out: Array<{
     value: number
     label: string
@@ -115,25 +129,31 @@ function expandAxisWraps(
     wrapIndex: number
   }> = []
 
-  if (rangeDeg < minFullTurn + 0.5) {
+  const low = Math.min(min, max)
+  const high = Math.max(min, max)
+  const span = Math.max(1e-6, Math.abs(max - min))
+
+  if (rangeDeg < 360.5) {
     for (const p of primaries) {
       out.push({
-        value: clamp01(p.value),
+        value: clamp01(toPad(p.dmx)),
         label: p.label,
         primary: true,
         wrapIndex: 0,
       })
     }
-    return out
+    return out.sort((a, b) => a.value - b.value)
   }
 
-  const step = 360 / rangeDeg
+  const stepDmx = (360 / rangeDeg) * span
   for (const p of primaries) {
-    const base = clamp01(p.value)
-    const kMin = Math.ceil((0 - base) / step - 1e-9)
-    const kMax = Math.floor((1 - base) / step + 1e-9)
+    const base = Math.min(high, Math.max(low, p.dmx))
+    const kMin = Math.ceil((low - base) / stepDmx - 1e-9)
+    const kMax = Math.floor((high - base) / stepDmx + 1e-9)
     for (let k = kMin; k <= kMax; k++) {
-      const value = clamp01(base + k * step)
+      const dmx = base + k * stepDmx
+      if (dmx < low - 1e-6 || dmx > high + 1e-6) continue
+      const value = clamp01(toPad(dmx))
       const dup = out.some(
         (g) =>
           g.label === p.label && Math.abs(g.value - value) < GUIDE_DEDUP_EPS
@@ -153,8 +173,9 @@ function expandAxisWraps(
 
 /**
  * Map each fixture's mover calibration (and bound corners when set) into Free Aim
- * pad coordinates (same mapping as {@link mapNormalizedToAxisPhysicalDmx}).
- * Multiple fixtures → average each named primary, then expand 360° wraps from rangeDeg.
+ * pad coordinates (piecewise: pan 0.5→front, tilt 0.5→home — same as
+ * {@link mapRawPadToIdealDmx}). Multiple fixtures → average each named primary,
+ * then expand 360° wraps from rangeDeg.
  */
 export function computeMoverPadGuides(
   fixtures: ReadonlyArray<MoverPadGuideFixture>
@@ -164,19 +185,23 @@ export function computeMoverPadGuides(
       ? fixtures
       : [{ calibration: initMoverCalibration() }]
 
-  /** Vertical “Center” = pan.front (forward pan), not labeled Front. */
-  const centerXs: number[] = []
-  const rearXs: number[] = []
-  const leftXs: number[] = []
-  const rightXs: number[] = []
+  const centerDmxs: number[] = []
+  const rearDmxs: number[] = []
+  const leftDmxs: number[] = []
+  const rightDmxs: number[] = []
   const panHomeXs: number[] = []
-  /** Horizontal “Front” = tilt.forward (audience / forward-facing tilt). */
-  const frontYs: number[] = []
-  const midYs: number[] = []
-  const rearYs: number[] = []
+  const frontDmxs: number[] = []
+  const midDmxs: number[] = []
+  const rearTiltDmxs: number[] = []
   const tiltHomeYs: number[] = []
   const panRangeDegs: number[] = []
   const tiltRangeDegs: number[] = []
+  const panMins: number[] = []
+  const panMaxs: number[] = []
+  const tiltMins: number[] = []
+  const tiltMaxs: number[] = []
+  const panCals: MoverCalibration['pan'][] = []
+  const tiltCals: MoverCalibration['tilt'][] = []
   const diagA: Array<{ x1: number; y1: number; x2: number; y2: number }> = []
   const diagB: Array<{ x1: number; y1: number; x2: number; y2: number }> = []
 
@@ -186,18 +211,24 @@ export function computeMoverPadGuides(
     const tilt = cal.tilt
     const bounds = source.bounds
 
-    centerXs.push(panNorm(pan.front, pan))
-    rearXs.push(panNorm(pan.back, pan))
-    leftXs.push(panNorm(leftPanDmx(cal, bounds), pan))
-    rightXs.push(panNorm(rightPanDmx(cal, bounds), pan))
+    centerDmxs.push(Number(pan.front))
+    rearDmxs.push(Number(pan.back))
+    leftDmxs.push(leftPanDmx(cal, bounds))
+    rightDmxs.push(rightPanDmx(cal, bounds))
     panHomeXs.push(panNorm(pan.home, pan))
     panRangeDegs.push(clampPanRangeDeg(Number(pan.rangeDeg)))
+    panMins.push(Number(pan.min))
+    panMaxs.push(Number(pan.max))
+    panCals.push(pan)
 
-    frontYs.push(tiltNorm(tilt.forward, tilt))
-    midYs.push(tiltNorm(tilt.home, tilt))
-    rearYs.push(tiltNorm(rearTiltDmx(cal, source.mountOrientation), tilt))
+    frontDmxs.push(Number(tilt.forward))
+    midDmxs.push(Number(tilt.home))
+    rearTiltDmxs.push(rearTiltDmx(cal, source.mountOrientation))
     tiltHomeYs.push(tiltNorm(tilt.home, tilt))
     tiltRangeDegs.push(clampTiltRangeDeg(Number(tilt.rangeDeg)))
+    tiltMins.push(Number(tilt.min))
+    tiltMaxs.push(Number(tilt.max))
+    tiltCals.push(tilt)
 
     if (moverBoundsLookCalibrated(bounds) && bounds !== undefined) {
       const tl = {
@@ -221,37 +252,58 @@ export function computeMoverPadGuides(
     }
   }
 
+  const avgPan: MoverCalibration['pan'] = {
+    min: average(panMins),
+    max: average(panMaxs),
+    front: average(centerDmxs),
+    back: average(rearDmxs),
+    home: average(panCals.map((p) => Number(p.home))),
+    rangeDeg: average(panRangeDegs),
+    invert: panCals.some((p) => p.invert === true),
+  }
+  const avgTilt: MoverCalibration['tilt'] = {
+    min: average(tiltMins),
+    max: average(tiltMaxs),
+    down: average(tiltCals.map((t) => Number(t.down))),
+    forward: average(frontDmxs),
+    up: average(tiltCals.map((t) => Number(t.up))),
+    home: average(midDmxs),
+    rangeDeg: average(tiltRangeDegs),
+    invert: tiltCals.some((t) => t.invert === true),
+  }
+
   const panPrimaries = [
-    { value: clamp01(average(rearXs)), label: 'Rear' },
-    { value: clamp01(average(leftXs)), label: 'Left' },
-    { value: clamp01(average(centerXs)), label: 'Center' },
-    { value: clamp01(average(rightXs)), label: 'Right' },
+    { dmx: average(rearDmxs), label: 'Rear' },
+    { dmx: average(leftDmxs), label: 'Left' },
+    { dmx: average(centerDmxs), label: 'Center' },
+    { dmx: average(rightDmxs), label: 'Right' },
   ]
   const tiltPrimaries = [
-    { value: clamp01(average(frontYs)), label: 'Front' },
-    { value: clamp01(average(midYs)), label: 'Mid' },
-    { value: clamp01(average(rearYs)), label: 'Rear' },
+    { dmx: average(frontDmxs), label: 'Front' },
+    { dmx: average(midDmxs), label: 'Mid' },
+    { dmx: average(rearTiltDmxs), label: 'Rear' },
   ]
 
-  const panRangeDeg = average(panRangeDegs)
-  const tiltRangeDeg = average(tiltRangeDegs)
-
-  const panGuides: MoverPadPanGuide[] = expandAxisWraps(
-    panPrimaries,
-    panRangeDeg,
-    'pan'
-  ).map((g) => ({
+  const panGuides: MoverPadPanGuide[] = expandDmxWraps({
+    primaries: panPrimaries,
+    rangeDeg: avgPan.rangeDeg,
+    min: avgPan.min,
+    max: avgPan.max,
+    toPad: (dmx) => panNorm(dmx, avgPan),
+  }).map((g) => ({
     x: g.value,
     label: g.label,
     primary: g.primary,
     wrapIndex: g.wrapIndex,
   }))
 
-  const tiltGuides: MoverPadTiltGuide[] = expandAxisWraps(
-    tiltPrimaries,
-    tiltRangeDeg,
-    'tilt'
-  ).map((g) => ({
+  const tiltGuides: MoverPadTiltGuide[] = expandDmxWraps({
+    primaries: tiltPrimaries,
+    rangeDeg: avgTilt.rangeDeg,
+    min: avgTilt.min,
+    max: avgTilt.max,
+    toPad: (dmx) => tiltNorm(dmx, avgTilt),
+  }).map((g) => ({
     y: g.value,
     label: g.label,
     primary: g.primary,
