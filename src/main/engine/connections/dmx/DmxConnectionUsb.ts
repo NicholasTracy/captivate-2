@@ -14,10 +14,11 @@ export class DmxConnectionUsb {
   type = 'DmxConnectionUsb'
   device: DmxDeviceUsb_t
   private serialConnection: SerialConnection
-  private intervalHandle: NodeJS.Timeout
+  private timeoutHandle: NodeJS.Timeout | null = null
   private config: DmxUsbDeviceConfig
   private c: EngineContext
-  private lastHz: number = 0
+  private stopped = false
+  private sendInFlight = false
   /** Whether this connection was opened with "force USB Pro / widget protocol" from settings. */
   private readonly forcedWidgetProtocol: boolean
 
@@ -32,9 +33,8 @@ export class DmxConnectionUsb {
     this.serialConnection = serialConnection
     this.forcedWidgetProtocol = forcedWidgetProtocol
     this.config = configByDeviceType[device.type as DmxUsbDeviceType]
-    this.lastHz = this.config.refreshHz(this.c)
     this.device.name = this.config.name
-    this.intervalHandle = this.beginInterval()
+    this.scheduleNext(0)
   }
 
   static async create(
@@ -58,16 +58,45 @@ export class DmxConnectionUsb {
     return this.forcedWidgetProtocol
   }
 
-  beginInterval(): NodeJS.Timeout {
-    return setInterval(() => {
-      this.sendDmx()
-      const hz = this.config.refreshHz(this.c)
-      if (this.lastHz !== hz) {
-        this.lastHz = hz
-        clearInterval(this.intervalHandle)
-        this.intervalHandle = this.beginInterval()
+  /**
+   * Schedule the next send after `delayMs`. Cadence is "complete previous frame,
+   * then wait remaining period" so Open DMX never overlaps BREAK with an in-flight TX.
+   */
+  private scheduleNext(delayMs: number) {
+    if (this.stopped) return
+    if (this.timeoutHandle !== null) {
+      clearTimeout(this.timeoutHandle)
+      this.timeoutHandle = null
+    }
+    this.timeoutHandle = setTimeout(() => {
+      void this.tick()
+    }, Math.max(0, delayMs))
+  }
+
+  private async tick() {
+    if (this.stopped) return
+
+    const startedAt = Date.now()
+
+    if (!this.sendInFlight) {
+      this.sendInFlight = true
+      try {
+        await this.sendDmx()
+      } catch (err) {
+        console.error('DMX USB send failed', err)
+      } finally {
+        this.sendInFlight = false
       }
-    }, 1000 / this.config.refreshHz(this.c))
+    }
+
+    if (this.stopped) return
+
+    const hz = Math.max(1, this.config.refreshHz(this.c))
+    const periodMs = 1000 / hz
+    const elapsed = Date.now() - startedAt
+    // If the frame took longer than the period, send the next one immediately
+    // (self-throttles instead of stacking overlapping BREAK/data).
+    this.scheduleNext(Math.max(0, periodMs - elapsed))
   }
 
   isOpen(): boolean {
@@ -75,7 +104,11 @@ export class DmxConnectionUsb {
   }
 
   disconnect() {
-    clearInterval(this.intervalHandle)
+    this.stopped = true
+    if (this.timeoutHandle !== null) {
+      clearTimeout(this.timeoutHandle)
+      this.timeoutHandle = null
+    }
     this.serialConnection.disconnect()
   }
 
@@ -96,12 +129,18 @@ export class DmxConnectionUsb {
     return Math.min(Math.max(1, Math.round(assignedUniverse)), universeCount)
   }
 
-  private sendDmx() {
+  private async sendDmx() {
     const realtimeState = this.c.realtimeState()
     const universeIndex = this.getAssignedUniverse() - 1
     const universe =
       realtimeState.dmxOutByUniverse[universeIndex] ?? realtimeState.dmxOut
 
-    this.config.sendUniverse(universe, this.serialConnection)
+    // Snapshot so channel values cannot tear while we build / TX the frame.
+    const snapshot =
+      Array.isArray(universe) && universe.length > 0
+        ? universe.slice()
+        : universe
+
+    await this.config.sendUniverse(snapshot, this.serialConnection)
   }
 }

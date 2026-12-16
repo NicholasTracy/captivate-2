@@ -28,6 +28,10 @@ import {
 } from '../redux/controlSlice'
 import type { LinkRole } from '../redux/deviceState'
 import {
+  OPEN_DMX_REFRESH_HZ_MAX,
+  OPEN_DMX_REFRESH_HZ_MIN,
+} from '../../shared/dmxOutputRate'
+import {
   formatProDjBpm,
   formatProDjPitch,
   initProDjLinkStatus,
@@ -156,12 +160,12 @@ export default function Devices({
           {hasOpenDmx && (
             <SettingRow>
               <SettingLabel>Open Dmx Refresh Rate</SettingLabel>
-              <Tooltip title="Refresh rate used by Open DMX USB devices">
+              <Tooltip title="Refresh rate for Open DMX / FTDI USB adapters. Lower if movers glitch; Captivate never overlaps frames.">
                 <div>
                   <DraggableNumber
                     value={deviceSetup.connectionSettings.openDmxRefreshRateHz}
-                    min={5}
-                    max={40}
+                    min={OPEN_DMX_REFRESH_HZ_MIN}
+                    max={OPEN_DMX_REFRESH_HZ_MAX}
                     onChange={(newVal) =>
                       dispatch(setOpenDmxRefreshRateHz(newVal))
                     }

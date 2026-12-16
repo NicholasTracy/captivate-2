@@ -24,6 +24,10 @@ import {
   normAtmosTriggerChConfig,
 } from '../../shared/atmospherics'
 import {
+  clampOpenDmxRefreshRateHz,
+  OPEN_DMX_REFRESH_HZ_DEFAULT,
+} from '../../shared/dmxOutputRate'
+import {
   clampSacnPriority,
   defaultSacnRoute,
   normalizeSacnRoutes,
@@ -548,7 +552,7 @@ export function initDeviceState(): DeviceState {
       artNet: [],
     },
     connectionSettings: {
-      openDmxRefreshRateHz: 30,
+      openDmxRefreshRateHz: OPEN_DMX_REFRESH_HZ_DEFAULT,
       universeCount: 1,
       dmxUniverseByDevice: {},
       dmxUsbUseWidgetProtocolByDevice: {},
@@ -783,7 +787,8 @@ export const midiActions = {
     state: DeviceState,
     { payload }: PayloadAction<number>
   ) => {
-    state.connectionSettings.openDmxRefreshRateHz = payload
+    state.connectionSettings.openDmxRefreshRateHz =
+      clampOpenDmxRefreshRateHz(payload)
   },
   setUniverseCount: (
     state: DeviceState,
