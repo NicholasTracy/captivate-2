@@ -90,6 +90,46 @@ export function washLevels(
   }
 }
 
+/**
+ * Full-stage Z window (stage-edge reference). Keeps depth pads present so
+ * Auto Generate scenes work with Enable Z Depth / placementDepth.
+ */
+export function fullStageDepthParams(patch: Params = {}): Params {
+  return {
+    z: 0,
+    depth: 1,
+    zCenterReference: 0,
+    ...patch,
+  }
+}
+
+/**
+ * Intentional mover wheel craft — open → patterned gobo → prism on peaks.
+ * Values are 0–1 map indices (not random soup).
+ */
+export function moverWheelParams(
+  epicness: number,
+  options: { gobo?: boolean; prism?: boolean } = {}
+): Params {
+  const patch: Params = {}
+  if (options.gobo === true) {
+    if (epicness < 0.35) {
+      patch.gobo = 0
+    } else if (epicness < 0.55) {
+      patch.gobo = 0.28
+    } else if (epicness < 0.75) {
+      patch.gobo = 0.55
+    } else {
+      patch.gobo = 0.72
+    }
+  }
+  if (options.prism === true) {
+    // Prism as a peak accent only — calm looks stay clean beams.
+    patch.prism = epicness >= 0.62 ? 0.55 : 0
+  }
+  return patch
+}
+
 export function washParams(
   hue: number,
   intent: WashIntent,
@@ -106,6 +146,7 @@ export function washParams(
     width: levels.width,
     height: 1,
     positionFeather: 0.06,
+    ...fullStageDepthParams(),
     ...patch,
   }
 }

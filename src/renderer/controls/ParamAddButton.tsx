@@ -7,7 +7,6 @@ import {
   useBaseParams,
   useDeviceSelector,
   useDmxSelector,
-  useTypedSelector,
 } from 'renderer/redux/store'
 import styled from 'styled-components'
 import Popup from '../base/Popup'
@@ -21,6 +20,7 @@ import {
   visualSliderParams,
 } from 'shared/params'
 import { setBaseParams } from 'renderer/redux/controlSlice'
+import { setFxtrDepthOn } from 'renderer/redux/guiSlice'
 import { initParams } from 'shared/params'
 import IntensityIcon from '@mui/icons-material/LocalFireDepartment'
 import StrobeIcon from '@mui/icons-material/LightMode'
@@ -149,16 +149,14 @@ function getOptions(
   colorWheelOnly: boolean,
   splitSupportsAtmosphere: boolean,
   splitSupportsColorChannels: boolean,
-  auxColorGates: AuxColorGates,
-  fxtrDepthEnabled: boolean
+  auxColorGates: AuxColorGates
 ): (DefaultParam | ParamBundle | string)[] {
   const defaultParamSet = new Set(defaultParamsList as string[])
 
   const paramOptions: (DefaultParam | ParamBundle | string)[] =
     defaultParamsList.filter((param) => {
-      if (!fxtrDepthEnabled && (param === 'z' || param === 'depth')) {
-        return false
-      }
+      // Z Depth is always addable on splits; DMX applies it when fxtrDepthOn is on
+      // (Add Params turns that on when the depth bundle is chosen).
       if (param === 'xMirror') {
         return false
       }
@@ -220,9 +218,6 @@ function getOptions(
     })
 
   const paramBundleOptions = paramBundleList.filter((pb) => {
-    if (pb === 'depth' && !fxtrDepthEnabled) {
-      return false
-    }
     if (pb === 'axis' && !splitSupportsMovers) {
       return false
     }
@@ -316,7 +311,6 @@ function getOptions(
 export default function ParamAddButton({ splitIndex }: Props) {
   const dispatch = useDispatch()
   const [isOpen, setIsOpen] = useState(false)
-  const fxtrDepthOn = useTypedSelector((state) => state.gui.fxtrDepthOn)
   const dmx = useDmxSelector((state) => state)
   const baseParams = useBaseParams(splitIndex)
   const customChannels = useDmxSelector((dmx) => getCustomChannels(dmx))
@@ -503,8 +497,7 @@ export default function ParamAddButton({ splitIndex }: Props) {
     colorWheelOnly,
     splitCapabilities.supportsAtmosphere,
     splitCapabilities.supportsColorChannels,
-    auxColorGates,
-    fxtrDepthOn
+    auxColorGates
   ).filter((option) => !unusableOptions.has(option))
 
   return (
@@ -539,14 +532,16 @@ export default function ParamAddButton({ splitIndex }: Props) {
                 onClick={(e) => {
                   e.preventDefault()
                   const newParams: Params = {}
-                  if (
-                    option === 'axis' ||
-                    option === 'position' ||
-                    option === 'depth'
-                  ) {
+                  if (option === 'axis' || option === 'position') {
                     for (const param of paramBundles[option]) {
                       newParams[param] = initialParams[param] ?? 0
                     }
+                  } else if (option === 'depth') {
+                    // Stage-center full depth (z=1 + depth=1 yields an empty window).
+                    newParams.z = 0
+                    newParams.depth = 1
+                    newParams.zCenterReference = 0
+                    dispatch(setFxtrDepthOn(true))
                   } else if (option === 'hsb') {
                     for (const param of paramBundles.hsb) {
                       newParams[param] = initialParams[param] ?? 0

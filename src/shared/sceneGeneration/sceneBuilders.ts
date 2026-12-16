@@ -18,6 +18,9 @@ import {
   type SpatialZone,
 } from './rigProfile'
 import { ALL_GROUP_NAME } from '../fixtureGroups'
+import { moverWheelParams } from './lookCraft'
+import type { SceneGenerationCapabilities } from './sceneGenerationOptions'
+import { capabilityActive } from './sceneGenerationOptions'
 
 export const defaultRandomizer: RandomizerOptions = {
   triggerPeriod: 1,
@@ -258,6 +261,11 @@ export function centeredLook(hue: number, patch: Params = {}): Params {
     y: 0.5,
     width: 0.75,
     height: 1,
+    // Always arm Z Depth so generated scenes expose the pad and work with
+    // placement depth once Enable Z Depth is on.
+    z: 0,
+    depth: 1,
+    zCenterReference: 0,
     ...patch,
   }
 }
@@ -449,9 +457,20 @@ export function moverCrowdYAxis(epicness: number): number {
   return MOVER_CROWD_Y.energetic
 }
 
-export function moverBase(epicness: number, patch: Params = {}): Params {
+export function moverBase(
+  epicness: number,
+  patch: Params = {},
+  capabilities?: SceneGenerationCapabilities
+): Params {
   const calm = epicness < 0.35
   const mid = epicness >= 0.35 && epicness < 0.7
+  const wheels =
+    capabilities === undefined
+      ? {}
+      : moverWheelParams(epicness, {
+          gobo: capabilityActive(capabilities, 'gobo'),
+          prism: capabilityActive(capabilities, 'prism'),
+        })
   return {
     xAxis: 0.5,
     yAxis: moverCrowdYAxis(epicness),
@@ -460,10 +479,14 @@ export function moverBase(epicness: number, patch: Params = {}): Params {
     hue: 0.55,
     width: 0.8,
     height: 1,
+    z: 0,
+    depth: 1,
+    zCenterReference: 0,
     moverSpread: 0,
     moverMirrorX: 0,
     moverMirrorY: 0,
     moverMode: 0,
+    ...wheels,
     ...patch,
   }
 }
@@ -475,20 +498,26 @@ export function moverSplit(
     modManualAnchors?: SplitScene_t['modManualAnchors']
     phaseOffsetBeats?: number
     splitModShaping?: SplitScene_t['splitModShaping']
+    capabilities?: SceneGenerationCapabilities
   } = {}
 ): SplitScene_t {
-  return mkSplit(moverBase(epicness, patch), defaultRandomizer, MOVER_GROUPS, {
-    modManualAnchors: {
-      brightness: 'bottom',
-      xAxis: 'center',
-      yAxis: 'top',
-      ...options.modManualAnchors,
-    },
-    splitModShaping: {
-      phaseOffsetBeats: options.phaseOffsetBeats,
-      ...options.splitModShaping,
-    },
-  })
+  return mkSplit(
+    moverBase(epicness, patch, options.capabilities),
+    defaultRandomizer,
+    MOVER_GROUPS,
+    {
+      modManualAnchors: {
+        brightness: 'bottom',
+        xAxis: 'center',
+        yAxis: 'top',
+        ...options.modManualAnchors,
+      },
+      splitModShaping: {
+        phaseOffsetBeats: options.phaseOffsetBeats,
+        ...options.splitModShaping,
+      },
+    }
+  )
 }
 
 /** Mover pan/tilt periods — keep slow enough that heads can track smoothly. */
@@ -591,21 +620,28 @@ export function buildMoverPanCascadeMods(
 export function buildMoverRowColumnSplits(
   epicness: number,
   columns: Array<{ x: number; y: number; width: number; height: number }>,
-  options: { returnStaggerBeats?: number } = {}
+  options: {
+    returnStaggerBeats?: number
+    capabilities?: SceneGenerationCapabilities
+  } = {}
 ): SplitScene_t[] {
   const returnSpan = options.returnStaggerBeats ?? 16
   return columns.map((zone, columnIndex) =>
     mkSplit(
-      moverBase(epicness, {
-        brightness: 0.1,
-        saturation: 0.9,
-        x: zone.x,
-        y: zone.y,
-        width: zone.width,
-        height: zone.height,
-        xAxis: zone.x,
-        yAxis: moverCrowdYAxis(epicness),
-      }),
+      moverBase(
+        epicness,
+        {
+          brightness: 0.1,
+          saturation: 0.9,
+          x: zone.x,
+          y: zone.y,
+          width: zone.width,
+          height: zone.height,
+          xAxis: zone.x,
+          yAxis: moverCrowdYAxis(epicness),
+        },
+        options.capabilities
+      ),
       defaultRandomizer,
       MOVER_GROUPS,
       {
@@ -643,6 +679,7 @@ export function moverChoreoSplit(
   options: {
     phaseOffsetBeats?: number
     splitModShaping?: SplitScene_t['splitModShaping']
+    capabilities?: SceneGenerationCapabilities
   } = {}
 ): SplitScene_t {
   return moverSplit(
@@ -780,7 +817,11 @@ function scenePatternIndex(seed: number) {
 
 export function attachMoverAwareness(
   scene: LightScene_t,
-  options: { enabled: boolean; patternSeed: number }
+  options: {
+    enabled: boolean
+    patternSeed: number
+    capabilities?: SceneGenerationCapabilities
+  }
 ): LightScene_t {
   if (!options.enabled || sceneHasMoverSplit(scene)) {
     return scene
@@ -801,6 +842,7 @@ export function attachMoverAwareness(
       modManualAnchors: isBeatPattern
         ? { brightness: 'bottom', xAxis: 'center', yAxis: 'center' }
         : undefined,
+      capabilities: options.capabilities,
     }
   )
 

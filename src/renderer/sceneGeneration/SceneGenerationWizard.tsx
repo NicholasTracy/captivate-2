@@ -4,6 +4,7 @@ import { useDispatch } from 'react-redux'
 import WizardModal, { WizardStepDef } from '../overlays/WizardModal'
 import { useDmxSelector, useTypedSelector } from '../redux/store'
 import {
+  setFxtrDepthOn,
   setSceneGenerationWizardOpen,
   pushStatusMessage,
 } from '../redux/guiSlice'
@@ -106,7 +107,11 @@ export default function SceneGenerationWizard() {
       {
         key: 'moverShowcases',
         title: 'Moving-head looks',
-        detail: 'Extra scenes for pan, tilt, and sweeping beams.',
+        detail:
+          'Extra scenes for pan, tilt, and sweeping beams' +
+          (profile.hasGobo || profile.hasPrism
+            ? ', with gobo/prism when your movers have those wheels.'
+            : '.'),
         available: profile.hasMovers,
         unavailableReason: 'No moving lights found',
       },
@@ -118,7 +123,7 @@ export default function SceneGenerationWizard() {
         unavailableReason: 'No strobe channels found',
       },
     ]
-  }, [profile.hasMovers, profile.hasStrobe])
+  }, [profile.hasMovers, profile.hasStrobe, profile.hasGobo, profile.hasPrism])
 
   function close() {
     dispatch(setSceneGenerationWizardOpen(false))
@@ -161,6 +166,9 @@ export default function SceneGenerationWizard() {
         mode,
       })
       dispatch(resetLightScenes(merged))
+      // Generated looks include Z Depth windows; turn on placement depth so
+      // those pads drive DMX / preview the same way as XY.
+      dispatch(setFxtrDepthOn(true))
       dispatch(
         pushStatusMessage({
           level: 'info',

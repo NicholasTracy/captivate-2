@@ -1,9 +1,9 @@
 /**
  * Scene generation wizard options + capability framework.
  *
- * Recipes should gate future features through {@link SceneGenerationCapabilities}
- * rather than reading look flags ad hoc. Unimplemented enhancements stay
- * `available: false` until wired (mover kinematics / aiming, gobo, prism, etc.).
+ * Recipes should gate features through {@link SceneGenerationCapabilities}
+ * rather than reading look flags ad hoc. Gobo / prism are implemented when the
+ * rig has those maps; kinematics / aiming remain scaffolded.
  */
 
 import type { LightScenes_t } from '../Scenes'
@@ -180,12 +180,13 @@ export function resolveSceneGenerationCapabilities(
       implemented: false,
     },
     gobo: {
-      available: profile.hasGobo && want('gobo'),
-      implemented: false,
+      // On when the rig has gobo maps unless the wizard explicitly opts out.
+      available: profile.hasGobo && look.enhancements.gobo !== false,
+      implemented: true,
     },
     prism: {
-      available: profile.hasPrism && want('prism'),
-      implemented: false,
+      available: profile.hasPrism && look.enhancements.prism !== false,
+      implemented: true,
     },
     colorMap: {
       available: profile.hasColorMap && want('colorMap'),

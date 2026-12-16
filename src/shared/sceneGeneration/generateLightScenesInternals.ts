@@ -754,7 +754,9 @@ function recipeMoverShowcase(
     modulators: mods,
     splitScenes: [
       fullStageSplit(ctx, hue, 'wash', { brightness: 0.28, width: 0.8 }),
-      moverSplit(ctx.epicness, moverPatch),
+      moverSplit(ctx.epicness, moverPatch, {
+        capabilities: ctx.capabilities,
+      }),
     ],
   }
 }
@@ -774,7 +776,9 @@ function recipeMoverChoreoShowcase(
       ],
       splitScenes: [
         fullStageSplit(ctx, hue, 'wash', { brightness: 0.26, width: 0.75 }),
-        moverChoreoSplit(ctx.epicness, { hue }),
+        moverChoreoSplit(ctx.epicness, { hue }, {
+          capabilities: ctx.capabilities,
+        }),
       ],
     }
   }
@@ -811,6 +815,7 @@ function recipeMoverChoreoShowcase(
       }),
       ...buildMoverRowColumnSplits(ctx.epicness, columns, {
         returnStaggerBeats: 16,
+        capabilities: ctx.capabilities,
       }),
     ],
   }
@@ -1327,6 +1332,7 @@ export function buildCoreScenes(
       attachMoverAwareness(scene, {
         enabled: capabilityActive(capabilities, 'movers'),
         patternSeed: rng.int(1_000_000) + buildIndex,
+        capabilities,
       })
     )
   })

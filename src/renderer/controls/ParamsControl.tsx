@@ -16,7 +16,6 @@ import {
   useBaseParams,
   useDeviceSelector,
   useDmxSelector,
-  useTypedSelector,
 } from 'renderer/redux/store'
 import { OneShotEditContext } from 'renderer/redux/oneShotEdit'
 import { getCustomChannels } from 'renderer/redux/dmxSlice'
@@ -148,9 +147,6 @@ const stageLightMapSliderWrapperStyle: CSSProperties = {
 export default function ParamsControl({ splitIndex }: Params) {
   const dispatch = useDispatch()
   const oneShotEditing = useContext(OneShotEditContext) !== null
-  const fxtrDepthOn = useTypedSelector(
-    (state) => state.gui.fxtrDepthOn
-  )
   const dmx = useDmxSelector((state) => state)
   const customChannels = useDmxSelector((dmx) => getCustomChannels(dmx))
   const atmosSettings = useDeviceSelector((state) => state.connectionSettings.atmos)
@@ -884,7 +880,8 @@ export default function ParamsControl({ splitIndex }: Params) {
       {baseParams.x !== undefined && baseParams.y !== undefined && (
         <XyPad splitIndex={splitIndex} />
       )}
-      {fxtrDepthOn ? (
+      {/* Z pad follows params like XY — not the placement-only fxtrDepthOn gate. */}
+      {baseParams.z !== undefined && baseParams.depth !== undefined ? (
         <ZParamsPad splitIndex={splitIndex} />
       ) : null}
       {showMoverControls && <XYAxispad splitIndex={splitIndex} />}
