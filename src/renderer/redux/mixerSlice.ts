@@ -34,6 +34,16 @@ function maxPageIndex(channelsPerPage: number): number {
   return Math.max(0, Math.ceil(DMX_NUM_CHANNELS / channelsPerPage) - 1)
 }
 
+/**
+ * True when a mixer slot is an active fader override.
+ * JSON round-trips sparse holes as `null`; those must not count as 0%.
+ */
+export function isActiveMixerOverwrite(
+  value: number | null | undefined
+): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
 export function getUniverseOverwrites(
   state: MixerState,
   universe: number

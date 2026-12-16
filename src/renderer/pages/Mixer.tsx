@@ -18,6 +18,7 @@ import {
   setOverwrite,
   clearOverwrites,
   getUniverseOverwrites,
+  isActiveMixerOverwrite,
   setMixerShowAllChannels,
 } from '../redux/mixerSlice'
 import type { DmxState } from '../redux/dmxSlice'
@@ -187,7 +188,7 @@ function Header() {
   )
   const hasOverwrites = useTypedSelector((state) =>
     getUniverseOverwrites(state.mixer, state.mixer.activeUniverse).some(
-      (overwrite) => overwrite !== undefined
+      isActiveMixerOverwrite
     )
   )
   const canGoBack = _s.activeUniverse > 1
@@ -559,8 +560,9 @@ const LabelledSlider = React.memo(function LabelledSlider({
     },
     { containerRef: trackRef, axis: 'vertical', thresholdPx: 0 }
   )
-  const touchHandleValue =
-    overwrite !== undefined ? overwrite : output / 255
+  const touchHandleValue = isActiveMixerOverwrite(overwrite)
+    ? overwrite
+    : output / 255
 
   const fixtureStartIndex = fixtureStartCh - 1
   const fixtureEndIndex = fixtureEndCh - 1
@@ -606,12 +608,14 @@ const LabelledSlider = React.memo(function LabelledSlider({
                 channelIndex={channelIndex}
                 radius={sliderRadius}
                 orientation="vertical"
-                color={overwrite !== undefined ? '#b1b1ff' : undefined}
+                color={
+                  isActiveMixerOverwrite(overwrite) ? '#b1b1ff' : undefined
+                }
               />
               <MobileTouchHandle
                 $radius={sliderRadius}
                 $value={touchHandleValue}
-                $active={overwrite !== undefined}
+                $active={isActiveMixerOverwrite(overwrite)}
                 onPointerDown={onTouchHandlePointerDown}
                 title={`Channel ${ch} — drag handle to override`}
                 aria-label={`Channel ${ch} level`}
@@ -628,7 +632,9 @@ const LabelledSlider = React.memo(function LabelledSlider({
                 channelIndex={channelIndex}
                 radius={sliderRadius}
                 orientation="vertical"
-                color={overwrite !== undefined ? '#b1b1ff' : undefined}
+                color={
+                  isActiveMixerOverwrite(overwrite) ? '#b1b1ff' : undefined
+                }
               />
             </SliderBase>
           )}

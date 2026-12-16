@@ -30,7 +30,10 @@ import { indexArray, zip } from '../../shared/util'
 import { TimeState, beatsWithPhaseOffset } from '../../shared/TimeState'
 import { SplitState } from 'renderer/redux/realtimeStore'
 import { applyOneShotOverrides } from './oneShotDmx'
-import { getUniverseOverwrites } from '../../renderer/redux/mixerSlice'
+import {
+  getUniverseOverwrites,
+  isActiveMixerOverwrite,
+} from '../../renderer/redux/mixerSlice'
 import { clampNormalized } from '../../math/util'
 import { getParam, getMoverPhaseParams, type Params } from '../../shared/params'
 import {
@@ -523,7 +526,7 @@ function getMoverCalibrationOverrideTarget(
     return undefined
   }
 
-  const override = state.gui.moverCalibrationOverride
+  const override = state.gui.moverCalibrationOverride ?? null
   if (override === null || override.fixtureId !== fixtureId) {
     return undefined
   }
@@ -625,10 +628,15 @@ function calculateDmxForUniverse(
   // All channels start at 0
   const channels = Array(DMX_NUM_CHANNELS).fill(0)
 
-  const moverCalibrationOverride = state.gui.moverCalibrationOverride
-  const colorMapCalibrationOverride = state.gui.colorMapCalibrationOverride
-  const goboMapCalibrationOverride = state.gui.goboMapCalibrationOverride
-  const prismMapCalibrationOverride = state.gui.prismMapCalibrationOverride
+  const moverCalibrationOverride = state.gui.moverCalibrationOverride ?? null
+  const colorMapCalibrationOverride =
+    state.gui.colorMapCalibrationOverride ?? null
+  const goboMapCalibrationOverride =
+    state.gui.goboMapCalibrationOverride ?? null
+  const prismMapCalibrationOverride =
+    state.gui.prismMapCalibrationOverride ?? null
+  // Treat undefined like null — saved projects may omit these keys, and
+  // `undefined !== null` would falsely enter fixture-map-only mode (no scene DMX).
   const fixtureMapCalibrationActive =
     colorMapCalibrationOverride !== null ||
     goboMapCalibrationOverride !== null ||
@@ -647,7 +655,6 @@ function calculateDmxForUniverse(
   forEachChannel(all_fixtures, (_fixtureIdx, _fixture, channelIdx, channel) => {
     writeDmxChannel(channels, channelIdx, getDefaultDmxValue(channel))
   })
-
   if (axisOnlyOverrideMode && moverCalibrationOverride !== null) {
     forEachChannel(all_fixtures, (_fixtureIdx, fixture, channelIdx, channel) => {
       if (channel.type !== 'axis') return
@@ -952,10 +959,11 @@ function calculateDmxForUniverse(
   applyFixtureChannelPreview(state, all_fixtures, channels)
 
   // Apply any overwrites last.
+  // JSON-saved sparse mixer slots become `null`; only finite numbers override.
   const overwrites = getUniverseOverwrites(state.mixer, universeIndex)
   indexArray(DMX_NUM_CHANNELS).forEach((i) => {
     const overwrite = overwrites[i]
-    if (overwrite !== undefined) {
+    if (isActiveMixerOverwrite(overwrite)) {
       channels[i] = overwrite * DMX_MAX_VALUE
     }
   })
@@ -964,7 +972,7 @@ function calculateDmxForUniverse(
     universeFixtures,
     state.dmx.fixtureTypesByID,
     channels,
-    (index) => overwrites[index] !== undefined
+    (index) => isActiveMixerOverwrite(overwrites[index])
   )
 
   return normalizeDmxUniverseChannels(channels)
@@ -1018,7 +1026,7 @@ export function finalizeDmxUniverses(
       universeFixtures,
       types,
       normalized,
-      (index) => overwrites[index] !== undefined
+      (index) => isActiveMixerOverwrite(overwrites[index])
     )
     dmxOutByUniverse[idx] = normalized
   }
