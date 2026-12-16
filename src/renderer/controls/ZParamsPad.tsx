@@ -149,12 +149,17 @@ export default function ZParamsPad({ splitIndex }: Props) {
         />
       </ParamToolbar>
       <ParamBodyRow>
-        <PadColumn>
-          <SliderMidiOverlay
-            action={makeSetBaseParamAction(splitIndex, 'z')}
-            style={{ position: 'relative', flex: '1 1 auto', minHeight: 0 }}
-          >
-            <PadRoot ref={dragContainer} onPointerDown={onPointerDown}>
+        <SliderMidiOverlay
+          action={makeSetBaseParamAction(splitIndex, 'z')}
+          style={{
+            position: 'relative',
+            width: '200px',
+            minWidth: '200px',
+            height: '100%',
+            flexShrink: 0,
+          }}
+        >
+          <PadRoot ref={dragContainer} onPointerDown={onPointerDown}>
             <ZWindow z={outputZ} depth={outputDepth} centerMode={centerMode} />
             <Cursor x={outputZ} y={0.5} color="#f2c66daa" withVertical />
             <Cursor x={baseZ} y={0.5} color="#fff" withVertical />
@@ -202,8 +207,7 @@ export default function ZParamsPad({ splitIndex }: Props) {
             )}
             <PadCaption>Z Depth Axis</PadCaption>
           </PadRoot>
-          </SliderMidiOverlay>
-        </PadColumn>
+        </SliderMidiOverlay>
 
         <DepthControls
           onMouseDown={(e) => e.stopPropagation()}
@@ -260,22 +264,13 @@ const ParamBodyRow = styled.div`
   gap: 0.42rem;
 `
 
-const PadColumn = styled.div`
-  position: relative;
-  width: 200px;
-  min-width: 200px;
-  flex: 1 1 auto;
-  min-height: 0;
-  height: 100%;
-  flex-shrink: 0;
-`
-
 const PadRoot = styled.div`
   position: relative;
   width: 200px;
   min-width: 200px;
   height: 100%;
-  min-height: 0;
+  min-height: 180px;
+  flex-shrink: 0;
   background: #000;
   border: 1px solid ${(props) => props.theme.colors.divider};
   overflow: hidden;
@@ -345,7 +340,8 @@ const DepthControls = styled.div`
   width: 2.05rem;
   min-width: 2.05rem;
   height: 100%;
-  min-height: 0;
+  min-height: 180px;
+  align-self: stretch;
   padding: 0.1rem 0.16rem;
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 0.3rem;
