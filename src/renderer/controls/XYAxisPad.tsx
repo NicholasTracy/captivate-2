@@ -32,10 +32,54 @@ interface Props {
 
 type MoverModeOption = 'followSpot' | 'tandem' | 'mirror'
 
-const XY_CENTER_DETENT_RADIUS = 0.04
+/** Soft snap radius for guide lines (normalized 0–1). Gentle, not a hard lock. */
+const XY_GUIDE_DETENT_RADIUS = 0.038
 
-function applyCenterDetent(value: number): number {
-  return Math.abs(value - 0.5) <= XY_CENTER_DETENT_RADIUS ? 0.5 : value
+/**
+ * Pan guides (vertical). Compass unwrap: rear at the left edge, front at center,
+ * left/right as side facing — matches typical calibrated front≈home mid-pad.
+ */
+const PAN_GUIDES: ReadonlyArray<{ x: number; label: string }> = [
+  { x: 0.0, label: 'Rear' },
+  { x: 0.25, label: 'Left' },
+  { x: 0.5, label: 'Front' },
+  { x: 0.75, label: 'Right' },
+]
+
+/** Tilt guides (horizontal). Pad y=0 is bottom (audience/front), y=1 is top (rear). */
+const TILT_GUIDES: ReadonlyArray<{ y: number; label: string }> = [
+  { y: 0.0, label: 'Front' },
+  { y: 0.5, label: 'Mid' },
+  { y: 1.0, label: 'Rear' },
+]
+
+function applyGuideDetent(
+  value: number,
+  guides: ReadonlyArray<number>
+): number {
+  let best = value
+  let bestDist = XY_GUIDE_DETENT_RADIUS
+  for (const guide of guides) {
+    const dist = Math.abs(value - guide)
+    if (dist <= bestDist) {
+      bestDist = dist
+      best = guide
+    }
+  }
+  return best
+}
+
+function applyAxisGuideDetents(x: number, y: number): { x: number; y: number } {
+  return {
+    x: applyGuideDetent(
+      x,
+      PAN_GUIDES.map((g) => g.x)
+    ),
+    y: applyGuideDetent(
+      y,
+      TILT_GUIDES.map((g) => g.y)
+    ),
+  }
 }
 
 function normalizeMoverMode(value: number): number {
@@ -119,12 +163,13 @@ export default function XYAxispad({ splitIndex }: Props) {
   }, [kinematicsUiEnabled])
 
   const [dragContainer, onPointerDown] = useDragMapped(({ x, y }) => {
+    const next = applyAxisGuideDetents(x, y)
     dispatch(
       setBaseParams({
         splitIndex,
         params: {
-          xAxis: applyCenterDetent(x),
-          yAxis: applyCenterDetent(y),
+          xAxis: next.x,
+          yAxis: next.y,
         },
       })
     )
@@ -235,7 +280,7 @@ export default function XYAxispad({ splitIndex }: Props) {
         ]}
       >
         <PadSurface ref={dragContainer} onPointerDown={onPointerDown}>
-          <CenterMarker aria-hidden />
+          <AxisGuideOverlay aria-hidden />
           <XYAxisCursor splitIndex={splitIndex} />
         </PadSurface>
       </MidiOverlay_xy>
@@ -429,38 +474,107 @@ const PadSurface = styled.div`
   border: 1px solid ${(props) => props.theme.colors.divider};
 `
 
-const CenterMarker = styled.div`
+/** Faint compass guides + labels; pad y=0 is bottom (matches useDragMapped). */
+function AxisGuideOverlay() {
+  return (
+    <GuideLayer>
+      <GuideSvg viewBox="0 0 100 100" preserveAspectRatio="none">
+        {/* Diagonals for 45° pan/tilt intersections */}
+        <line x1="0" y1="100" x2="100" y2="0" />
+        <line x1="0" y1="0" x2="100" y2="100" />
+        {PAN_GUIDES.map((g) => (
+          <line
+            key={`pan-${g.label}`}
+            x1={g.x * 100}
+            y1={0}
+            x2={g.x * 100}
+            y2={100}
+            className={g.x === 0.5 ? 'axis-strong' : undefined}
+          />
+        ))}
+        {TILT_GUIDES.map((g) => (
+          <line
+            key={`tilt-${g.label}`}
+            x1={0}
+            y1={(1 - g.y) * 100}
+            x2={100}
+            y2={(1 - g.y) * 100}
+            className={g.y === 0.5 ? 'axis-strong' : undefined}
+          />
+        ))}
+        {/* Soft center crosshair at Front × Mid */}
+        <circle cx="50" cy="50" r="2.2" className="center-dot" />
+      </GuideSvg>
+      {PAN_GUIDES.map((g) => (
+        <PanLabel key={`pan-lbl-${g.label}`} $x={g.x}>
+          {g.label}
+        </PanLabel>
+      ))}
+      {TILT_GUIDES.map((g) => (
+        <TiltLabel key={`tilt-lbl-${g.label}`} $y={g.y}>
+          {g.label}
+        </TiltLabel>
+      ))}
+    </GuideLayer>
+  )
+}
+
+const GuideLayer = styled.div`
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 0.9rem;
-  height: 0.9rem;
-  transform: translate(-50%, -50%);
-  border-radius: 999px;
-  border: 1px solid #ffffff6a;
-  background: radial-gradient(circle at center, #ffffff55 0 22%, #ffffff05 58%, #0000 100%);
+  inset: 0;
   pointer-events: none;
   z-index: 0;
+`
 
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    background: #ffffff5a;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
+const GuideSvg = styled.svg`
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+
+  line {
+    stroke: #ffffff28;
+    stroke-width: 0.35;
+    vector-effect: non-scaling-stroke;
   }
 
-  &::before {
-    width: 0.04rem;
-    height: 1.1rem;
+  line.axis-strong {
+    stroke: #ffffff48;
+    stroke-width: 0.45;
   }
 
-  &::after {
-    width: 1.1rem;
-    height: 0.04rem;
+  .center-dot {
+    fill: #ffffff3a;
+    stroke: #ffffff66;
+    stroke-width: 0.35;
+    vector-effect: non-scaling-stroke;
   }
+`
+
+const PanLabel = styled.span<{ $x: number }>`
+  position: absolute;
+  left: ${(p) => p.$x * 100}%;
+  top: 0.2rem;
+  transform: translateX(-50%);
+  font-size: 0.55rem;
+  letter-spacing: 0.02em;
+  color: #c5d2e688;
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
+`
+
+const TiltLabel = styled.span<{ $y: number }>`
+  position: absolute;
+  right: 0.22rem;
+  top: ${(p) => (1 - p.$y) * 100}%;
+  transform: translateY(-50%);
+  font-size: 0.55rem;
+  letter-spacing: 0.02em;
+  color: #c5d2e688;
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
 `
 
 const MoverControls = styled.div`
