@@ -186,6 +186,33 @@ export function getAllParamKeys(dmx: DmxState): string[] {
     keys.push('rangeMove')
   }
 
+  // Per-fixture-type optics keys for modulation / MIDI targets.
+  for (const ftId of dmx.fixtureTypes) {
+    const fixtureType = dmx.fixtureTypesByID[ftId]
+    if (fixtureType === undefined) continue
+    const leaves = fixtureType.channels.flatMap((channel) =>
+      fixtureChannelLeafChannels(channel)
+    )
+    if (leaves.some((leaf) => leaf.type === 'goboMap')) {
+      keys.push(`gobo@${ftId}`)
+    }
+    if (leaves.some((leaf) => leaf.type === 'prismMap')) {
+      keys.push(`prism@${ftId}`)
+    }
+    if (leaves.some((leaf) => leaf.type === 'focus')) {
+      keys.push(`focus@${ftId}`)
+    }
+    if (leaves.some((leaf) => leaf.type === 'rangeRotate')) {
+      keys.push(`rangeRotate@${ftId}`)
+    }
+    if (leaves.some((leaf) => leaf.type === 'rangeShake')) {
+      keys.push(`rangeShake@${ftId}`)
+    }
+    if (leaves.some((leaf) => leaf.type === 'rangeMove')) {
+      keys.push(`rangeMove@${ftId}`)
+    }
+  }
+
   return Array.from(new Set(keys))
 }
 

@@ -43,6 +43,13 @@ import {
   type NamedSplitLeafChannelType,
 } from 'shared/dmxFixtures'
 import type { DmxState } from '../redux/dmxSlice'
+import {
+  isOpticsParamKind,
+  listSplitOpticsFixtureTypes,
+  opticsParamKey,
+  OPTICS_LEAF_BY_KIND,
+  type OpticsParamKind,
+} from '../../shared/opticsParams'
 import { listAtmosFxtrs } from '../../shared/atmosphericsMapping'
 import { sumAtmosSliders } from '../atmospherics/atmosSliderAssignments'
 import { visSplitIdx } from '../scenes/splitUiVisibility'
@@ -173,7 +180,8 @@ function getOptions(
   colorWheelOnly: boolean,
   splitSupportsAtmosphere: boolean,
   splitSupportsColorChannels: boolean,
-  auxColorGates: AuxColorGates
+  auxColorGates: AuxColorGates,
+  opticsSatisfied: Partial<Record<OpticsParamKind, boolean>> = {}
 ): (DefaultParam | ParamBundle | string)[] {
   const defaultParamSet = new Set(defaultParamsList as string[])
 
@@ -288,9 +296,17 @@ function getOptions(
     return !isActive
   })
 
+  const opticsOptionOpen = (option: string): boolean => {
+    if (!isOpticsParamKind(option)) {
+      return baseParams[option] === undefined
+    }
+    if (opticsSatisfied[option] === true) return false
+    return baseParams[option] === undefined
+  }
+
   const customParamOptions = Array.from(customChannels).filter(
     (option) =>
-      baseParams[option] === undefined &&
+      opticsOptionOpen(option) &&
       (!atmosphereOnlyParamSet.has(option) || splitSupportsAtmosphere) &&
       (option !== 'warmWhite' || auxColorGates.warmWhite) &&
       (option !== 'amber' || auxColorGates.amber) &&
@@ -309,7 +325,9 @@ function getOptions(
     (option) =>
       !defaultParamSet.has(option) &&
       !customChannels.has(option) &&
-      baseParams[option] === undefined &&
+      opticsOptionOpen(option) &&
+      // Hide scoped gobo@… entries from Add menu; legacy kind seeds all types.
+      !option.includes('@') &&
       (!colorParamSet.has(option) || splitSupportsColorChannels) &&
       (option !== 'warmWhite' || auxColorGates.warmWhite) &&
       (option !== 'amber' || auxColorGates.amber) &&
@@ -504,6 +522,50 @@ export default function ParamAddButton({ splitIndex }: Props) {
   const unusableOptions: Set<DefaultParam | ParamBundle | string> = new Set()
   if (!splitSupportsMoversInUi) unusableOptions.add('axis')
 
+  const opticsSatisfied = useMemo(() => {
+    const match = (args: {
+      fixtureGroups: string[]
+      fixtureTypeName: string | undefined
+      isMover: boolean
+    }) =>
+      dmxFixtureMatchesSceneGroups(splitGroups, {
+        fixtureGroups: args.fixtureGroups,
+        fixtureTypeName: args.fixtureTypeName,
+        isMover: args.isMover,
+      })
+    const result: Partial<Record<OpticsParamKind, boolean>> = {}
+    ;(
+      [
+        'gobo',
+        'prism',
+        'focus',
+        'rangeRotate',
+        'rangeShake',
+        'rangeMove',
+      ] as const
+    ).forEach((kind) => {
+      if (baseParams[kind] !== undefined) {
+        result[kind] = true
+        return
+      }
+      const types = listSplitOpticsFixtureTypes(
+        dmx,
+        splitGroups,
+        OPTICS_LEAF_BY_KIND[kind],
+        match,
+        isMoverFixtureType
+      )
+      if (types.length === 0) {
+        result[kind] = false
+        return
+      }
+      result[kind] = types.every(
+        (type) => baseParams[opticsParamKey(kind, type.id)] !== undefined
+      )
+    })
+    return result
+  }, [baseParams, dmx, splitGroups])
+
   const options = getOptions(
     customChannels,
     baseParams,
@@ -521,7 +583,8 @@ export default function ParamAddButton({ splitIndex }: Props) {
     colorWheelOnly,
     splitCapabilities.supportsAtmosphere,
     splitCapabilities.supportsColorChannels,
-    auxColorGates
+    auxColorGates,
+    opticsSatisfied
   ).filter((option) => !unusableOptions.has(option))
 
   return (
@@ -585,6 +648,38 @@ export default function ParamAddButton({ splitIndex }: Props) {
                       if (param === 'amber' && !auxColorGates.amber) continue
                       if (param === 'uv' && !auxColorGates.uv) continue
                       newParams[param] = initialParamDefaults[param] ?? 0
+                    }
+                  } else if (isOpticsParamKind(option)) {
+                    const initialParamDefaults = initialParams as Params
+                    const bipolarMotionDefault =
+                      option === 'rangeRotate' || option === 'rangeMove'
+                        ? 0.5
+                        : undefined
+                    const defaultValue =
+                      initialParamDefaults[option] ??
+                      bipolarMotionDefault ??
+                      0
+                    const leaf = OPTICS_LEAF_BY_KIND[option as OpticsParamKind]
+                    const types = listSplitOpticsFixtureTypes(
+                      dmx,
+                      splitGroups,
+                      leaf,
+                      (args) =>
+                        dmxFixtureMatchesSceneGroups(splitGroups, {
+                          fixtureGroups: args.fixtureGroups,
+                          fixtureTypeName: args.fixtureTypeName,
+                          isMover: args.isMover,
+                        }),
+                      isMoverFixtureType
+                    )
+                    if (types.length <= 1) {
+                      newParams[option] = defaultValue
+                    } else {
+                      for (const type of types) {
+                        newParams[
+                          opticsParamKey(option as OpticsParamKind, type.id)
+                        ] = defaultValue
+                      }
                     }
                   } else {
                     const initialParamDefaults = initialParams as Params

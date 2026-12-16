@@ -20,10 +20,13 @@ import {
   isRangeMotionChannel,
   mergeSubRelativeWindowWithEmitterCentroid,
   emittersForSubfixtureIndex,
-  RANGE_MOTION_PARAM_BY_TYPE,
   resolvedEmittersForFixtureType,
 } from './dmxFixtures'
 import { getParam, Params } from './params'
+import {
+  resolveOpticsParam,
+  rangeMotionOpticsKind,
+} from './opticsParams'
 import { clampNormalized, lerp, Normalized } from '../math/util'
 import { rLerp } from '../math/range'
 import { applyEnvelopeGates } from './chase'
@@ -899,7 +902,8 @@ export function getDmxValue(
           range.min,
           range.max,
           range.channel,
-          params
+          params,
+          fixture.fixtureTypeId
         )
         if (activity > bestActivity) {
           bestActivity = activity
@@ -1122,13 +1126,19 @@ export function getDmxValue(
       const goboCount = ch.gobos.length
       if (goboCount <= 0) return DMX_DEFAULT_VALUE
 
-      const rawGoboSelection = params.gobo
+      const rawGoboSelection = resolveOpticsParam(
+        params,
+        'gobo',
+        fixture.fixtureTypeId
+      )
       const selectedIndex = Number.isFinite(rawGoboSelection)
         ? Math.max(
             0,
             Math.min(
               goboCount - 1,
-              Math.round(clampNormalized(rawGoboSelection as number) * (goboCount - 1))
+              Math.round(
+                clampNormalized(rawGoboSelection as number) * (goboCount - 1)
+              )
             )
           )
         : Math.max(0, Math.min(Math.round(ch.defaultIndex), goboCount - 1))
@@ -1140,7 +1150,11 @@ export function getDmxValue(
       )
     }
     case 'focus': {
-      const rawFocus = params.focus
+      const rawFocus = resolveOpticsParam(
+        params,
+        'focus',
+        fixture.fixtureTypeId
+      )
       const focusSpan = continuousSpan ?? ch
       if (!Number.isFinite(rawFocus)) {
         // Keep authored default (may sit outside the controllable span).
@@ -1152,13 +1166,19 @@ export function getDmxValue(
       const prismCount = ch.prisms.length
       if (prismCount <= 0) return DMX_DEFAULT_VALUE
 
-      const rawPrismSelection = params.prism
+      const rawPrismSelection = resolveOpticsParam(
+        params,
+        'prism',
+        fixture.fixtureTypeId
+      )
       const selectedIndex = Number.isFinite(rawPrismSelection)
         ? Math.max(
             0,
             Math.min(
               prismCount - 1,
-              Math.round(clampNormalized(rawPrismSelection as number) * (prismCount - 1))
+              Math.round(
+                clampNormalized(rawPrismSelection as number) * (prismCount - 1)
+              )
             )
           )
         : Math.max(0, Math.min(Math.round(ch.defaultIndex), prismCount - 1))
@@ -1175,8 +1195,11 @@ export function getDmxValue(
       const motionSpan = continuousSpan
         ? { ...ch, min: continuousSpan.min, max: continuousSpan.max }
         : ch
-      const paramKey = RANGE_MOTION_PARAM_BY_TYPE[ch.type]
-      const rawMotion = params[paramKey]
+      const rawMotion = resolveOpticsParam(
+        params,
+        rangeMotionOpticsKind(ch.type),
+        fixture.fixtureTypeId
+      )
       if (!Number.isFinite(rawMotion)) {
         // Idle motion uses the authored default (typically stop / band min).
         return clampColorMapDmxValue(
@@ -1469,12 +1492,16 @@ function splitRangeActivity(
   min: number,
   max: number,
   channel?: LeafFixtureChannel,
-  params?: Params
+  params?: Params,
+  fixtureTypeId?: string
 ): number {
   const span = Math.max(1, max - min)
   if (channel !== undefined && isRangeMotionChannel(channel) && params !== undefined) {
-    const paramKey = RANGE_MOTION_PARAM_BY_TYPE[channel.type]
-    const raw = params[paramKey]
+    const raw = resolveOpticsParam(
+      params,
+      rangeMotionOpticsKind(channel.type),
+      fixtureTypeId
+    )
     const inactive = rangeMotionInactiveDmx(channel)
     if (!Number.isFinite(raw)) {
       // Idle motion bands defer to discrete map selection.

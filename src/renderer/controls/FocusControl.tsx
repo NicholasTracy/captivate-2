@@ -1,51 +1,55 @@
 import { useDmxSelector, useBaseParam } from '../redux/store'
-import {
-  fixtureChannelLeafChannels,
-  preferredSplitRangeLabel,
-} from '../../shared/dmxFixtures'
+import { fixtureChannelLeafChannels } from '../../shared/dmxFixtures'
 import ParamSlider from './ParamSlider'
+import { opticsParamKey } from '../../shared/opticsParams'
 
 interface Props {
   splitIndex: number
+  fixtureTypeId?: string
+  paramKey?: string
+  controlLabel?: string
 }
 
-export default function FocusControl({ splitIndex }: Props) {
-  const labelInfo = useDmxSelector((dmx) => {
-    let hasFocusChannels = false
-    for (const fixtureTypeId of dmx.fixtureTypes) {
-      const fixtureType = dmx.fixtureTypesByID[fixtureTypeId]
+export default function FocusControl({
+  splitIndex,
+  fixtureTypeId,
+  paramKey,
+  controlLabel = 'Focus',
+}: Props) {
+  const resolvedParamKey =
+    paramKey ??
+    (fixtureTypeId !== undefined
+      ? opticsParamKey('focus', fixtureTypeId)
+      : 'focus')
+
+  const hasFocusChannels = useDmxSelector((dmx) => {
+    const typeIds =
+      fixtureTypeId !== undefined && fixtureTypeId.length > 0
+        ? [fixtureTypeId]
+        : dmx.fixtureTypes
+    for (const typeId of typeIds) {
+      const fixtureType = dmx.fixtureTypesByID[typeId]
       if (fixtureType === undefined) continue
       for (const channel of fixtureType.channels) {
         for (const leaf of fixtureChannelLeafChannels(channel)) {
           if (leaf.type === 'focus') {
-            hasFocusChannels = true
-            break
+            return true
           }
         }
-        if (hasFocusChannels) break
       }
-      if (hasFocusChannels) break
     }
-    return {
-      hasFocusChannels,
-      label: preferredSplitRangeLabel(
-        dmx.fixtureTypesByID,
-        dmx.fixtureTypes,
-        'focus',
-        'Focus'
-      ),
-    }
+    return false
   })
 
-  const baseFocus = useBaseParam('focus', splitIndex)
+  const baseFocus = useBaseParam(resolvedParamKey, splitIndex)
 
-  if (!labelInfo.hasFocusChannels || baseFocus === undefined) return null
+  if (!hasFocusChannels || baseFocus === undefined) return null
 
   return (
     <ParamSlider
-      param="focus"
+      param={resolvedParamKey}
       splitIndex={splitIndex}
-      label={labelInfo.label}
+      label={controlLabel}
     />
   )
 }

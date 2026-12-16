@@ -11,13 +11,14 @@ import { SliderMidiOverlay } from '../base/MidiOverlay'
 import { makeSetBaseParamAction } from '../redux/deviceState'
 import { indexArray } from '../../shared/util'
 import ParamXButton from './ParamXButton'
-import {
-  fixtureChannelLeafChannels,
-  preferredSplitRangeLabel,
-} from '../../shared/dmxFixtures'
+import { fixtureChannelLeafChannels } from '../../shared/dmxFixtures'
+import { opticsParamKey } from '../../shared/opticsParams'
 
 interface Props {
   splitIndex: number
+  fixtureTypeId?: string
+  paramKey?: string
+  controlLabel?: string
 }
 
 const sliderRadius = 0.4
@@ -40,15 +41,29 @@ function snapToDetent(value: number, slotCount: number): number {
   return getDetentIndex(value, slotCount) / (slotCount - 1)
 }
 
-export default function PrismControl({ splitIndex }: Props) {
+export default function PrismControl({
+  splitIndex,
+  fixtureTypeId,
+  paramKey,
+  controlLabel = 'Prism',
+}: Props) {
   const dispatch = useDispatch()
+  const resolvedParamKey =
+    paramKey ??
+    (fixtureTypeId !== undefined
+      ? opticsParamKey('prism', fixtureTypeId)
+      : 'prism')
 
-  const { slotCount, labels, controlLabel } = useDmxSelector((dmx) => {
+  const { slotCount, labels } = useDmxSelector((dmx) => {
     let maxSlots = 0
     let selectedLabels: string[] = []
+    const typeIds =
+      fixtureTypeId !== undefined && fixtureTypeId.length > 0
+        ? [fixtureTypeId]
+        : dmx.fixtureTypes
 
-    for (const fixtureTypeId of dmx.fixtureTypes) {
-      const fixtureType = dmx.fixtureTypesByID[fixtureTypeId]
+    for (const typeId of typeIds) {
+      const fixtureType = dmx.fixtureTypesByID[typeId]
       if (fixtureType === undefined) continue
       for (const channel of fixtureType.channels) {
         for (const leaf of fixtureChannelLeafChannels(channel)) {
@@ -69,18 +84,12 @@ export default function PrismControl({ splitIndex }: Props) {
     return {
       slotCount: maxSlots,
       labels: selectedLabels,
-      controlLabel: preferredSplitRangeLabel(
-        dmx.fixtureTypesByID,
-        dmx.fixtureTypes,
-        'prismMap',
-        'Prism'
-      ),
     }
   })
 
-  const basePrism = useBaseParam('prism', splitIndex)
+  const basePrism = useBaseParam(resolvedParamKey, splitIndex)
   const outputPrism = useRealtimeSelector(
-    (state) => state.splitStates[splitIndex]?.outputParams?.prism
+    (state) => state.splitStates[splitIndex]?.outputParams?.[resolvedParamKey]
   )
 
   if (slotCount === 0 || basePrism === undefined) return null
@@ -95,7 +104,7 @@ export default function PrismControl({ splitIndex }: Props) {
       setBaseParams({
         splitIndex,
         params: {
-          prism: snapToDetent(nextValue, slotCount),
+          [resolvedParamKey]: snapToDetent(nextValue, slotCount),
         },
       })
     )
@@ -115,7 +124,7 @@ export default function PrismControl({ splitIndex }: Props) {
 
   const content = (
     <>
-      <ParamXButton splitIndex={splitIndex} params={['prism']} />
+      <ParamXButton splitIndex={splitIndex} params={[resolvedParamKey]} />
       <SideLabel aria-hidden>{controlLabel}</SideLabel>
       <div
         style={{
@@ -136,7 +145,7 @@ export default function PrismControl({ splitIndex }: Props) {
           />
           <ManualSliderCursor
             orientation="vertical"
-            param="prism"
+            param={resolvedParamKey}
             splitIndex={splitIndex}
             value={snappedBase}
             radius={sliderRadius}
@@ -151,7 +160,7 @@ export default function PrismControl({ splitIndex }: Props) {
 
   return (
     <SliderMidiOverlay
-      action={makeSetBaseParamAction(splitIndex, 'prism')}
+      action={makeSetBaseParamAction(splitIndex, resolvedParamKey)}
       style={wrapperStyle}
     >
       {content}

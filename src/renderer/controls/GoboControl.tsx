@@ -11,13 +11,16 @@ import { SliderMidiOverlay } from '../base/MidiOverlay'
 import { makeSetBaseParamAction } from '../redux/deviceState'
 import { indexArray } from '../../shared/util'
 import ParamXButton from './ParamXButton'
-import {
-  fixtureChannelLeafChannels,
-  preferredSplitRangeLabel,
-} from '../../shared/dmxFixtures'
+import { fixtureChannelLeafChannels } from '../../shared/dmxFixtures'
+import { opticsParamKey } from '../../shared/opticsParams'
 
 interface Props {
   splitIndex: number
+  /** When set, slots/labels come only from this fixture type. */
+  fixtureTypeId?: string
+  /** Param key to read/write (`gobo` or `gobo@<typeId>`). */
+  paramKey?: string
+  controlLabel?: string
 }
 
 const sliderRadius = 0.4
@@ -40,15 +43,29 @@ function snapToDetent(value: number, slotCount: number): number {
   return getDetentIndex(value, slotCount) / (slotCount - 1)
 }
 
-export default function GoboControl({ splitIndex }: Props) {
+export default function GoboControl({
+  splitIndex,
+  fixtureTypeId,
+  paramKey,
+  controlLabel = 'Gobo',
+}: Props) {
   const dispatch = useDispatch()
+  const resolvedParamKey =
+    paramKey ??
+    (fixtureTypeId !== undefined
+      ? opticsParamKey('gobo', fixtureTypeId)
+      : 'gobo')
 
-  const { slotCount, labels, controlLabel } = useDmxSelector((dmx) => {
+  const { slotCount, labels } = useDmxSelector((dmx) => {
     let maxSlots = 0
     let selectedLabels: string[] = []
+    const typeIds =
+      fixtureTypeId !== undefined && fixtureTypeId.length > 0
+        ? [fixtureTypeId]
+        : dmx.fixtureTypes
 
-    for (const fixtureTypeId of dmx.fixtureTypes) {
-      const fixtureType = dmx.fixtureTypesByID[fixtureTypeId]
+    for (const typeId of typeIds) {
+      const fixtureType = dmx.fixtureTypesByID[typeId]
       if (fixtureType === undefined) continue
       for (const channel of fixtureType.channels) {
         for (const leaf of fixtureChannelLeafChannels(channel)) {
@@ -69,18 +86,12 @@ export default function GoboControl({ splitIndex }: Props) {
     return {
       slotCount: maxSlots,
       labels: selectedLabels,
-      controlLabel: preferredSplitRangeLabel(
-        dmx.fixtureTypesByID,
-        dmx.fixtureTypes,
-        'goboMap',
-        'Gobo'
-      ),
     }
   })
 
-  const baseGobo = useBaseParam('gobo', splitIndex)
+  const baseGobo = useBaseParam(resolvedParamKey, splitIndex)
   const outputGobo = useRealtimeSelector(
-    (state) => state.splitStates[splitIndex]?.outputParams?.gobo
+    (state) => state.splitStates[splitIndex]?.outputParams?.[resolvedParamKey]
   )
 
   if (slotCount === 0 || baseGobo === undefined) return null
@@ -95,7 +106,7 @@ export default function GoboControl({ splitIndex }: Props) {
       setBaseParams({
         splitIndex,
         params: {
-          gobo: snapToDetent(nextValue, slotCount),
+          [resolvedParamKey]: snapToDetent(nextValue, slotCount),
         },
       })
     )
@@ -115,7 +126,7 @@ export default function GoboControl({ splitIndex }: Props) {
 
   const content = (
     <>
-      <ParamXButton splitIndex={splitIndex} params={['gobo']} />
+      <ParamXButton splitIndex={splitIndex} params={[resolvedParamKey]} />
       <SideLabel aria-hidden>{controlLabel}</SideLabel>
       <div
         style={{
@@ -136,7 +147,7 @@ export default function GoboControl({ splitIndex }: Props) {
           />
           <ManualSliderCursor
             orientation="vertical"
-            param="gobo"
+            param={resolvedParamKey}
             splitIndex={splitIndex}
             value={snappedBase}
             radius={sliderRadius}
@@ -151,7 +162,7 @@ export default function GoboControl({ splitIndex }: Props) {
 
   return (
     <SliderMidiOverlay
-      action={makeSetBaseParamAction(splitIndex, 'gobo')}
+      action={makeSetBaseParamAction(splitIndex, resolvedParamKey)}
       style={wrapperStyle}
     >
       {content}

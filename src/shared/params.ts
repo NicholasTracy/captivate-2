@@ -328,6 +328,12 @@ const paramDisplayNames: { [key: string]: string } = {
 }
 
 export function paramDisplayName(param: DefaultParam | string): string {
+  const at = param.indexOf('@')
+  if (at > 0) {
+    const kind = param.slice(0, at)
+    const named = paramDisplayNames[kind]
+    if (named !== undefined) return named
+  }
   return paramDisplayNames[param] ?? param
 }
 export type Modulation = Params

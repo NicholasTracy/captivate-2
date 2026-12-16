@@ -20,10 +20,7 @@ import {
 import { OneShotEditContext } from 'renderer/redux/oneShotEdit'
 import { getCustomChannels } from 'renderer/redux/dmxSlice'
 import StrobeControl from './StrobeControl'
-import GoboControl from './GoboControl'
-import FocusControl from './FocusControl'
-import PrismControl from './PrismControl'
-import RangeMotionControl from './RangeMotionControl'
+import OpticsSliders from './OpticsSliders'
 import ZParamsPad from './ZParamsPad'
 import { useDispatch } from 'react-redux'
 import { useEffect } from 'react'
@@ -899,12 +896,7 @@ export default function ParamsControl({ splitIndex }: Params) {
         </>
       )}
       <StrobeControl splitIndex={splitIndex} />
-      <GoboControl splitIndex={splitIndex} />
-      <FocusControl splitIndex={splitIndex} />
-      <PrismControl splitIndex={splitIndex} />
-      <RangeMotionControl splitIndex={splitIndex} motionType="rangeRotate" />
-      <RangeMotionControl splitIndex={splitIndex} motionType="rangeShake" />
-      <RangeMotionControl splitIndex={splitIndex} motionType="rangeMove" />
+      <OpticsSliders splitIndex={splitIndex} />
       <ParamSlider param={'intensity'} splitIndex={splitIndex} />
       {isAtmosphereSplit && (
         <AtmosphereSliderRow>

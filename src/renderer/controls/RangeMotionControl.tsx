@@ -1,24 +1,43 @@
 import { useDmxSelector, useBaseParam } from '../redux/store'
 import {
   isRangeMotionChannel,
-  preferredSplitRangeLabel,
   RangeMotionChannelType,
 } from '../../shared/dmxFixtures'
 import ParamSlider from './ParamSlider'
 import { paramDisplayName } from '../../shared/params'
+import { opticsParamKey } from '../../shared/opticsParams'
 
 interface Props {
   splitIndex: number
   motionType: RangeMotionChannelType
+  fixtureTypeId?: string
+  paramKey?: string
+  controlLabel?: string
 }
 
-export default function RangeMotionControl({ splitIndex, motionType }: Props) {
-  const paramKey = motionType
+export default function RangeMotionControl({
+  splitIndex,
+  motionType,
+  fixtureTypeId,
+  paramKey,
+  controlLabel,
+}: Props) {
+  const resolvedParamKey =
+    paramKey ??
+    (fixtureTypeId !== undefined
+      ? opticsParamKey(motionType, fixtureTypeId)
+      : motionType)
+
   const labelInfo = useDmxSelector((dmx) => {
     let hasChannels = false
     let bipolar = false
-    for (const fixtureTypeId of dmx.fixtureTypes) {
-      const fixtureType = dmx.fixtureTypesByID[fixtureTypeId]
+    const typeIds =
+      fixtureTypeId !== undefined && fixtureTypeId.length > 0
+        ? [fixtureTypeId]
+        : dmx.fixtureTypes
+
+    for (const typeId of typeIds) {
+      const fixtureType = dmx.fixtureTypesByID[typeId]
       if (fixtureType === undefined) continue
       for (const channel of fixtureType.channels) {
         const leaves =
@@ -38,17 +57,11 @@ export default function RangeMotionControl({ splitIndex, motionType }: Props) {
         }
       }
     }
-    const fallback = paramDisplayName(paramKey)
-    const baseLabel = preferredSplitRangeLabel(
-      dmx.fixtureTypesByID,
-      dmx.fixtureTypes,
-      motionType,
-      fallback
-    )
+    const baseLabel = controlLabel ?? paramDisplayName(motionType)
     return { hasChannels, bipolar, baseLabel }
   })
 
-  const baseValue = useBaseParam(paramKey, splitIndex)
+  const baseValue = useBaseParam(resolvedParamKey, splitIndex)
 
   if (!labelInfo.hasChannels || baseValue === undefined) return null
 
@@ -56,5 +69,11 @@ export default function RangeMotionControl({ splitIndex, motionType }: Props) {
     ? `${labelInfo.baseLabel} (dir/speed)`
     : `${labelInfo.baseLabel} (speed)`
 
-  return <ParamSlider param={paramKey} splitIndex={splitIndex} label={label} />
+  return (
+    <ParamSlider
+      param={resolvedParamKey}
+      splitIndex={splitIndex}
+      label={label}
+    />
+  )
 }
