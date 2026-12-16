@@ -297,11 +297,15 @@ const rootReducer: Reducer<ReduxState, PayloadAction<any>> = (
         saving: localGui.saving,
         loading: localGui.loading,
         newProjectDialog: localGui.newProjectDialog,
-        moverCalibrationOverride: localGui.moverCalibrationOverride,
-        colorMapCalibrationOverride: localGui.colorMapCalibrationOverride,
-        goboMapCalibrationOverride: localGui.goboMapCalibrationOverride,
-        prismMapCalibrationOverride: localGui.prismMapCalibrationOverride,
-        fixtureChannelPreviewOverride: localGui.fixtureChannelPreviewOverride,
+        moverCalibrationOverride: localGui.moverCalibrationOverride ?? null,
+        colorMapCalibrationOverride:
+          localGui.colorMapCalibrationOverride ?? null,
+        goboMapCalibrationOverride:
+          localGui.goboMapCalibrationOverride ?? null,
+        prismMapCalibrationOverride:
+          localGui.prismMapCalibrationOverride ?? null,
+        fixtureChannelPreviewOverride:
+          localGui.fixtureChannelPreviewOverride ?? null,
         statusLogOpen: localGui.statusLogOpen,
         appDialog: localGui.appDialog,
         aboutOpen: localGui.aboutOpen,
@@ -377,10 +381,12 @@ export function getCleanReduxState(state: ReduxState) {
     gui: {
       ...gui,
       // Live calibration and channel-edit preview must reach DMX output.
-      moverCalibrationOverride: state.gui.moverCalibrationOverride,
-      colorMapCalibrationOverride: state.gui.colorMapCalibrationOverride,
-      goboMapCalibrationOverride: state.gui.goboMapCalibrationOverride,
-      prismMapCalibrationOverride: state.gui.prismMapCalibrationOverride,
+      moverCalibrationOverride: state.gui.moverCalibrationOverride ?? null,
+      colorMapCalibrationOverride:
+        state.gui.colorMapCalibrationOverride ?? null,
+      goboMapCalibrationOverride: state.gui.goboMapCalibrationOverride ?? null,
+      prismMapCalibrationOverride:
+        state.gui.prismMapCalibrationOverride ?? null,
       fixtureChannelPreviewOverride:
         state.gui.fixtureChannelPreviewOverride ?? null,
     },

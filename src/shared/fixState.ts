@@ -1566,6 +1566,25 @@ export function fixMixerState(mixerState: MixerState) {
   ) {
     mixer.overwritesByUniverse[1] = mixer.overwrites
   }
+
+  // Sparse mixer slots JSON-round-trip as null. Drop them so they cannot be
+  // mistaken for a 0% override (null !== undefined).
+  for (const [universeKey, slots] of Object.entries(
+    mixer.overwritesByUniverse
+  )) {
+    if (!Array.isArray(slots)) continue
+    const cleaned: number[] = []
+    let lastActive = -1
+    for (let i = 0; i < slots.length; i++) {
+      const value = slots[i]
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        cleaned[i] = value
+        lastActive = i
+      }
+    }
+    cleaned.length = lastActive + 1
+    mixer.overwritesByUniverse[Number(universeKey)] = cleaned
+  }
 }
 
 function fixtureTypes(dmx: DmxState) {

@@ -121,7 +121,11 @@ export function getFixtureMapCalibrationOverrideValue(
   }
 
   for (const { override, predicate } of overrides) {
-    if (override === null || override.fixtureTypeId !== fixtureTypeId) {
+    if (
+      override === null ||
+      override === undefined ||
+      override.fixtureTypeId !== fixtureTypeId
+    ) {
       continue
     }
 
