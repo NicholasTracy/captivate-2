@@ -4,6 +4,10 @@ import { useDispatch } from 'react-redux'
 import { useBaseParams } from '../redux/store'
 import { setBaseParams } from '../redux/controlSlice'
 import ParamSlider from './ParamSlider'
+import {
+  SPLIT_CONTROL_CLUSTER_MARGIN_RIGHT,
+  SPLIT_CONTROL_MARGIN_RIGHT,
+} from './splitControlSpacing'
 
 type StrobeMaskParam =
   | 'strobeRgb'
@@ -63,7 +67,11 @@ export default function StrobeControl({ splitIndex }: { splitIndex: number }) {
 
   return (
     <Root>
-      <ParamSlider param={'strobe'} splitIndex={splitIndex} />
+      <ParamSlider
+        param={'strobe'}
+        splitIndex={splitIndex}
+        wrapperStyle={{ marginRight: SPLIT_CONTROL_CLUSTER_MARGIN_RIGHT }}
+      />
       <MaskColumn>
         {strobeMaskButtons.map(({ param, label, title }) => {
           const enabled = (baseParams[param] ?? 1) > 0.5
@@ -87,13 +95,13 @@ export default function StrobeControl({ splitIndex }: { splitIndex: number }) {
 const Root = styled.div`
   display: flex;
   align-items: flex-start;
+  margin-right: ${SPLIT_CONTROL_MARGIN_RIGHT};
 `
 
 const MaskColumn = styled.div`
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  margin-right: 1rem;
   margin-top: 0.6rem;
 `
 

@@ -15,6 +15,10 @@ import { makeSetBaseParamAction } from '../redux/deviceState'
 import type { CSSProperties } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import styled, { useTheme } from 'styled-components'
+import {
+  SPLIT_CONTROL_MARGIN_RIGHT,
+  SPLIT_CONTROL_X_OUTSET,
+} from './splitControlSpacing'
 
 interface Props {
   param: DefaultParam | string
@@ -154,7 +158,7 @@ export default function ParamSlider({
     alignItems: 'center',
     height: '180px',
     minHeight: '180px',
-    marginRight: '0.85rem',
+    marginRight: SPLIT_CONTROL_MARGIN_RIGHT,
     position: 'relative',
     paddingLeft: showDegreeTicks ? '1.65rem' : '1.25rem',
     boxSizing: 'border-box',
@@ -178,7 +182,7 @@ export default function ParamSlider({
 const CornerRemoveButton = styled.button`
   position: absolute;
   top: -0.42rem;
-  right: calc(-0.72rem - 10px);
+  right: calc(-1 * ${SPLIT_CONTROL_X_OUTSET});
   z-index: 6;
   width: 1rem;
   height: 1rem;

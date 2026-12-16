@@ -16,6 +16,10 @@ import ParamSlider from './ParamSlider'
 import { SliderMidiOverlay } from '../base/MidiOverlay'
 import { makeSetBaseParamAction } from '../redux/deviceState'
 import { initParams } from '../../shared/params'
+import {
+  SPLIT_CONTROL_MARGIN_RIGHT,
+  SPLIT_CONTROL_X_OUTSET,
+} from './splitControlSpacing'
 
 interface Props {
   splitIndex: number
@@ -29,7 +33,7 @@ const Z_DEPTH_CENTER_PARAM = 'zCenterReference'
 const featherSliderStyle: CSSProperties = {
   height: '180px',
   minHeight: '180px',
-  marginRight: '0.85rem',
+  marginRight: SPLIT_CONTROL_MARGIN_RIGHT,
 }
 
 function clamp01(value: number): number {
@@ -306,7 +310,7 @@ const Root = styled.div`
   width: max-content;
   min-width: 200px;
   height: 180px;
-  margin-right: 0.85rem;
+  margin-right: ${SPLIT_CONTROL_MARGIN_RIGHT};
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -316,7 +320,7 @@ const Root = styled.div`
 const ParamToolbar = styled.div`
   position: absolute;
   top: -0.42rem;
-  right: calc(-0.72rem - 10px);
+  right: calc(-1 * ${SPLIT_CONTROL_X_OUTSET});
   left: auto;
   height: auto;
   display: flex;

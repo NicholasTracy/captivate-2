@@ -24,6 +24,7 @@ import {
   EnvelopeSliderSlot,
 } from './EnvelopeModuleLayout'
 import DraggableNumber from '../base/DraggableNumber'
+import { SPLIT_CONTROL_MARGIN_RIGHT } from './splitControlSpacing'
 
 interface Props {
   splitIndex: number
@@ -209,7 +210,7 @@ export default function ColorOrgan({ splitIndex }: Props) {
 
 const Root = styled(EnvelopeModuleRoot)`
   height: 180px;
-  margin-right: 0.85rem;
+  margin-right: ${SPLIT_CONTROL_MARGIN_RIGHT};
   overflow: hidden;
 `
 

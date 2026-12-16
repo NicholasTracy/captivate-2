@@ -13,6 +13,7 @@ import { indexArray } from '../../shared/util'
 import ParamXButton from './ParamXButton'
 import { fixtureChannelLeafChannels } from '../../shared/dmxFixtures'
 import { opticsParamKey } from '../../shared/opticsParams'
+import { SPLIT_CONTROL_MARGIN_RIGHT } from './splitControlSpacing'
 
 interface Props {
   splitIndex: number
@@ -116,7 +117,7 @@ export default function PrismControl({
     alignItems: 'center',
     height: '180px',
     minHeight: '180px',
-    marginRight: '0.85rem',
+    marginRight: SPLIT_CONTROL_MARGIN_RIGHT,
     position: 'relative',
     paddingLeft: '1.25rem',
     boxSizing: 'border-box',

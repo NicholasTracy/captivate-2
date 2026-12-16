@@ -22,6 +22,10 @@ import { getCustomChannels } from 'renderer/redux/dmxSlice'
 import StrobeControl from './StrobeControl'
 import OpticsSliders from './OpticsSliders'
 import ZParamsPad from './ZParamsPad'
+import {
+  SPLIT_CONTROL_CLUSTER_MARGIN_RIGHT,
+  SPLIT_CONTROL_MARGIN_RIGHT,
+} from './splitControlSpacing'
 import { useDispatch } from 'react-redux'
 import { useEffect } from 'react'
 import { deleteBaseParams, setBaseParams } from 'renderer/redux/controlSlice'
@@ -130,20 +134,20 @@ interface Params {
 const auxColorSliderStyle: CSSProperties = {
   height: '180px',
   minHeight: '180px',
-  marginRight: '0.35rem',
+  marginRight: SPLIT_CONTROL_CLUSTER_MARGIN_RIGHT,
 }
 
 const auxColorSliderLastStyle: CSSProperties = {
   height: '180px',
   minHeight: '180px',
-  marginRight: '0.85rem',
+  marginRight: SPLIT_CONTROL_MARGIN_RIGHT,
 }
 
 /** Align vertical slider height with XY / Z pads (180px). */
 const stageLightMapSliderWrapperStyle: CSSProperties = {
   height: '180px',
   minHeight: '180px',
-  marginRight: '0.85rem',
+  marginRight: SPLIT_CONTROL_MARGIN_RIGHT,
 }
 
 export default function ParamsControl({ splitIndex }: Params) {
