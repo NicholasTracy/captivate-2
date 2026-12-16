@@ -16,13 +16,11 @@ import type {
 import { capabilityActive } from './sceneGenerationOptions'
 import {
   ALL_GROUPS,
-  attachMoverAwareness,
   beatSquare,
   buildMoverBeatTiltSweepMods,
   buildMoverPanCascadeMods,
   buildMoverPatternMods,
   buildMoverRowColumnSplits,
-  CHASE,
   defaultRandomizer,
   defaultRowColumnZones,
   directorLfo,
@@ -38,7 +36,6 @@ import {
   splitModsForCount,
   wigWagFlashMod,
   withPeriodSpeedDirector,
-  withSlotEnvelopes,
   zoneSplit,
   buildChaseZones,
   withStaggeredPhase,
@@ -56,6 +53,11 @@ import {
   washParams,
   type LookFamily,
 } from './lookCraft'
+import {
+  PROFESSIONAL_CORE_LOOKS,
+  type ProfessionalLookDef,
+  type ProfessionalLookId,
+} from './professionalLookCatalog'
 
 /** Short flavors only used when two recipes collide on the same title. */
 const NAME_FLAVORS = [
@@ -71,11 +73,8 @@ const NAME_FLAVORS = [
   'Wide',
 ] as const
 
-const EPICNESS_LADDER = [
-  0.03, 0.06, 0.09, 0.12, 0.15, 0.18, 0.21, 0.25, 0.29, 0.33, 0.37, 0.41, 0.45,
-  0.48, 0.52, 0.55, 0.58, 0.61, 0.64, 0.67, 0.7, 0.73, 0.76, 0.78, 0.79, 0.82,
-  0.85, 0.88, 0.92, 0.96, 1,
-] as const
+/** @deprecated Prefer PROFESSIONAL_CORE_LOOKS[*].epicness — kept for mover index offsets. */
+const EPICNESS_LADDER = PROFESSIONAL_CORE_LOOKS.map((look) => look.epicness)
 
 type MoverShowcaseKind =
   | { kind: 'smooth'; mode: 'sweep' | 'tandem' | 'mirror' | 'peak' }
@@ -379,14 +378,66 @@ function recipeSoftColorDrift(ctx: SceneBuildContext): BuiltScene {
     modulators: withPeriodSpeedDirector(
       [
         mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 16), [{ brightness: 0.2 }]),
-        // Stay inside the family — small hue travel only.
-        mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 32), [{ hue: 0.1 }], {
+        // Family-local hue travel; center anchor keeps wash readable.
+        mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 32), [{ hue: 0.12 }], {
           phaseShift: 0.15,
         }),
       ],
       { targets: [0, 1], bars: 16, depth: 'subtle', rng: ctx.rng }
     ),
-    splitScenes: [fullStageSplit(ctx, hue, 'wash')],
+    splitScenes: [
+      mkSplit(
+        washParams(hue, 'wash', ctx.epicness),
+        defaultRandomizer,
+        ALL_GROUPS,
+        {
+          modManualAnchors: {
+            brightness: 'bottom',
+            width: 'bottom',
+            hue: 'center',
+          },
+        }
+      ),
+    ],
+  }
+}
+
+/** Slow romantic wash — bri/sat swell, tiny hue, no flash. */
+function recipeBalladWash(ctx: SceneBuildContext): BuiltScene {
+  const hue = paletteHue(ctx.rng, 'magenta')
+  return {
+    name: 'Ballad Wash',
+    epicness: ctx.epicness,
+    modulators: withPeriodSpeedDirector(
+      [
+        mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 32), [
+          { brightness: 0.28, saturation: 0.22 },
+        ]),
+        mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 32), [{ hue: 0.06 }], {
+          phaseShift: 0.2,
+        }),
+      ],
+      { targets: [0, 1], bars: 16, depth: 'subtle', rng: ctx.rng }
+    ),
+    splitScenes: [
+      mkSplit(
+        washParams(hue, 'wash', ctx.epicness, {
+          brightness: 0.22,
+          saturation: 0.55,
+          width: 0.95,
+        }),
+        defaultRandomizer,
+        ALL_GROUPS,
+        {
+          modManualAnchors: {
+            brightness: 'bottom',
+            saturation: 'bottom',
+            hue: 'center',
+            width: 'bottom',
+          },
+        }
+      ),
+    ],
   }
 }
 
@@ -572,30 +623,6 @@ function recipeBuildRamp(ctx: SceneBuildContext): BuiltScene {
   }
 }
 
-function recipeNoiseJourney(ctx: SceneBuildContext): BuiltScene {
-  const hue = ctxHue(ctx, 'violet')
-  return {
-    name: 'Color Journey',
-    epicness: ctx.epicness,
-    modulators: withPeriodSpeedDirector(
-      [
-        mkLfo(
-          LfoShape.Noise,
-          pickLfoPeriod(ctx.rng, 16),
-          [{ hue: 0.28 }],
-          {
-            noiseSmoothing: 0.55,
-            noiseSeed: ctx.rng.next(),
-          }
-        ),
-        beatSquare([{ brightness: 0.42 }], 2, { squareDuty: 0.22 }),
-      ],
-      { targets: [0], bars: 16, depth: 'subtle', rng: ctx.rng }
-    ),
-    splitScenes: [fullStageSplit(ctx, hue, 'groove', { width: 0.7 })],
-  }
-}
-
 function recipeSpectrumZones(ctx: SceneBuildContext): BuiltScene {
   const family = pickGroupFamily(ctx.profile, { minGroups: 2, maxGroups: 4 })
   const groupZones =
@@ -651,28 +678,23 @@ function recipeSpectrumZones(ctx: SceneBuildContext): BuiltScene {
 
 function recipePeakDrive(ctx: SceneBuildContext): BuiltScene {
   const hue = paletteHue(ctx.rng, 'red')
-  const strobe = capabilityActive(ctx.capabilities, 'strobe')
-    ? { strobe: 0.38 }
-    : {}
+  // Peak = hard beat + kick — never randomize/spark soup, never accidental strobe.
   return {
     name: 'Peak Drive',
     epicness: ctx.epicness,
     modulators: [
-      beatSquare([{ brightness: 0.95, width: 0.45 }], 1, {
+      beatSquare([{ brightness: 0.92, width: 0.4 }], 1, {
         squareDuty: 0.14,
       }),
-      mkAudioBand([{ brightness: 0.45 }], 'kick', { audioAttack: 0.88 }),
+      mkAudioBand([{ brightness: 0.4 }], 'kick', { audioAttack: 0.88 }),
     ],
     splitScenes: [
       mkSplit(
-        withSlotEnvelopes(
-          washParams(hue, 'peak', ctx.epicness, {
-            width: 0.55,
-            ...strobe,
-          }),
-          { randomize: 0.4 }
-        ),
-        RAND.spark,
+        washParams(hue, 'peak', ctx.epicness, {
+          width: 0.58,
+          brightness: 0.14,
+        }),
+        RAND.light,
         ALL_GROUPS,
         { modManualAnchors: { brightness: 'bottom', width: 'bottom' } }
       ),
@@ -1104,9 +1126,7 @@ function recipeCallResponse(ctx: SceneBuildContext): BuiltScene {
 
 function recipeStrobeColorGate(ctx: SceneBuildContext): BuiltScene {
   const hue = paletteHue(ctx.rng, 'red')
-  const strobe = capabilityActive(ctx.capabilities, 'strobe')
-    ? { strobe: 0.48 }
-    : {}
+  const canStrobe = capabilityActive(ctx.capabilities, 'strobe')
   return {
     name: 'Strobe Gate',
     epicness: ctx.epicness,
@@ -1117,9 +1137,10 @@ function recipeStrobeColorGate(ctx: SceneBuildContext): BuiltScene {
       mkSplit(
         washParams(hue, 'peak', ctx.epicness, {
           width: 0.72,
-          ...strobe,
+          brightness: 0.12,
+          ...(canStrobe ? { strobe: 0.55 } : {}),
         }),
-        RAND.spark,
+        defaultRandomizer,
         ALL_GROUPS,
         { modManualAnchors: { brightness: 'bottom' } }
       ),
@@ -1127,119 +1148,95 @@ function recipeStrobeColorGate(ctx: SceneBuildContext): BuiltScene {
   }
 }
 
-function recipeRandomSpark(ctx: SceneBuildContext): BuiltScene {
-  const hue = paletteHue(ctx.rng, 'magenta')
-  return {
-    name: 'Random Spark Hits',
-    epicness: ctx.epicness,
-    modulators: [
-      beatSquare([{ brightness: 0.88 }], 1, { squareDuty: 0.08 }),
-    ],
-    splitScenes: [
-      mkSplit(
-        withSlotEnvelopes(
-          washParams(hue, 'peak', ctx.epicness, {
-            brightness: 0.06,
-            width: 0.5,
-          }),
-          { randomize: 0.7, chase: 0.5 }
-        ),
-        RAND.spark,
-        ALL_GROUPS,
-        {
-          chase: CHASE.step,
-          modManualAnchors: { brightness: 'bottom' },
-        }
-      ),
-    ],
-  }
-}
-
 /**
- * Deterministic cue-list ladder: open → groove → build/motion → peak.
- * Seed only jitters palette within families — never reshuffles recipe roles.
+ * Map a professional look onto the best available recipe for this rig.
+ * Missing beat/audio/spatial/strobe capabilities get intentional substitutes —
+ * never random craft.
  */
-function recipeForLadderIndex(
-  index: number,
+function realizeProfessionalLook(
+  look: ProfessionalLookDef,
   capabilities: SceneGenerationCapabilities
 ): SceneRecipe {
   const wantBeat = capabilityActive(capabilities, 'beat')
   const wantAudio = capabilityActive(capabilities, 'audio')
   const wantSpatial = capabilityActive(capabilities, 'spatial')
+  const wantStrobe = capabilityActive(capabilities, 'strobe')
 
-  const beat = wantBeat ? recipeBeatPulse : recipeEnergySwell
-  const offbeat = wantBeat ? recipeOffbeatPulse : recipeAmbientGlow
-  const halfTime = wantBeat ? recipeHalfTimeGate : recipeEnergySwell
-  const kick = wantAudio
-    ? (ctx: SceneBuildContext) => recipeAudioBand(ctx, 'kick')
-    : recipeEnergySwell
-  const snare = wantAudio
-    ? (ctx: SceneBuildContext) => recipeAudioBand(ctx, 'snare')
-    : recipeDualPulse
-  const hat = wantAudio
-    ? (ctx: SceneBuildContext) => recipeAudioBand(ctx, 'hat')
-    : recipeSoftColorDrift
-  const vocal = wantAudio
-    ? (ctx: SceneBuildContext) => recipeAudioBand(ctx, 'vocal')
-    : recipeAmbientGlow
-  const traveling = wantSpatial
-    ? (ctx: SceneBuildContext) =>
-        recipeTravelingBar(ctx, 'x', 'Traveling Bar L→R')
-    : recipeDualPulse
-  const travelingY = wantSpatial
-    ? (ctx: SceneBuildContext) =>
-        recipeTravelingBar(ctx, 'y', 'Traveling Bar T→B')
-    : recipeNoiseJourney
-  const sweep = wantSpatial ? recipePositionSweep : recipeBuildRamp
-  const iris = wantSpatial ? recipeExpandingIris : recipeSoftPositionDrift
-  const spectrum = wantSpatial ? recipeSpectrumZones : recipeDualPulse
-  const softDrift = wantSpatial ? recipeSoftPositionDrift : recipeSoftColorDrift
-  const wigwag = wantSpatial ? buildWigWagScene : recipeCallResponse
-  const call = wantBeat || wantAudio ? recipeCallResponse : recipeDualPulse
-
-  const ladder: SceneRecipe[] = [
-    recipeCoolWash, // open — base looks
-    recipeWarmWash,
-    recipeDimWash,
-    recipeAmbientGlow,
-    recipeSoftColorDrift,
-    softDrift,
-    beat, // groove — one clear rhythmic driver
-    offbeat,
-    halfTime,
-    kick,
-    snare,
-    hat,
-    vocal,
-    recipeEnergySwell, // build
-    recipeBuildRamp,
-    traveling, // motion — position pad linked
-    sweep,
-    (ctx) => recipeAudioBand(ctx, wantAudio ? 'bass' : 'mid'),
-    iris,
-    call,
-    wigwag,
-    spectrum,
-    travelingY,
-    recipeNoiseJourney,
-    recipeDualPulse,
-    recipeRandomSpark, // peak — intentional, not stacked chaos
-    recipeStrobeColorGate,
-    recipePeakDrive,
-    recipeOpenPeak,
-    recipePeakDrive,
-    recipeOpenPeak,
-  ]
-
-  return ladder[Math.min(index, ladder.length - 1)] ?? recipePeakDrive
-}
-
-function pickRecipeForTier(
-  index: number,
-  _rng: SeededRng,
-  capabilities: SceneGenerationCapabilities
-): SceneRecipe {
-  return recipeForLadderIndex(index, capabilities)
+  const id: ProfessionalLookId = look.id
+  switch (id) {
+    case 'cool_wash':
+      return recipeCoolWash
+    case 'warm_wash':
+      return recipeWarmWash
+    case 'soft_dim':
+      return recipeDimWash
+    case 'ballad_wash':
+      return recipeBalladWash
+    case 'ambient_glow':
+      return recipeAmbientGlow
+    case 'color_drift':
+      return recipeSoftColorDrift
+    case 'position_drift':
+      return wantSpatial ? recipeSoftPositionDrift : recipeSoftColorDrift
+    case 'beat_pulse':
+      return wantBeat ? recipeBeatPulse : recipeEnergySwell
+    case 'offbeat_pulse':
+      return wantBeat ? recipeOffbeatPulse : recipeAmbientGlow
+    case 'half_time':
+      return wantBeat ? recipeHalfTimeGate : recipeEnergySwell
+    case 'kick_accent':
+      return wantAudio
+        ? (ctx) => recipeAudioBand(ctx, 'kick')
+        : recipeEnergySwell
+    case 'snare_accent':
+      return wantAudio
+        ? (ctx) => recipeAudioBand(ctx, 'snare')
+        : recipeDualPulse
+    case 'hat_shimmer':
+      return wantAudio
+        ? (ctx) => recipeAudioBand(ctx, 'hat')
+        : recipeSoftColorDrift
+    case 'vocal_wash':
+      return wantAudio
+        ? (ctx) => recipeAudioBand(ctx, 'vocal')
+        : recipeAmbientGlow
+    case 'energy_swell':
+      return recipeEnergySwell
+    case 'build_ramp':
+      return recipeBuildRamp
+    case 'travel_bar_x':
+      return wantSpatial
+        ? (ctx) => recipeTravelingBar(ctx, 'x', look.name)
+        : recipeBuildRamp
+    case 'pos_sweep':
+      return wantSpatial ? recipePositionSweep : recipeBuildRamp
+    case 'bass_drop':
+      return wantAudio
+        ? (ctx) => recipeAudioBand(ctx, 'bass')
+        : recipePeakDrive
+    case 'expand_iris':
+      return wantSpatial ? recipeExpandingIris : recipeSoftPositionDrift
+    case 'call_response':
+      return wantSpatial || wantBeat ? recipeCallResponse : recipeDualPulse
+    case 'wigwag':
+      return wantSpatial ? buildWigWagScene : recipeCallResponse
+    case 'zone_wash':
+      return wantSpatial ? recipeSpectrumZones : recipeDualPulse
+    case 'travel_bar_y':
+      return wantSpatial
+        ? (ctx) => recipeTravelingBar(ctx, 'y', look.name)
+        : recipeSoftColorDrift
+    case 'dual_pulse':
+      return recipeDualPulse
+    case 'strobe_gate':
+      return wantStrobe ? recipeStrobeColorGate : recipePeakDrive
+    case 'peak_drive':
+      return recipePeakDrive
+    case 'open_peak':
+      return recipeOpenPeak
+    default:
+      return recipeCoolWash
+  }
 }
 
 function buildChaseShowcase(
@@ -1301,40 +1298,46 @@ export function buildCoreScenes(
 ): LightScene_t[] {
   const usedNames = new Set<string>()
   const scenes: LightScene_t[] = []
-  const ladder = EPICNESS_LADDER
+  const catalog = PROFESSIONAL_CORE_LOOKS
+  // Skip strobe look entirely when peak strobe / strobe fixtures are off.
+  const eligible = catalog.filter((look) => {
+    if (look.id === 'strobe_gate' && !capabilityActive(capabilities, 'strobe')) {
+      return false
+    }
+    return true
+  })
   const indices =
     prefs.sceneCount === null
-      ? ladder.map((_, index) => index)
+      ? eligible.map((_, index) => index)
       : sampleLadderIndices(
-          ladder.length,
-          Math.min(ladder.length, prefs.sceneCount),
+          eligible.length,
+          Math.min(eligible.length, prefs.sceneCount),
           prefs.epicnessBias,
           rng
         )
 
   indices.forEach((index, buildIndex) => {
-    const epicness = ladder[index]!
+    const look = eligible[index]!
     const ctx: SceneBuildContext = {
       rng,
       profile,
-      epicness,
+      epicness: look.epicness,
       index: buildIndex,
       capabilities,
     }
-    const recipe = pickRecipeForTier(index, rng, capabilities)
+    const recipe = realizeProfessionalLook(look, capabilities)
     const built = recipe(ctx)
-    const scene: LightScene_t = {
+    // Catalog name is the cue title; recipe may refine spatial labels.
+    const title =
+      built.name.trim().length > 0 && built.name !== look.name
+        ? built.name
+        : look.name
+    scenes.push({
       ...built,
-      name: finalizeSceneName(usedNames, rng, built.name),
+      name: finalizeSceneName(usedNames, rng, title),
+      epicness: look.epicness,
       autoEnabled: true,
-    }
-    scenes.push(
-      attachMoverAwareness(scene, {
-        enabled: capabilityActive(capabilities, 'movers'),
-        patternSeed: rng.int(1_000_000) + buildIndex,
-        capabilities,
-      })
-    )
+    })
   })
 
   return scenes

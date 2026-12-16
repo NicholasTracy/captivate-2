@@ -46,3 +46,9 @@ export {
   DEFAULT_LIGHT_SCENE_MOVER_CATALOG,
   type DefaultLightSceneCatalogEntry,
 } from './defaultLightSceneCatalog'
+export {
+  PROFESSIONAL_CORE_LOOKS,
+  PROFESSIONAL_CORE_LOOK_COUNT,
+  type ProfessionalLookDef,
+  type ProfessionalLookId,
+} from './professionalLookCatalog'

@@ -815,6 +815,10 @@ function scenePatternIndex(seed: number) {
   return seed >>> 0
 }
 
+/**
+ * @deprecated Do not use on wash/groove looks — bolted random mover motion
+ * onto every scene. Professional generation uses dedicated mover showcases only.
+ */
 export function attachMoverAwareness(
   scene: LightScene_t,
   options: {
