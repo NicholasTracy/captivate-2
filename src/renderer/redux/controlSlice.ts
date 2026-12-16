@@ -89,6 +89,8 @@ import {
   initOneShot,
   initOneShotsState,
   newOneShotId,
+  normalizeOneShots,
+  type OneShot_t,
   type OneShotPlay,
   type OneShotsState,
 } from '../../shared/oneShots'
@@ -1399,6 +1401,34 @@ const scenesSlice = createSlice({
       stillPlaying.push({ id: payload.id, startBeat: now })
       state.oneShots.playing = stillPlaying
     },
+    /**
+     * Commit a generated impact one-shot bank.
+     * `append` keeps existing shots; `replace` clears the bank first.
+     */
+    commitGeneratedOneShots: (
+      state,
+      {
+        payload,
+      }: PayloadAction<{
+        mode: 'append' | 'replace'
+        shots: OneShot_t[]
+      }>
+    ) => {
+      const shots = Array.isArray(payload.shots) ? payload.shots : []
+      if (payload.mode === 'replace') {
+        state.oneShots = initOneShotsState()
+      }
+      for (const shot of shots) {
+        const id = newOneShotId()
+        state.oneShots.byId[id] = shot
+        state.oneShots.ids.push(id)
+      }
+      state.oneShots = normalizeOneShots(state.oneShots)
+      if (state.oneShots.ids.length > 0) {
+        state.oneShots.editingId =
+          state.oneShots.ids[state.oneShots.ids.length - 1] ?? null
+      }
+    },
     // =====================   VISUAL SCENES ONLY   ===========================
     resetVisualScenes: (state, { payload }: PayloadAction<VisualScenes_t>) => {
       state.visual = payload
@@ -1673,6 +1703,7 @@ export const {
   setOneShotName,
   setOneShotBeats,
   triggerOneShot,
+  commitGeneratedOneShots,
 
   // VISUAL SCENES
   resetVisualScenes,

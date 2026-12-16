@@ -52,3 +52,12 @@ export {
   type ProfessionalLookDef,
   type ProfessionalLookId,
 } from './professionalLookCatalog'
+export {
+  IMPACT_ONE_SHOT_LOOKS,
+  type ImpactLookDef,
+  type ImpactLookId,
+} from './impactLookCatalog'
+export {
+  generateOneShotsForRig,
+  type GenerateOneShotsOptions,
+} from './generateOneShots'

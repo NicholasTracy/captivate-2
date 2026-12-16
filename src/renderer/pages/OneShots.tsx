@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { useDispatch } from 'react-redux'
 import styled from 'styled-components'
 import Modulators from '../scenes/Modulators'
@@ -7,32 +7,77 @@ import SplitScenes from 'renderer/scenes/SplitScenes'
 import StatusBar from '../menu/StatusBar'
 import { LfoModulatorsHelpButton } from '../scenes/sceneHelpButtons'
 import { ButtonMidiOverlay } from '../base/MidiOverlay'
-import { useControlSelector } from '../redux/store'
+import { useControlSelector, useDmxSelector } from '../redux/store'
 import { useRealtimeSelector } from '../redux/realtimeStore'
 import { OneShotEditProvider } from '../redux/oneShotEdit'
 import {
   addOneShot,
+  commitGeneratedOneShots,
   removeOneShot,
   setOneShotBeats,
   setOneShotEditing,
   setOneShotName,
   triggerOneShot,
 } from '../redux/controlSlice'
+import { pushStatusMessage } from '../redux/guiSlice'
 import type { OneShot_t } from '../../shared/oneShots'
+import { generateOneShotsForRig } from '../../shared/sceneGeneration'
 
 export default function OneShots() {
   const dispatch = useDispatch()
   const oneShots = useControlSelector((state) => state.oneShots)
+  const dmx = useDmxSelector((state) => state)
   const beatsNow = useRealtimeSelector((state) => state.time.beats)
   const editing = oneShots.editingId
     ? oneShots.byId[oneShots.editingId]
     : undefined
+  const [isGenerating, setIsGenerating] = useState(false)
 
   const splitPaneStyle: React.CSSProperties = {
     flex: '1 1 0',
     minWidth: 0,
     minHeight: 0,
     overflow: 'hidden',
+  }
+
+  const runGenerate = (mode: 'append' | 'replace') => {
+    if (isGenerating) return
+    if (mode === 'replace' && oneShots.ids.length > 0) {
+      const ok = window.confirm(
+        'Replace all one-shots with a new impact bank for this rig?'
+      )
+      if (!ok) return
+    }
+    setIsGenerating(true)
+    try {
+      const shots = generateOneShotsForRig(
+        {
+          universe: dmx.universe,
+          fixtureTypesByID: dmx.fixtureTypesByID,
+        },
+        { seed: Date.now() }
+      )
+      dispatch(commitGeneratedOneShots({ mode, shots }))
+      dispatch(
+        pushStatusMessage({
+          level: 'info',
+          message: `Generated ${shots.length} impact one-shot${shots.length === 1 ? '' : 's'} (${mode}).`,
+          source: 'one-shots',
+        })
+      )
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'One-shot generation failed'
+      dispatch(
+        pushStatusMessage({
+          level: 'error',
+          message,
+          source: 'one-shots',
+        })
+      )
+    } finally {
+      setIsGenerating(false)
+    }
   }
 
   return (
@@ -49,14 +94,33 @@ export default function OneShots() {
         <Pane>
           <ListHeader>
             <ListTitle>One-shots</ListTitle>
-            <AddButton type="button" onClick={() => dispatch(addOneShot())}>
-              Add
-            </AddButton>
+            <HeaderActions>
+              <AddButton
+                type="button"
+                disabled={isGenerating}
+                title="Build strobes, hits, and short chases for this rig"
+                onClick={() => runGenerate('append')}
+              >
+                {isGenerating ? '…' : 'Generate'}
+              </AddButton>
+              <AddButton
+                type="button"
+                disabled={isGenerating}
+                title="Replace the bank with a new impact set"
+                onClick={() => runGenerate('replace')}
+              >
+                Replace
+              </AddButton>
+              <AddButton type="button" onClick={() => dispatch(addOneShot())}>
+                Add
+              </AddButton>
+            </HeaderActions>
           </ListHeader>
           <Hint>
             Each trigger plays once for the beats you set, over the current
-            scene. Add only the parameters it should take over. When it
-            finishes, the scene has those parameters again.
+            scene. Generate builds professional impact hits (strobes, sweeps,
+            mover swoops) that only override the parameters they own. When a
+            shot finishes, the active scene has those parameters again.
           </Hint>
           <List>
             {oneShots.ids.length === 0 ? (
@@ -206,6 +270,13 @@ const ListHeader = styled.div`
   padding: 0.75rem 0.75rem 0.25rem;
 `
 
+const HeaderActions = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+`
+
 const ListTitle = styled.div`
   font-size: ${(props) => props.theme.font.size.h1};
   color: ${(props) => props.theme.colors.text.primary};
@@ -290,6 +361,10 @@ const AddButton = styled.button`
   font-weight: 600;
   color: #1a1404;
   background: #ffd64a;
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
 `
 
 const Remove = styled.button`
