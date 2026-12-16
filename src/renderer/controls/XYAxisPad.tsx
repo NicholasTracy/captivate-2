@@ -227,7 +227,13 @@ export default function XYAxispad({ splitIndex }: Props) {
       <MidiOverlay_xy
         splitIndex={splitIndex}
         labels={['Pan', 'Tilt']}
-        style={{ width: '200px', minWidth: '200px', height: '180px', flexShrink: 0 }}
+        style={{
+          width: '200px',
+          minWidth: '200px',
+          height: '100%',
+          flexShrink: 0,
+          alignSelf: 'stretch',
+        }}
         actions={[
           makeSetBaseParamAction(splitIndex, 'xAxis'),
           makeSetBaseParamAction(splitIndex, 'yAxis'),
@@ -425,13 +431,18 @@ const Root = styled.div`
   gap: 0.5rem;
   margin-right: 1rem;
   min-width: max-content;
+  height: 180px;
+  min-height: 180px;
+  max-height: 180px;
+  box-sizing: border-box;
 `
 
 const PadSurface = styled.div`
   position: relative;
   width: 200px;
   min-width: 200px;
-  height: 180px;
+  height: 100%;
+  box-sizing: border-box;
   background: #000;
   overflow: hidden;
   border: 1px solid ${(props) => props.theme.colors.divider};
@@ -475,8 +486,10 @@ const MoverControls = styled.div`
   width: 180px;
   min-width: 180px;
   max-width: 180px;
-  height: 180px;
+  height: 100%;
+  align-self: stretch;
   flex-shrink: 0;
+  box-sizing: border-box;
   overflow-y: auto;
   overflow-x: hidden;
   background: #000b;
