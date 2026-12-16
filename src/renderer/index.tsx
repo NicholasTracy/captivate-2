@@ -407,6 +407,10 @@ async function autoLoadFixtureLibrary(promptForImport: boolean) {
     }
 
     const fixtures = parseFixtureLibrary(serialized)
+    // Startup: never overwrite fixtures already restored from autosave/project.
+    // A stale AppData library was wiping moverCalibration + colorMap edits after
+    // Save Project / Save DB. Explicit import (promptForImport) may overwrite.
+    const overwriteExisting = promptForImport === true
     for (const fixture of fixtures) {
       const existing =
         store.getState().dmx.present.fixtureTypesByID[fixture.id]
@@ -416,7 +420,10 @@ async function autoLoadFixtureLibrary(promptForImport: boolean) {
         continue
       }
 
-      if (JSON.stringify(existing) !== JSON.stringify(fixture)) {
+      if (
+        overwriteExisting &&
+        JSON.stringify(existing) !== JSON.stringify(fixture)
+      ) {
         store.dispatch(
           updateFixtureType(cloneFixtureType(fixture, { keepId: true }))
         )

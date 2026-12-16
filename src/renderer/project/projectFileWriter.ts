@@ -20,6 +20,7 @@ import {
   snapshotCurrentProjectCounts,
 } from '../telemetry/projectPersistenceTelemetry'
 import { countProjectContent } from '../../shared/projectPersistenceSummary'
+import ipcChannels from '../../shared/ipc_channels'
 
 export async function buildProjectSaveState(
   config: SaveConfig = createFullSaveConfig()
@@ -70,9 +71,51 @@ export function serializeFixtureLibraryFromStore(): string {
   return serializeFixtureLibrary(fixtureTypes)
 }
 
-export async function writeFixtureLibraryToPath(filePath: string) {
+function getFixtureLibraryIpcRenderer() {
+  const ipcRenderer = (
+    window as Window & {
+      electron?: {
+        ipcRenderer?: {
+          invoke: (channel: string, ...args: unknown[]) => Promise<unknown>
+        }
+      }
+    }
+  ).electron?.ipcRenderer
+  if (ipcRenderer === undefined) {
+    throw new Error(
+      'Fixture library IPC is unavailable outside the Captivate desktop app.'
+    )
+  }
+  return ipcRenderer
+}
+
+/** Keep AppData default library aligned with the in-memory fixture types. */
+export async function syncDefaultFixtureLibraryFromStore(
+  serializedFixtureLibrary?: string
+): Promise<void> {
+  const serialized =
+    serializedFixtureLibrary ?? serializeFixtureLibraryFromStore()
+  try {
+    await getFixtureLibraryIpcRenderer().invoke(
+      ipcChannels.save_fixture_library_default,
+      serialized
+    )
+  } catch (err) {
+    console.warn('Failed to sync default fixture library:', err)
+  }
+}
+
+export async function writeFixtureLibraryToPath(
+  filePath: string,
+  options?: { syncDefaultLibrary?: boolean }
+) {
   const serialized = serializeFixtureLibraryFromStore()
   await writeTextFile(filePath, serialized)
+  // Save DB / Save Project / file autosave all write the project .cfx; also
+  // refresh AppData so the next startup auto-load cannot resurrect a stale copy.
+  if (options?.syncDefaultLibrary !== false) {
+    await syncDefaultFixtureLibraryFromStore(serialized)
+  }
 }
 
 export async function writeProjectToPath(

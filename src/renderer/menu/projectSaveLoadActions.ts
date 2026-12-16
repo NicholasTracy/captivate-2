@@ -207,20 +207,46 @@ export async function saveProject(options?: {
   return normalizedPath
 }
 
-export async function mergeFixtureLibraryFromPath(filePath: string) {
-  const serialized = await readTextFile(filePath)
-  if (serialized.trim().length === 0) {
-    return
-  }
-  const fixtures = parseFixtureLibrary(serialized)
+export type MergeFixtureLibraryOptions = {
+  /**
+   * When true (Load DB / explicit import), replace differing fixture types.
+   * When false (startup AppData sync / sibling .cfx after project load), only
+   * add missing ids so project calibrations and color-wheel maps are not stomped
+   * by a stale global library.
+   */
+  overwriteExisting?: boolean
+}
+
+/** Merge parsed fixture types into the store. */
+export function mergeFixtureLibraryFixtures(
+  fixtures: ReturnType<typeof parseFixtureLibrary>,
+  options?: MergeFixtureLibraryOptions
+) {
+  const overwriteExisting = options?.overwriteExisting !== false
   for (const fixture of fixtures) {
     const existing = store.getState().dmx.present.fixtureTypesByID[fixture.id]
     if (existing === undefined) {
       store.dispatch(addFixtureType(cloneFixtureType(fixture, { keepId: true })))
-    } else if (JSON.stringify(existing) !== JSON.stringify(fixture)) {
+      continue
+    }
+    if (
+      overwriteExisting &&
+      JSON.stringify(existing) !== JSON.stringify(fixture)
+    ) {
       store.dispatch(updateFixtureType(cloneFixtureType(fixture, { keepId: true })))
     }
   }
+}
+
+export async function mergeFixtureLibraryFromPath(
+  filePath: string,
+  options?: MergeFixtureLibraryOptions
+) {
+  const serialized = await readTextFile(filePath)
+  if (serialized.trim().length === 0) {
+    return
+  }
+  mergeFixtureLibraryFixtures(parseFixtureLibrary(serialized), options)
 }
 
 export async function loadFixtureDatabase() {
@@ -322,7 +348,9 @@ export async function loadSiblingFixtureLibraryIfPresent(projectFilePath: string
     normalizeProjectSavePath(projectFilePath)
   )
   try {
-    await mergeFixtureLibraryFromPath(fixturePath)
+    // Project .cap already applied fixture types; only add ids missing from the
+    // sibling .cfx so a divergent/stale database cannot wipe calibrations.
+    await mergeFixtureLibraryFromPath(fixturePath, { overwriteExisting: false })
   } catch {
     // Optional on legacy projects.
   }
