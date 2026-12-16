@@ -10,7 +10,7 @@ import useDragMapped from '../hooks/useDragMapped'
 import { setBaseParams } from '../redux/controlSlice'
 import XYAxisCursor from './XYAxisCursor'
 import { useBaseParam, useDmxSelector, useTypedSelector, useActiveLightScene } from 'renderer/redux/store'
-import { isMoverFixtureType } from '../../shared/dmxFixtures'
+import { initMoverCalibration, isMoverFixtureType } from '../../shared/dmxFixtures'
 import MidiOverlay_xy from '../base/MidiOverlay_xy'
 import { makeSetBaseParamAction } from '../redux/deviceState'
 import {
@@ -22,6 +22,10 @@ import {
   MOVER_MODE_TANDEM,
   MOVER_TANDEM_MAX_SPREAD,
 } from '../../shared/moverPadTargets'
+import {
+  computeMoverPadGuides,
+  type MoverPadGuides,
+} from '../../shared/moverPadGuides'
 import { baseMoverGroupName } from '../../shared/moverOrdering'
 import { dmxFixtureMatchesSceneGroups } from '../../shared/sceneGroups'
 import { SPLIT_CONTROL_SOFT_MARGIN_RIGHT } from './splitControlSpacing'
@@ -34,24 +38,6 @@ type MoverModeOption = 'followSpot' | 'tandem' | 'mirror'
 
 /** Soft snap radius for guide lines (normalized 0–1). Gentle, not a hard lock. */
 const XY_GUIDE_DETENT_RADIUS = 0.038
-
-/**
- * Pan guides (vertical). Compass unwrap: rear at the left edge, front at center,
- * left/right as side facing — matches typical calibrated front≈home mid-pad.
- */
-const PAN_GUIDES: ReadonlyArray<{ x: number; label: string }> = [
-  { x: 0.0, label: 'Rear' },
-  { x: 0.25, label: 'Left' },
-  { x: 0.5, label: 'Front' },
-  { x: 0.75, label: 'Right' },
-]
-
-/** Tilt guides (horizontal). Pad y=0 is bottom (audience/front), y=1 is top (rear). */
-const TILT_GUIDES: ReadonlyArray<{ y: number; label: string }> = [
-  { y: 0.0, label: 'Front' },
-  { y: 0.5, label: 'Mid' },
-  { y: 1.0, label: 'Rear' },
-]
 
 function applyGuideDetent(
   value: number,
@@ -69,15 +55,19 @@ function applyGuideDetent(
   return best
 }
 
-function applyAxisGuideDetents(x: number, y: number): { x: number; y: number } {
+function applyAxisGuideDetents(
+  x: number,
+  y: number,
+  guides: MoverPadGuides
+): { x: number; y: number } {
   return {
     x: applyGuideDetent(
       x,
-      PAN_GUIDES.map((g) => g.x)
+      guides.pan.map((g) => g.x)
     ),
     y: applyGuideDetent(
       y,
-      TILT_GUIDES.map((g) => g.y)
+      guides.tilt.map((g) => g.y)
     ),
   }
 }
@@ -162,8 +152,37 @@ export default function XYAxispad({ splitIndex }: Props) {
     return ['mirror']
   }, [kinematicsUiEnabled])
 
+  const padGuides = useDmxSelector((state) => {
+    const sources: Array<{
+      calibration: ReturnType<typeof initMoverCalibration>
+      bounds: (typeof state.universe)[number]['moverBounds']
+      mountOrientation: (typeof state.universe)[number]['moverMountOrientation']
+    }> = []
+
+    for (const fixture of state.universe) {
+      const fixtureType = state.fixtureTypesByID[fixture.type]
+      if (fixtureType === undefined || !isMoverFixtureType(fixtureType)) {
+        continue
+      }
+      const inSplit = dmxFixtureMatchesSceneGroups(splitGroups, {
+        fixtureGroups: fixture.groups ?? [],
+        fixtureTypeName: fixtureType.name,
+        isMover: true,
+      })
+      if (!inSplit) continue
+
+      sources.push({
+        calibration: fixtureType.moverCalibration ?? initMoverCalibration(),
+        bounds: fixture.moverBounds,
+        mountOrientation: fixture.moverMountOrientation,
+      })
+    }
+
+    return computeMoverPadGuides(sources)
+  })
+
   const [dragContainer, onPointerDown] = useDragMapped(({ x, y }) => {
-    const next = applyAxisGuideDetents(x, y)
+    const next = applyAxisGuideDetents(x, y, padGuides)
     dispatch(
       setBaseParams({
         splitIndex,
@@ -280,7 +299,7 @@ export default function XYAxispad({ splitIndex }: Props) {
         ]}
       >
         <PadSurface ref={dragContainer} onPointerDown={onPointerDown}>
-          <AxisGuideOverlay aria-hidden />
+          <AxisGuideOverlay guides={padGuides} aria-hidden />
           <XYAxisCursor splitIndex={splitIndex} />
         </PadSurface>
       </MidiOverlay_xy>
@@ -474,43 +493,53 @@ const PadSurface = styled.div`
   border: 1px solid ${(props) => props.theme.colors.divider};
 `
 
-/** Faint compass guides + labels; pad y=0 is bottom (matches useDragMapped). */
-function AxisGuideOverlay() {
+/** Faint calibration guides + labels; pad y=0 is bottom (matches useDragMapped). */
+function AxisGuideOverlay({ guides }: { guides: MoverPadGuides }) {
   return (
     <GuideLayer>
       <GuideSvg viewBox="0 0 100 100" preserveAspectRatio="none">
-        {/* Diagonals for 45° pan/tilt intersections */}
-        <line x1="0" y1="100" x2="100" y2="0" />
-        <line x1="0" y1="0" x2="100" y2="100" />
-        {PAN_GUIDES.map((g) => (
+        {guides.diagonals.map((d, index) => (
+          <line
+            key={`diag-${index}`}
+            x1={d.x1 * 100}
+            y1={(1 - d.y1) * 100}
+            x2={d.x2 * 100}
+            y2={(1 - d.y2) * 100}
+          />
+        ))}
+        {guides.pan.map((g) => (
           <line
             key={`pan-${g.label}`}
             x1={g.x * 100}
             y1={0}
             x2={g.x * 100}
             y2={100}
-            className={g.x === 0.5 ? 'axis-strong' : undefined}
+            className={g.label === 'Front' ? 'axis-strong' : undefined}
           />
         ))}
-        {TILT_GUIDES.map((g) => (
+        {guides.tilt.map((g) => (
           <line
             key={`tilt-${g.label}`}
             x1={0}
             y1={(1 - g.y) * 100}
             x2={100}
             y2={(1 - g.y) * 100}
-            className={g.y === 0.5 ? 'axis-strong' : undefined}
+            className={g.label === 'Mid' ? 'axis-strong' : undefined}
           />
         ))}
-        {/* Soft center crosshair at Front × Mid */}
-        <circle cx="50" cy="50" r="2.2" className="center-dot" />
+        <circle
+          cx={guides.center.x * 100}
+          cy={(1 - guides.center.y) * 100}
+          r="2.2"
+          className="center-dot"
+        />
       </GuideSvg>
-      {PAN_GUIDES.map((g) => (
+      {guides.pan.map((g) => (
         <PanLabel key={`pan-lbl-${g.label}`} $x={g.x}>
           {g.label}
         </PanLabel>
       ))}
-      {TILT_GUIDES.map((g) => (
+      {guides.tilt.map((g) => (
         <TiltLabel key={`tilt-lbl-${g.label}`} $y={g.y}>
           {g.label}
         </TiltLabel>
