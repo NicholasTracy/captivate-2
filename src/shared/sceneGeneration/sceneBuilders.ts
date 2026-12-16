@@ -1,7 +1,10 @@
 import { Modulator } from '../modulation'
 import { Modulation, Params } from '../params'
 import { RandomizerOptions } from '../randomizer'
-import { initColorOrganOptions } from '../colorOrgan'
+import {
+  initColorOrganOptions,
+  type ColorOrganOptions,
+} from '../colorOrgan'
 import { ChaseOptions, initChaseOptions } from '../chase'
 import { LightScene_t, SplitScene_t } from '../Scenes'
 import { LfoShape } from '../oscillator'
@@ -18,7 +21,11 @@ import {
   type SpatialZone,
 } from './rigProfile'
 import { ALL_GROUP_NAME } from '../fixtureGroups'
-import { moverWheelParams } from './lookCraft'
+import {
+  MOVER_PARK_POSES,
+  moverWheelParams,
+  type MoverParkPoseId,
+} from './lookCraft'
 import type { SceneGenerationCapabilities } from './sceneGenerationOptions'
 import { capabilityActive } from './sceneGenerationOptions'
 
@@ -234,13 +241,14 @@ export function mkSplit(
     modManualAnchors?: SplitScene_t['modManualAnchors']
     splitModShaping?: SplitScene_t['splitModShaping']
     chase?: ChaseOptions
+    colorOrgan?: ColorOrganOptions
   } = {}
 ): SplitScene_t {
   const split: SplitScene_t = {
     baseParams,
     randomizer,
     chase: options.chase ?? initChaseOptions(),
-    colorOrgan: initColorOrganOptions(),
+    colorOrgan: options.colorOrgan ?? initColorOrganOptions(),
     groups,
   }
   if (options.modManualAnchors) {
@@ -250,6 +258,35 @@ export function mkSplit(
     split.splitModShaping = options.splitModShaping
   }
   return split
+}
+
+/** Arm Color Organ mix + palette on an existing split (hue-only driver). */
+export function withColorOrgan(
+  split: SplitScene_t,
+  craft: { options: ColorOrganOptions; mix: number }
+): SplitScene_t {
+  const mix = Math.max(0, Math.min(1, craft.mix))
+  if (!(mix > 0)) return split
+  return {
+    ...split,
+    colorOrgan: craft.options,
+    baseParams: {
+      ...split.baseParams,
+      colorOrgan: mix,
+    },
+    modManualAnchors: {
+      ...split.modManualAnchors,
+      colorOrgan: 'bottom',
+    },
+  }
+}
+
+/** Apply Color Organ craft to every split in a scene. */
+export function withColorOrganOnSplits(
+  splits: SplitScene_t[],
+  craft: { options: ColorOrganOptions; mix: number }
+): SplitScene_t[] {
+  return splits.map((split) => withColorOrgan(split, craft))
 }
 
 export function centeredLook(hue: number, patch: Params = {}): Params {
@@ -518,11 +555,61 @@ export function moverSplit(
         brightness: 'bottom',
         xAxis: 'center',
         yAxis: 'top',
+        z: 'center',
+        depth: 'center',
         ...options.modManualAnchors,
       },
       splitModShaping: {
         phaseOffsetBeats: options.phaseOffsetBeats,
         ...options.splitModShaping,
+      },
+    }
+  )
+}
+
+/**
+ * Static intentional mover pose for looks that feature washes/zones, not motion.
+ * Heads contribute to the cue without sweeping.
+ */
+export function parkedMoverSplit(
+  epicness: number,
+  poseId: MoverParkPoseId,
+  options: {
+    hue?: number
+    brightness?: number
+    capabilities?: SceneGenerationCapabilities
+  } = {}
+): SplitScene_t {
+  const pose = MOVER_PARK_POSES[poseId]
+  const poseParams = pose.params
+  const yAxis = typeof poseParams.yAxis === 'number' ? poseParams.yAxis : 0.32
+  return moverSplit(
+    epicness,
+    {
+      ...poseParams,
+      hue: options.hue ?? 0.55,
+      saturation: 0.58,
+      brightness: options.brightness ?? (epicness < 0.4 ? 0.16 : 0.22),
+      // Parked looks: open beam, light gobo texture only on mid energy.
+      gobo:
+        options.capabilities && capabilityActive(options.capabilities, 'gobo')
+          ? epicness >= 0.55
+            ? 0.28
+            : 0
+          : undefined,
+      prism: 0,
+      // Z window matches pose height — floor parks sit shallow; upstage deeper.
+      z: yAxis * 0.35,
+      depth: 0.55 + yAxis * 0.25,
+    },
+    {
+      capabilities: options.capabilities,
+      modManualAnchors: {
+        brightness: 'bottom',
+        xAxis: 'center',
+        yAxis: 'center',
+        z: 'center',
+        depth: 'center',
       },
     }
   )
@@ -553,12 +640,61 @@ function moverBeamGate(
   phaseShift = 0.125,
   extra: LfoExtra = {}
 ) {
+  // Soft gate — wide sine peak so beams breathe, not flash.
   return mkLfo(
     LfoShape.Sin,
     period,
-    padSplitMods(splitCount, { brightness: amount }),
-    { phaseShift, sinePeakWidth: 0.2, ...extra }
+    padSplitMods(splitCount, { brightness: Math.min(0.42, amount) }),
+    { phaseShift, sinePeakWidth: 0.42, ...extra }
   )
+}
+
+/** Z/depth travel that tracks pan (z) and tilt (depth) for readable aerials. */
+export function buildMoverAxisDepthMods(
+  splitCount: number,
+  motionPeriod: number,
+  phaseSeed = 0
+): Modulator[] {
+  const pad = (mod: Modulation) => padSplitMods(splitCount, mod)
+  const phase = (phaseSeed * 0.17) % 1
+  return [
+    mkLfo(LfoShape.Sin, motionPeriod, pad({ z: 0.38 }), {
+      phaseShift: phase,
+    }),
+    mkLfo(LfoShape.Sin, motionPeriod, pad({ depth: 0.32 }), {
+      phaseShift: (phase + 0.25) % 1,
+    }),
+  ]
+}
+
+/** Slow gobo/prism evolution on featured mover looks (when the rig has maps). */
+export function buildMoverWheelMods(
+  splitCount: number,
+  epicness: number,
+  capabilities: SceneGenerationCapabilities | undefined,
+  phaseSeed = 0
+): Modulator[] {
+  if (!capabilities) return []
+  const pad = (mod: Modulation) => padSplitMods(splitCount, mod)
+  const phase = (phaseSeed * 0.19) % 1
+  const mods: Modulator[] = []
+  if (capabilityActive(capabilities, 'gobo') && epicness >= 0.4) {
+    mods.push(
+      mkLfo(LfoShape.Sin, 32, pad({ gobo: 0.28 + epicness * 0.2 }), {
+        phaseShift: phase,
+        sinePeakWidth: 0.55,
+      })
+    )
+  }
+  if (capabilityActive(capabilities, 'prism') && epicness >= 0.62) {
+    mods.push(
+      mkLfo(LfoShape.Sin, 16, pad({ prism: 0.35 }), {
+        phaseShift: (phase + 0.33) % 1,
+        sinePeakWidth: 0.4,
+      })
+    )
+  }
+  return mods
 }
 
 export type MoverChoreoStyle = 'tiltSweep' | 'panCascade'
@@ -576,7 +712,7 @@ function padMoverColumnMods(
   )
 }
 
-/** Sin-only: one-beat tilt dip toward crowd then rise — beams flash on the same beat. */
+/** Sin-only: one-beat tilt dip toward crowd then rise — soft peak, not a flash. */
 export function buildMoverBeatTiltSweepMods(
   epicness: number,
   splitCount: number,
@@ -587,11 +723,15 @@ export function buildMoverBeatTiltSweepMods(
   const tilt = epicness > 0.7 ? 0.32 : 0.26
   return [
     mkLfo(LfoShape.Sin, 1, pad({ yAxis: tilt }), {
-      sinePeakWidth: 0.11,
+      sinePeakWidth: 0.22,
       phaseShift: phase,
     }),
-    mkLfo(LfoShape.Sin, 1, pad({ brightness: 0.72 }), {
-      sinePeakWidth: 0.09,
+    mkLfo(LfoShape.Sin, 1, pad({ brightness: 0.48 }), {
+      sinePeakWidth: 0.2,
+      phaseShift: phase,
+    }),
+    mkLfo(LfoShape.Sin, 1, pad({ depth: 0.28 }), {
+      sinePeakWidth: 0.22,
       phaseShift: phase,
     }),
   ]
@@ -611,15 +751,22 @@ export function buildMoverPanCascadeMods(
     padMoverColumnMods(totalSplitCount, moverColumnStartIndex, columnCount, mod)
   const phase = (phaseSeed * 0.17) % 1
   return [
-    mkLfo(LfoShape.Sin, 32, pad({ xAxis: 0.42 }), {
+    mkLfo(LfoShape.Sin, 32, pad({ xAxis: 0.48 }), {
       phaseShift: (phase + 0.125) % 1,
     }),
-    mkLfo(LfoShape.Sin, 4, pad({ yAxis: 0.28 }), {
-      sinePeakWidth: 0.2,
+    mkLfo(LfoShape.Sin, 8, pad({ yAxis: 0.26 }), {
+      sinePeakWidth: 0.35,
       phaseShift: phase,
     }),
-    mkLfo(LfoShape.Sin, 32, pad({ brightness: 0.76 }), {
-      sinePeakWidth: 0.46,
+    mkLfo(LfoShape.Sin, 32, pad({ z: 0.36 }), {
+      phaseShift: (phase + 0.125) % 1,
+    }),
+    mkLfo(LfoShape.Sin, 8, pad({ depth: 0.28 }), {
+      sinePeakWidth: 0.35,
+      phaseShift: phase,
+    }),
+    mkLfo(LfoShape.Sin, 32, pad({ brightness: 0.52 }), {
+      sinePeakWidth: 0.55,
       phaseShift: phase,
     }),
   ]
@@ -721,10 +868,15 @@ export function buildMoverPatternMods(
   pattern: MoverPattern,
   epicness: number,
   splitCount: number,
-  phaseSeed = 0
+  phaseSeed = 0,
+  capabilities?: SceneGenerationCapabilities
 ): Modulator[] {
   if (pattern === 'beatTiltSweep') {
-    return buildMoverBeatTiltSweepMods(epicness, splitCount, phaseSeed)
+    return [
+      ...buildMoverBeatTiltSweepMods(epicness, splitCount, phaseSeed),
+      ...buildMoverAxisDepthMods(splitCount, 1, phaseSeed),
+      ...buildMoverWheelMods(splitCount, epicness, capabilities, phaseSeed),
+    ]
   }
 
   const t = moverTiming(epicness)
@@ -739,7 +891,7 @@ export function buildMoverPatternMods(
         mkLfo(LfoShape.Sin, doubleLfoPeriod(t.motionPeriod), pad({ xAxis: 0.06 }), {
           phaseShift: (phase + 0.125) % 1,
         }),
-        mkLfo(LfoShape.Ramp, t.motionPeriod, pad({ brightness: 0.52 }), {
+        mkLfo(LfoShape.Ramp, t.motionPeriod, pad({ brightness: 0.38 }), {
           rampCurve: 0.4,
           phaseShift: (phase + 0.04) % 1,
         })
@@ -751,16 +903,17 @@ export function buildMoverPatternMods(
         mkLfo(LfoShape.Sin, halfLfoPeriod(t.motionPeriod), pad({ yAxis: 0.34 }), {
           phaseShift: (phase + 0.25) % 1,
         }),
-        moverBeamGate(splitCount, t.gatePeriod, 0.5, (phase + 0.125) % 1)
+        moverBeamGate(splitCount, t.gatePeriod, 0.36, (phase + 0.125) % 1)
       )
       break
     case 'horizontalArch':
+      // Stage-width arch: wide pan, mild tilt — readable dance-floor sweep.
       mods.push(
-        mkLfo(LfoShape.Sin, t.motionPeriod, pad({ xAxis: 0.5 }), { phaseShift: phase }),
-        mkLfo(LfoShape.Sin, t.motionPeriod, pad({ yAxis: 0.28 }), {
+        mkLfo(LfoShape.Sin, t.motionPeriod, pad({ xAxis: 0.58 }), { phaseShift: phase }),
+        mkLfo(LfoShape.Sin, t.motionPeriod, pad({ yAxis: 0.24 }), {
           phaseShift: (phase + 0.25) % 1,
         }),
-        moverBeamGate(splitCount, t.gatePeriod, 0.46, (phase + 0.125) % 1)
+        moverBeamGate(splitCount, t.gatePeriod, 0.34, (phase + 0.125) % 1)
       )
       break
     case 'verticalWave':
@@ -769,7 +922,7 @@ export function buildMoverPatternMods(
         mkLfo(LfoShape.Sin, doubleLfoPeriod(t.motionPeriod), pad({ xAxis: 0.14 }), {
           phaseShift: (phase + 0.5) % 1,
         }),
-        moverBeamGate(splitCount, t.gatePeriod, 0.44, (phase + 0.375) % 1)
+        moverBeamGate(splitCount, t.gatePeriod, 0.34, (phase + 0.375) % 1)
       )
       break
     case 'wideOrbit':
@@ -778,36 +931,42 @@ export function buildMoverPatternMods(
         mkLfo(LfoShape.Sin, halfLfoPeriod(t.motionPeriod), pad({ yAxis: 0.32 }), {
           phaseShift: (phase + 0.33) % 1,
         }),
-        moverBeamGate(splitCount, t.gatePeriod, 0.48, (phase + 0.2) % 1)
+        moverBeamGate(splitCount, t.gatePeriod, 0.36, (phase + 0.2) % 1)
       )
       break
     case 'crossScan':
       mods.push(
-        mkLfo(LfoShape.Sin, t.motionPeriod, pad({ xAxis: 0.46 }), { phaseShift: phase }),
-        mkLfo(LfoShape.Sin, t.motionPeriod, pad({ yAxis: 0.46 }), {
+        mkLfo(LfoShape.Sin, t.motionPeriod, pad({ xAxis: 0.5 }), { phaseShift: phase }),
+        mkLfo(LfoShape.Sin, t.motionPeriod, pad({ yAxis: 0.4 }), {
           phaseShift: (phase + 0.5) % 1,
         }),
-        moverBeamGate(splitCount, t.gatePeriod, 0.42, (phase + 0.125) % 1)
+        moverBeamGate(splitCount, t.gatePeriod, 0.32, (phase + 0.125) % 1)
       )
       break
     default:
+      // Floor sweep: low tilt bias + wide pan across the dance floor.
       mods.push(
-        mkLfo(LfoShape.Sin, doubleLfoPeriod(t.motionPeriod), pad({ xAxis: 0.18 }), {
+        mkLfo(LfoShape.Sin, t.motionPeriod, pad({ xAxis: 0.52 }), {
           phaseShift: phase,
         }),
-        mkLfo(LfoShape.Sin, t.motionPeriod, pad({ yAxis: 0.22 }), {
+        mkLfo(LfoShape.Sin, doubleLfoPeriod(t.motionPeriod), pad({ yAxis: 0.18 }), {
           phaseShift: (phase + 0.5) % 1,
-        })
+        }),
+        moverBeamGate(splitCount, doubleLfoPeriod(t.motionPeriod), 0.28, phase)
       )
       break
   }
 
+  // Z tracks pan; depth tracks tilt so aerials read in 3D placement.
+  mods.push(...buildMoverAxisDepthMods(splitCount, t.motionPeriod, phaseSeed))
+  mods.push(...buildMoverWheelMods(splitCount, epicness, capabilities, phaseSeed))
+
   if (t.audio) {
     mods.push(
-      mkAudioBand(pad({ brightness: 0.22 }), 'kick', {
-        audioMax: epicness > 0.85 ? 0.48 : 0.38,
-        audioAttack: 0.82,
-        audioDecay: 0.28,
+      mkAudioBand(pad({ brightness: 0.18 }), 'kick', {
+        audioMax: epicness > 0.85 ? 0.4 : 0.32,
+        audioAttack: 0.75,
+        audioDecay: 0.35,
       })
     )
   }

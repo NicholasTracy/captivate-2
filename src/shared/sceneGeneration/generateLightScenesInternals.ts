@@ -21,6 +21,7 @@ import {
   buildMoverPanCascadeMods,
   buildMoverPatternMods,
   buildMoverRowColumnSplits,
+  buildMoverWheelMods,
   defaultRandomizer,
   defaultRowColumnZones,
   directorLfo,
@@ -31,10 +32,13 @@ import {
   mkSplit,
   moverChoreoSplit,
   moverSplit,
+  parkedMoverSplit,
   resolveMoverColumnCount,
   RAND,
   splitModsForCount,
   wigWagFlashMod,
+  withColorOrgan,
+  withColorOrganOnSplits,
   withPeriodSpeedDirector,
   zoneSplit,
   buildChaseZones,
@@ -47,10 +51,13 @@ import {
   type MoverChoreoStyle,
 } from './sceneBuilders'
 import {
+  colorOrganCraft,
   familyForLadderIndex,
   hueShift,
   paletteHue,
+  parkPoseForSceneIndex,
   washParams,
+  type ColorOrganCraftIntent,
   type LookFamily,
 } from './lookCraft'
 import {
@@ -196,8 +203,110 @@ function fullStageSplit(
     washParams(hue, intent, ctx.epicness, patch),
     defaultRandomizer,
     ALL_GROUPS,
-    { modManualAnchors: { brightness: 'bottom', width: 'bottom' } }
+    {
+      modManualAnchors: {
+        brightness: 'bottom',
+        width: 'bottom',
+        z: 'center',
+        depth: 'center',
+      },
+    }
   )
+}
+
+function sceneHasMoverSplit(scene: BuiltScene): boolean {
+  return scene.splitScenes.some((split) => split.groups?.Movers === true)
+}
+
+/**
+ * When movers exist but aren't the featured motion, park them in an intentional
+ * pose (fan / floor / cross / side) instead of leaving heads idle or straight up.
+ */
+function appendParkedMover(scene: BuiltScene, ctx: SceneBuildContext): BuiltScene {
+  if (!capabilityActive(ctx.capabilities, 'movers') || sceneHasMoverSplit(scene)) {
+    return scene
+  }
+  const poseId = parkPoseForSceneIndex(ctx.index)
+  const washHue =
+    typeof scene.splitScenes[0]?.baseParams.hue === 'number'
+      ? scene.splitScenes[0]!.baseParams.hue
+      : 0.55
+  const parked = parkedMoverSplit(ctx.epicness, poseId, {
+    hue: washHue,
+    capabilities: ctx.capabilities,
+  })
+  return {
+    ...scene,
+    modulators: scene.modulators.map((modulator) => ({
+      ...modulator,
+      splitModulations: [...modulator.splitModulations, {}],
+    })),
+    splitScenes: [...scene.splitScenes, parked],
+  }
+}
+
+function organIntentForLook(id: ProfessionalLookId): ColorOrganCraftIntent | null {
+  switch (id) {
+    case 'cool_wash':
+    case 'warm_wash':
+    case 'soft_dim':
+    case 'ballad_wash':
+    case 'ambient_glow':
+    case 'beat_pulse':
+    case 'offbeat_pulse':
+    case 'half_time':
+      return 'wash'
+    case 'color_drift':
+    case 'position_drift':
+    case 'travel_bar_x':
+    case 'travel_bar_y':
+    case 'pos_sweep':
+    case 'expand_iris':
+      return 'drift'
+    case 'kick_accent':
+    case 'snare_accent':
+    case 'hat_shimmer':
+    case 'vocal_wash':
+    case 'bass_drop':
+      return 'audio'
+    case 'energy_swell':
+    case 'build_ramp':
+      return 'energy'
+    case 'call_response':
+    case 'wigwag':
+    case 'zone_wash':
+    case 'dual_pulse':
+      return 'spatial'
+    case 'peak_drive':
+    case 'open_peak':
+      return 'peak'
+    case 'strobe_gate':
+      return null
+  }
+}
+
+function applyOrganToScene(
+  scene: BuiltScene,
+  family: LookFamily,
+  intent: ColorOrganCraftIntent
+): BuiltScene {
+  const craft = colorOrganCraft(family, intent)
+  return {
+    ...scene,
+    splitScenes: withColorOrganOnSplits(scene.splitScenes, craft),
+  }
+}
+
+/** Soft beat swell — readable pulse without hard flash. */
+function softBeatPulse(
+  splitMods: Array<Record<string, number | undefined>>,
+  period = 1,
+  extra: { phaseShift?: number; sinePeakWidth?: number } = {}
+) {
+  return mkLfo(LfoShape.Sin, period, splitMods, {
+    phaseShift: extra.phaseShift ?? 0,
+    sinePeakWidth: extra.sinePeakWidth ?? 0.28,
+  })
 }
 
 /** Two zones sharing one color family — partner hue is analogous, not random. */
@@ -281,25 +390,33 @@ function buildWigWagScene(ctx: SceneBuildContext): BuiltScene {
       : 'Wig-Wag Halves',
     epicness: ctx.epicness,
     modulators: [
-      wigWagFlashMod(splitCount, 0.88, {
-        period,
+      wigWagFlashMod(splitCount, 0.58, {
+        period: Math.max(period, 4),
         parity: 0,
-        sinePeakWidth: peakWidth,
+        sinePeakWidth: Math.max(peakWidth, 0.22),
       }),
-      wigWagFlashMod(splitCount, 0.88, {
-        period,
+      wigWagFlashMod(splitCount, 0.58, {
+        period: Math.max(period, 4),
         parity: 1,
         phaseShift: 0.5,
-        sinePeakWidth: peakWidth,
+        sinePeakWidth: Math.max(peakWidth, 0.22),
       }),
+      mkLfo(
+        LfoShape.Sin,
+        pickLfoPeriod(ctx.rng, 16),
+        splitModsForCount(splitCount, (index) =>
+          index % 2 === 0 ? { hue: 0.06 } : { hue: 0.06 }
+        ),
+        { phaseShift: 0.15 }
+      ),
     ],
     splitScenes: zones.map((zone, index) =>
       zoneSplit(
         zone,
         hueShift(hue, (index % 2) * 0.08),
         {
-          brightness: 0.08,
-          saturation: 0.78,
+          brightness: 0.14,
+          saturation: 0.72,
         },
         zone.groupName
       )
@@ -377,10 +494,13 @@ function recipeSoftColorDrift(ctx: SceneBuildContext): BuiltScene {
     epicness: ctx.epicness,
     modulators: withPeriodSpeedDirector(
       [
-        mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 16), [{ brightness: 0.2 }]),
+        mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 16), [{ brightness: 0.16 }]),
         // Family-local hue travel; center anchor keeps wash readable.
-        mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 32), [{ hue: 0.12 }], {
+        mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 32), [{ hue: 0.1 }], {
           phaseShift: 0.15,
+        }),
+        mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 32), [{ saturation: 0.14 }], {
+          phaseShift: 0.35,
         }),
       ],
       { targets: [0, 1], bars: 16, depth: 'subtle', rng: ctx.rng }
@@ -395,6 +515,7 @@ function recipeSoftColorDrift(ctx: SceneBuildContext): BuiltScene {
             brightness: 'bottom',
             width: 'bottom',
             hue: 'center',
+            saturation: 'center',
           },
         }
       ),
@@ -454,7 +575,10 @@ function recipeSoftPositionDrift(ctx: SceneBuildContext): BuiltScene {
         mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 16), [{ y: 0.32 }], {
           phaseShift: 0.25,
         }),
-        mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 16), [{ brightness: 0.16 }]),
+        mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 16), [
+          { z: 0.28, depth: 0.22 },
+        ], { phaseShift: 0.1 }),
+        mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 16), [{ brightness: 0.14 }]),
       ],
       { targets: [0, 1], bars: 16, depth: 'subtle', rng: ctx.rng }
     ),
@@ -471,6 +595,8 @@ function recipeSoftPositionDrift(ctx: SceneBuildContext): BuiltScene {
           modManualAnchors: {
             x: 'center',
             y: 'center',
+            z: 'center',
+            depth: 'center',
             brightness: 'bottom',
           },
         }
@@ -485,8 +611,8 @@ function recipeBeatPulse(ctx: SceneBuildContext): BuiltScene {
     name: 'On-Beat Pulse',
     epicness: ctx.epicness,
     modulators: [
-      beatSquare([{ brightness: 0.72, width: 0.35 }], 1, {
-        squareDuty: 0.18,
+      softBeatPulse([{ brightness: 0.48, width: 0.22, saturation: 0.12 }], 1, {
+        sinePeakWidth: 0.26,
       }),
     ],
     splitScenes: [fullStageSplit(ctx, hue, 'groove')],
@@ -499,9 +625,9 @@ function recipeOffbeatPulse(ctx: SceneBuildContext): BuiltScene {
     name: 'Offbeat Pulse',
     epicness: ctx.epicness,
     modulators: [
-      beatSquare([{ brightness: 0.68, width: 0.32 }], 1, {
+      softBeatPulse([{ brightness: 0.44, width: 0.2, saturation: 0.1 }], 1, {
         phaseShift: 0.5,
-        squareDuty: 0.2,
+        sinePeakWidth: 0.28,
       }),
     ],
     splitScenes: [fullStageSplit(ctx, hue, 'groove')],
@@ -514,8 +640,8 @@ function recipeHalfTimeGate(ctx: SceneBuildContext): BuiltScene {
     name: 'Half-Time Gate',
     epicness: ctx.epicness,
     modulators: [
-      beatSquare([{ brightness: 0.82, width: 0.3 }], 2, {
-        squareDuty: 0.16,
+      softBeatPulse([{ brightness: 0.55, width: 0.22, hue: 0.04 }], 2, {
+        sinePeakWidth: 0.3,
       }),
     ],
     splitScenes: [fullStageSplit(ctx, hue, 'groove', { saturation: 0.8 })],
@@ -537,14 +663,22 @@ function recipeAudioBand(
   const hue = paletteHue(ctx.rng, familyByBand[band])
   const amount =
     band === 'kick' || band === 'bass'
-      ? 0.55 + ctx.epicness * 0.2
-      : 0.4 + ctx.epicness * 0.15
+      ? 0.42 + ctx.epicness * 0.16
+      : 0.32 + ctx.epicness * 0.12
+  const colorCompanion =
+    band === 'hat'
+      ? { saturation: 0.22 }
+      : band === 'vocal'
+        ? { hue: 0.05, saturation: 0.18 }
+        : { saturation: 0.14 }
   return {
     name: AUDIO_BAND_NAMES[band],
     epicness: ctx.epicness,
     modulators: [
-      mkAudioBand([{ brightness: amount }], band, {
-        audioMax: 0.42 + ctx.epicness * 0.15,
+      mkAudioBand([{ brightness: amount, ...colorCompanion }], band, {
+        audioMax: 0.38 + ctx.epicness * 0.12,
+        audioAttack: band === 'kick' || band === 'bass' ? 0.7 : 0.62,
+        audioDecay: 0.42,
       }),
     ],
     splitScenes: [
@@ -560,12 +694,16 @@ function recipeDualPulse(ctx: SceneBuildContext): BuiltScene {
     name: 'Dual Side Pulse',
     epicness: ctx.epicness,
     modulators: [
-      beatSquare(
-        splits.map((_, index) =>
-          index === 0 ? { brightness: 0.78 } : { brightness: 0.78 }
-        ),
+      softBeatPulse(
+        splits.map(() => ({ brightness: 0.5, saturation: 0.1 })),
         1,
-        { squareDuty: 0.18 }
+        { sinePeakWidth: 0.3 }
+      ),
+      mkLfo(
+        LfoShape.Sin,
+        pickLfoPeriod(ctx.rng, 16),
+        splits.map((_, index) => (index === 0 ? { hue: 0.06 } : { hue: 0.06 })),
+        { phaseShift: 0.2 }
       ),
       directorLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 16), [
         [0, 'phaseShift', 0.35],
@@ -678,25 +816,34 @@ function recipeSpectrumZones(ctx: SceneBuildContext): BuiltScene {
 
 function recipePeakDrive(ctx: SceneBuildContext): BuiltScene {
   const hue = paletteHue(ctx.rng, 'red')
-  // Peak = hard beat + kick — never randomize/spark soup, never accidental strobe.
+  // Peak = controlled swell + kick — never randomize/spark soup, never accidental strobe.
   return {
     name: 'Peak Drive',
     epicness: ctx.epicness,
     modulators: [
-      beatSquare([{ brightness: 0.92, width: 0.4 }], 1, {
-        squareDuty: 0.14,
+      softBeatPulse([{ brightness: 0.62, width: 0.28, saturation: 0.18 }], 1, {
+        sinePeakWidth: 0.24,
       }),
-      mkAudioBand([{ brightness: 0.4 }], 'kick', { audioAttack: 0.88 }),
+      mkAudioBand([{ brightness: 0.32, hue: 0.04 }], 'kick', {
+        audioAttack: 0.78,
+        audioDecay: 0.4,
+      }),
     ],
     splitScenes: [
       mkSplit(
         washParams(hue, 'peak', ctx.epicness, {
           width: 0.58,
-          brightness: 0.14,
+          brightness: 0.18,
         }),
         RAND.light,
         ALL_GROUPS,
-        { modManualAnchors: { brightness: 'bottom', width: 'bottom' } }
+        {
+          modManualAnchors: {
+            brightness: 'bottom',
+            width: 'bottom',
+            hue: 'center',
+          },
+        }
       ),
     ],
   }
@@ -708,13 +855,14 @@ function recipeOpenPeak(ctx: SceneBuildContext): BuiltScene {
     name: 'Open Peak',
     epicness: ctx.epicness,
     modulators: [
-      beatSquare([{ brightness: 1, saturation: 0.25 }], 1, {
-        squareDuty: 0.22,
+      softBeatPulse([{ brightness: 0.7, saturation: 0.22 }], 1, {
+        sinePeakWidth: 0.32,
       }),
-      mkEnergyLfo([{ brightness: 0.35 }], 'hot', { audioMax: 0.7 }),
+      mkEnergyLfo([{ brightness: 0.3, hue: 0.06 }], 'hot', { audioMax: 0.62 }),
+      mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 16), [{ depth: 0.35, z: 0.2 }]),
     ],
     splitScenes: [
-      fullStageSplit(ctx, hue, 'peak', { width: 0.9, brightness: 0.22 }),
+      fullStageSplit(ctx, hue, 'peak', { width: 0.9, brightness: 0.26 }),
     ],
   }
 }
@@ -731,36 +879,64 @@ function recipeMoverShowcase(
         : mode === 'tandem'
           ? 'horizontalArch'
           : 'slowDrift'
-  const hue = paletteHue(ctx.rng, mode === 'peak' ? 'red' : 'cool')
+  const family: LookFamily = mode === 'peak' ? 'red' : 'cool'
+  const hue = paletteHue(ctx.rng, family)
   const moverPatch =
     mode === 'tandem'
-      ? { moverMode: 1, moverSpread: 0.42 }
+      ? { hue, moverMode: 1, moverSpread: 0.42, yAxis: 0.28 }
       : mode === 'mirror'
-        ? { moverMode: 2, moverMirrorX: 1, moverMirrorY: 1 }
+        ? {
+            hue,
+            moverMode: 2,
+            moverMirrorX: 1,
+            moverMirrorY: 0,
+            yAxis: 0.34,
+          }
         : mode === 'peak'
           ? {
+              hue,
               moverMode: 1,
               moverSpread: 0.5,
               brightness: 0.28,
               saturation: 0.8,
+              yAxis: 0.3,
             }
-          : { hue, saturation: 0.55 }
+          : {
+              // Floor sweep: park low toward dance floor, then sweep pan.
+              hue,
+              saturation: 0.55,
+              yAxis: 0.16,
+              z: 0.12,
+              depth: 0.55,
+            }
 
   const mods = [
-    ...buildMoverPatternMods(pattern, ctx.epicness, 2, ctx.rng.next()),
+    ...buildMoverPatternMods(
+      pattern,
+      ctx.epicness,
+      2,
+      ctx.rng.next(),
+      ctx.capabilities
+    ),
   ]
   if (mode === 'tandem') {
-    mods.push(mkAudioBand([{ brightness: 0.2 }], 'snare', { audioMax: 0.32 }))
+    mods.push(
+      mkAudioBand([{ brightness: 0.14 }, { brightness: 0.18, saturation: 0.12 }], 'snare', {
+        audioMax: 0.28,
+      })
+    )
   }
   if (mode === 'mirror') {
     mods.push(
-      beatSquare([{ brightness: 0.22 }, { brightness: 0.18 }], 2, {
-        squareDuty: 0.16,
+      softBeatPulse([{ brightness: 0.16 }, { brightness: 0.2 }], 2, {
+        sinePeakWidth: 0.3,
       })
     )
   }
   if (mode === 'peak') {
-    mods.push(mkEnergyLfo([{ brightness: 0.28 }, { brightness: 0.22 }], 'hot'))
+    mods.push(
+      mkEnergyLfo([{ brightness: 0.2 }, { brightness: 0.24, hue: 0.05 }], 'hot')
+    )
   }
 
   const moverNames = {
@@ -770,12 +946,17 @@ function recipeMoverShowcase(
     peak: 'Mover Peak Drive',
   } as const
 
+  const wash = withColorOrgan(
+    fullStageSplit(ctx, hue, 'wash', { brightness: 0.28, width: 0.8 }),
+    colorOrganCraft(family, mode === 'peak' ? 'peak' : 'energy')
+  )
+
   return {
     name: moverNames[mode],
     epicness: ctx.epicness,
     modulators: mods,
     splitScenes: [
-      fullStageSplit(ctx, hue, 'wash', { brightness: 0.28, width: 0.8 }),
+      wash,
       moverSplit(ctx.epicness, moverPatch, {
         capabilities: ctx.capabilities,
       }),
@@ -789,18 +970,27 @@ function recipeMoverChoreoShowcase(
 ): BuiltScene {
   const hue = paletteHue(ctx.rng, 'cool')
   if (style === 'tiltSweep') {
+    const phaseSeed = ctx.rng.next()
     return {
       name: 'Mover Beat Tilt Sweep',
       epicness: ctx.epicness,
       modulators: [
-        ...buildMoverBeatTiltSweepMods(ctx.epicness, 2, ctx.rng.next()),
-        mkAudioBand([{ brightness: 0.16 }, {}], 'kick', { audioMax: 0.3 }),
+        ...buildMoverBeatTiltSweepMods(ctx.epicness, 2, phaseSeed),
+        ...buildMoverWheelMods(2, ctx.epicness, ctx.capabilities, phaseSeed),
+        mkAudioBand([{ brightness: 0.12 }, { brightness: 0.14 }], 'kick', {
+          audioMax: 0.26,
+        }),
       ],
       splitScenes: [
-        fullStageSplit(ctx, hue, 'wash', { brightness: 0.26, width: 0.75 }),
-        moverChoreoSplit(ctx.epicness, { hue }, {
-          capabilities: ctx.capabilities,
-        }),
+        withColorOrgan(
+          fullStageSplit(ctx, hue, 'wash', { brightness: 0.26, width: 0.75 }),
+          colorOrganCraft('cool', 'audio')
+        ),
+        moverChoreoSplit(
+          ctx.epicness,
+          { hue, yAxis: 0.28, z: 0.18, depth: 0.6 },
+          { capabilities: ctx.capabilities }
+        ),
       ],
     }
   }
@@ -817,6 +1007,7 @@ function recipeMoverChoreoShowcase(
       : defaultRowColumnZones(columnCount)
   const columnStartIndex = 1
   const totalSplits = 1 + columnCount
+  const phaseSeed = ctx.rng.next()
 
   return {
     name: 'Mover Pan Cascade',
@@ -826,15 +1017,32 @@ function recipeMoverChoreoShowcase(
         totalSplits,
         columnStartIndex,
         columnCount,
-        ctx.rng.next()
+        phaseSeed
       ),
+      ...buildMoverWheelMods(
+        totalSplits,
+        ctx.epicness,
+        ctx.capabilities,
+        phaseSeed
+      ).map((mod) => ({
+        ...mod,
+        // Wheel mods from padSplitMods target last split only; expand empty pads.
+        splitModulations: splitModsForCount(totalSplits, (index) =>
+          index >= columnStartIndex
+            ? mod.splitModulations[mod.splitModulations.length - 1] ?? {}
+            : {}
+        ),
+      })),
     ],
     splitScenes: [
-      fullStageSplit(ctx, hue, 'wash', {
-        brightness: 0.3,
-        saturation: 0.65,
-        width: 0.72,
-      }),
+      withColorOrgan(
+        fullStageSplit(ctx, hue, 'wash', {
+          brightness: 0.3,
+          saturation: 0.65,
+          width: 0.72,
+        }),
+        colorOrganCraft('cool', 'energy')
+      ),
       ...buildMoverRowColumnSplits(ctx.epicness, columns, {
         returnStaggerBeats: 16,
         capabilities: ctx.capabilities,
@@ -885,21 +1093,34 @@ function recipeColorChase(
   // One solid color for the chase — strips differ in time, not hue soup.
   const baseHue = ctxHue(ctx, axis === 'columns' ? 'cyan' : 'magenta')
 
+  const family: LookFamily = axis === 'columns' ? 'cyan' : 'magenta'
+  const organ = colorOrganCraft(family, 'spatial')
   return {
     name: withFamilyLabel(label, familyLabel),
     epicness: ctx.epicness,
-    modulators: [chaseBrightnessMod(n, period, 0.92)],
+    modulators: [
+      chaseBrightnessMod(n, period, 0.72),
+      mkLfo(
+        LfoShape.Sin,
+        pickLfoPeriod(ctx.rng, 16),
+        splitModsForCount(n, () => ({ saturation: 0.12, hue: 0.04 })),
+        { phaseShift: 0.2 }
+      ),
+    ],
     splitScenes: withStaggeredPhase(
       zones.map((zone) =>
-        chaseZoneSplit(
-          zone,
-          baseHue,
-          {
-            saturation: 0.88,
-            width: zone.width,
-            height: zone.height,
-          },
-          zone.groupName
+        withColorOrgan(
+          chaseZoneSplit(
+            zone,
+            baseHue,
+            {
+              saturation: 0.82,
+              width: zone.width,
+              height: zone.height,
+            },
+            zone.groupName
+          ),
+          organ
         )
       ),
       { beatsPerStep, direction }
@@ -919,23 +1140,35 @@ function recipeBlankingChase(
   const beatsPerStep = 1
   const period = chasePeriodBeats(n, beatsPerStep)
   const baseHue = ctxHue(ctx, 'cool')
+  const organ = colorOrganCraft('cool', 'spatial')
 
   return {
     name: withFamilyLabel(label, familyLabel),
     epicness: ctx.epicness,
-    modulators: [chaseBrightnessMod(n, period, 0.95)],
+    modulators: [
+      chaseBrightnessMod(n, period, 0.78),
+      mkLfo(
+        LfoShape.Sin,
+        pickLfoPeriod(ctx.rng, 16),
+        splitModsForCount(n, () => ({ hue: 0.05 })),
+        { phaseShift: 0.25 }
+      ),
+    ],
     splitScenes: withStaggeredPhase(
       zones.map((zone) =>
-        chaseZoneSplit(
-          zone,
-          baseHue,
-          {
-            saturation: 0.65,
-            brightness: 0,
-            width: zone.width,
-            height: zone.height,
-          },
-          zone.groupName
+        withColorOrgan(
+          chaseZoneSplit(
+            zone,
+            baseHue,
+            {
+              saturation: 0.65,
+              brightness: 0,
+              width: zone.width,
+              height: zone.height,
+            },
+            zone.groupName
+          ),
+          organ
         )
       ),
       { beatsPerStep, direction }
@@ -954,22 +1187,36 @@ function recipeOpposingSplitChase(
   const period = chasePeriodBeats(Math.ceil(n / 2), beatsPerStep)
   const leftHue = paletteHue(ctx.rng, 'cool')
   const rightHue = hueShift(leftHue, 0.12)
+  const organ = colorOrganCraft('cool', 'spatial')
 
   return {
     name: withFamilyLabel(label, familyLabel),
     epicness: ctx.epicness,
-    modulators: [chaseBrightnessMod(n, period, 0.9)],
+    modulators: [
+      chaseBrightnessMod(n, period, 0.72),
+      mkLfo(
+        LfoShape.Sin,
+        pickLfoPeriod(ctx.rng, 16),
+        splitModsForCount(n, (index) =>
+          index < n / 2 ? { hue: 0.04 } : { hue: 0.04 }
+        ),
+        { phaseShift: 0.2 }
+      ),
+    ],
     splitScenes: withOpposingHalvesPhase(
       zones.map((zone, index) =>
-        chaseZoneSplit(
-          zone,
-          index < n / 2 ? leftHue : rightHue,
-          {
-            saturation: 0.85,
-            width: zone.width,
-            height: zone.height,
-          },
-          zone.groupName
+        withColorOrgan(
+          chaseZoneSplit(
+            zone,
+            index < n / 2 ? leftHue : rightHue,
+            {
+              saturation: 0.8,
+              width: zone.width,
+              height: zone.height,
+            },
+            zone.groupName
+          ),
+          organ
         )
       ),
       beatsPerStep
@@ -984,9 +1231,15 @@ function recipeTravelingBar(
   label: string
 ): BuiltScene {
   const period = pickLfoPeriod(ctx.rng, 16)
-  const hue = paletteHue(ctx.rng, axis === 'x' ? 'cyan' : 'amber')
+  const family: LookFamily = axis === 'x' ? 'cyan' : 'amber'
+  const hue = paletteHue(ctx.rng, family)
   const barWidth = axis === 'x' ? 0.2 : 0.88
   const barHeight = axis === 'x' ? 0.92 : 0.2
+  // Z tracks horizontal travel; depth tracks vertical — matches aerial feel.
+  const primaryDepth =
+    axis === 'x' ? ({ z: 0.42 } as const) : ({ depth: 0.45 } as const)
+  const secondaryDepth =
+    axis === 'x' ? ({ depth: 0.18 } as const) : ({ z: 0.16 } as const)
 
   return {
     name: label,
@@ -994,7 +1247,10 @@ function recipeTravelingBar(
     modulators: withPeriodSpeedDirector(
       [
         mkLfo(LfoShape.Ramp, period, [{ [axis]: 0.98 }], { rampCurve: 0.4 }),
-        mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 16), [{ brightness: 0.12 }]),
+        mkLfo(LfoShape.Sin, period, [primaryDepth], { phaseShift: 0 }),
+        mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 16), [
+          { brightness: 0.12, ...secondaryDepth },
+        ]),
       ],
       {
         targets: [0],
@@ -1005,24 +1261,29 @@ function recipeTravelingBar(
       }
     ),
     splitScenes: [
-      mkSplit(
-        washParams(hue, 'accent', ctx.epicness, {
-          x: 0.5,
-          y: 0.5,
-          width: barWidth,
-          height: barHeight,
-          brightness: 0.52 + ctx.epicness * 0.1,
-          saturation: 0.9,
-          positionFeather: 0.03,
-        }),
-        RAND.light,
-        ALL_GROUPS,
-        {
-          modManualAnchors: {
-            brightness: 'bottom',
-            [axis]: 'center',
-          },
-        }
+      withColorOrgan(
+        mkSplit(
+          washParams(hue, 'accent', ctx.epicness, {
+            x: 0.5,
+            y: 0.5,
+            width: barWidth,
+            height: barHeight,
+            brightness: 0.52 + ctx.epicness * 0.1,
+            saturation: 0.9,
+            positionFeather: 0.03,
+          }),
+          RAND.light,
+          ALL_GROUPS,
+          {
+            modManualAnchors: {
+              brightness: 'bottom',
+              [axis]: 'center',
+              z: 'center',
+              depth: 'center',
+            },
+          }
+        ),
+        colorOrganCraft(family, 'drift')
       ),
     ],
   }
@@ -1037,29 +1298,39 @@ function recipePositionSweep(ctx: SceneBuildContext): BuiltScene {
     modulators: withPeriodSpeedDirector(
       [
         mkLfo(LfoShape.Sin, period, [{ x: 0.92 }], { phaseShift: 0 }),
-        mkLfo(LfoShape.Sin, period, [{ width: 0.35 }], { phaseShift: 0.25 }),
+        mkLfo(LfoShape.Sin, period, [{ width: 0.35, z: 0.38 }], {
+          phaseShift: 0.25,
+        }),
+        mkLfo(LfoShape.Sin, period, [{ depth: 0.28, saturation: 0.12 }], {
+          phaseShift: 0.5,
+        }),
       ],
       { targets: [0, 1], bars: 16, depth: 'subtle', rng: ctx.rng }
     ),
     splitScenes: [
-      mkSplit(
-        washParams(hue, 'accent', ctx.epicness, {
-          x: 0.5,
-          y: 0.5,
-          width: 0.32,
-          height: 0.88,
-          brightness: 0.48,
-          positionFeather: 0.05,
-        }),
-        RAND.light,
-        ALL_GROUPS,
-        {
-          modManualAnchors: {
-            x: 'center',
-            width: 'center',
-            brightness: 'bottom',
-          },
-        }
+      withColorOrgan(
+        mkSplit(
+          washParams(hue, 'accent', ctx.epicness, {
+            x: 0.5,
+            y: 0.5,
+            width: 0.32,
+            height: 0.88,
+            brightness: 0.48,
+            positionFeather: 0.05,
+          }),
+          RAND.light,
+          ALL_GROUPS,
+          {
+            modManualAnchors: {
+              x: 'center',
+              width: 'center',
+              brightness: 'bottom',
+              z: 'center',
+              depth: 'center',
+            },
+          }
+        ),
+        colorOrganCraft('lime', 'drift')
       ),
     ],
   }
@@ -1076,29 +1347,39 @@ function recipeExpandingIris(ctx: SceneBuildContext): BuiltScene {
         mkLfo(LfoShape.Sin, period, [{ width: 0.7, height: 0.7 }], {
           phaseShift: 0,
         }),
-        mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 16), [{ brightness: 0.22 }]),
+        mkLfo(LfoShape.Sin, period, [{ depth: 0.4, z: 0.15 }], {
+          phaseShift: 0.15,
+        }),
+        mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 16), [
+          { brightness: 0.2, saturation: 0.12 },
+        ]),
       ],
       { targets: [0], bars: 16, depth: 'subtle', rng: ctx.rng }
     ),
     splitScenes: [
-      mkSplit(
-        washParams(hue, 'accent', ctx.epicness, {
-          x: 0.5,
-          y: 0.5,
-          width: 0.2,
-          height: 0.2,
-          brightness: 0.42,
-          positionFeather: 0.07,
-        }),
-        RAND.light,
-        ALL_GROUPS,
-        {
-          modManualAnchors: {
-            width: 'bottom',
-            height: 'bottom',
-            brightness: 'bottom',
-          },
-        }
+      withColorOrgan(
+        mkSplit(
+          washParams(hue, 'accent', ctx.epicness, {
+            x: 0.5,
+            y: 0.5,
+            width: 0.2,
+            height: 0.2,
+            brightness: 0.42,
+            positionFeather: 0.07,
+          }),
+          RAND.light,
+          ALL_GROUPS,
+          {
+            modManualAnchors: {
+              width: 'bottom',
+              height: 'bottom',
+              brightness: 'bottom',
+              depth: 'center',
+              z: 'center',
+            },
+          }
+        ),
+        colorOrganCraft('warm', 'drift')
       ),
     ],
   }
@@ -1108,17 +1389,17 @@ function recipeCallResponse(ctx: SceneBuildContext): BuiltScene {
   const hue = ctxHue(ctx)
   const splits = dualZoneSplits(ctx, hue)
   const splitMods = splits.map((_, index) =>
-    index === 0 ? { brightness: 0.82 } : {}
+    index === 0 ? { brightness: 0.55, saturation: 0.1 } : {}
   )
   const splitModsB = splits.map((_, index) =>
-    index === 1 ? { brightness: 0.82 } : {}
+    index === 1 ? { brightness: 0.55, hue: 0.05 } : {}
   )
   return {
     name: 'Call & Response',
     epicness: ctx.epicness,
     modulators: [
-      beatSquare(splitMods, 1, { squareDuty: 0.2 }),
-      beatSquare(splitModsB, 1, { phaseShift: 0.5, squareDuty: 0.2 }),
+      softBeatPulse(splitMods, 1, { sinePeakWidth: 0.3 }),
+      softBeatPulse(splitModsB, 1, { phaseShift: 0.5, sinePeakWidth: 0.3 }),
     ],
     splitScenes: splits,
   }
@@ -1131,7 +1412,8 @@ function recipeStrobeColorGate(ctx: SceneBuildContext): BuiltScene {
     name: 'Strobe Gate',
     epicness: ctx.epicness,
     modulators: [
-      beatSquare([{ brightness: 1 }], 1, { squareDuty: 0.1 }),
+      // Intentional strobe look — keep a hard gate here only.
+      beatSquare([{ brightness: 0.85 }], 1, { squareDuty: 0.12 }),
     ],
     splitScenes: [
       mkSplit(
@@ -1326,7 +1608,15 @@ export function buildCoreScenes(
       capabilities,
     }
     const recipe = realizeProfessionalLook(look, capabilities)
-    const built = recipe(ctx)
+    let built = recipe(ctx)
+    // Park movers on wash/zone looks so heads aren't forgotten (or straight up).
+    built = appendParkedMover(built, ctx)
+    const family = familyForLadderIndex(index)
+    const organIntent = organIntentForLook(look.id)
+    if (organIntent !== null) {
+      // Organ after park so parked mover washes share the family gradient.
+      built = applyOrganToScene(built, family, organIntent)
+    }
     // Catalog name is the cue title; recipe may refine spatial labels.
     const title =
       built.name.trim().length > 0 && built.name !== look.name
@@ -1401,7 +1691,7 @@ export function buildChaseScenes(
       index: EPICNESS_LADDER.length + MOVER_SHOWCASES.length + index,
       capabilities,
     }
-    const built = buildChaseShowcase(ctx, showcase)
+    const built = appendParkedMover(buildChaseShowcase(ctx, showcase), ctx)
     return {
       ...built,
       name: finalizeSceneName(usedNames, rng, built.name),
