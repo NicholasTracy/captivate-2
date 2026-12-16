@@ -142,6 +142,9 @@ function getOptions(
   splitSupportsGobo: boolean,
   splitSupportsFocus: boolean,
   splitSupportsPrism: boolean,
+  splitSupportsRangeRotate: boolean,
+  splitSupportsRangeShake: boolean,
+  splitSupportsRangeMove: boolean,
   splitSupportsColorWheel: boolean,
   colorWheelOnly: boolean,
   splitSupportsAtmosphere: boolean,
@@ -277,7 +280,10 @@ function getOptions(
       (!moverOnlyParamSet.has(option) || splitSupportsMovers) &&
       (option !== 'gobo' || splitSupportsGobo) &&
       (option !== 'focus' || splitSupportsFocus) &&
-      (option !== 'prism' || splitSupportsPrism)
+      (option !== 'prism' || splitSupportsPrism) &&
+      (option !== 'rangeRotate' || splitSupportsRangeRotate) &&
+      (option !== 'rangeShake' || splitSupportsRangeShake) &&
+      (option !== 'rangeMove' || splitSupportsRangeMove)
   )
 
   const dynamicParamOptions = allParamKeys.filter(
@@ -295,6 +301,9 @@ function getOptions(
       (option !== 'gobo' || splitSupportsGobo) &&
       (option !== 'focus' || splitSupportsFocus) &&
       (option !== 'prism' || splitSupportsPrism) &&
+      (option !== 'rangeRotate' || splitSupportsRangeRotate) &&
+      (option !== 'rangeShake' || splitSupportsRangeShake) &&
+      (option !== 'rangeMove' || splitSupportsRangeMove) &&
       (option !== 'colorWheel' || splitSupportsColorWheel)
   )
 
@@ -357,6 +366,9 @@ export default function ParamAddButton({ splitIndex }: Props) {
     let supportsGobo = false
     let supportsFocus = false
     let supportsPrism = false
+    let supportsRangeRotate = false
+    let supportsRangeShake = false
+    let supportsRangeMove = false
     let supportsAtmosphere = false
     let supportsDmxColorChannels = false
     let supportsLedColorChannels = false
@@ -398,6 +410,15 @@ export default function ParamAddButton({ splitIndex }: Props) {
       if (leafChannels.some((channel) => channel.type === 'prismMap')) {
         supportsPrism = true
       }
+      if (leafChannels.some((channel) => channel.type === 'rangeRotate')) {
+        supportsRangeRotate = true
+      }
+      if (leafChannels.some((channel) => channel.type === 'rangeShake')) {
+        supportsRangeShake = true
+      }
+      if (leafChannels.some((channel) => channel.type === 'rangeMove')) {
+        supportsRangeMove = true
+      }
       if (
         leafChannels.some((channel) => {
           return (
@@ -419,6 +440,9 @@ export default function ParamAddButton({ splitIndex }: Props) {
         supportsGobo &&
         supportsFocus &&
         supportsPrism &&
+        supportsRangeRotate &&
+        supportsRangeShake &&
+        supportsRangeMove &&
         supportsAtmosphere &&
         supportsDmxColorChannels
       ) {
@@ -438,6 +462,9 @@ export default function ParamAddButton({ splitIndex }: Props) {
       supportsGobo,
       supportsFocus,
       supportsPrism,
+      supportsRangeRotate,
+      supportsRangeShake,
+      supportsRangeMove,
       supportsAtmosphere,
       supportsColorChannels: supportsDmxColorChannels || supportsLedColorChannels,
     }
@@ -469,6 +496,9 @@ export default function ParamAddButton({ splitIndex }: Props) {
     splitCapabilities.supportsGobo,
     splitCapabilities.supportsFocus,
     splitCapabilities.supportsPrism,
+    splitCapabilities.supportsRangeRotate,
+    splitCapabilities.supportsRangeShake,
+    splitCapabilities.supportsRangeMove,
     splitSupportsColorWheelUi,
     colorWheelOnly,
     splitCapabilities.supportsAtmosphere,
@@ -538,7 +568,14 @@ export default function ParamAddButton({ splitIndex }: Props) {
                     }
                   } else {
                     const initialParamDefaults = initialParams as Params
-                    newParams[option] = initialParamDefaults[option] ?? 0
+                    const bipolarMotionDefault =
+                      option === 'rangeRotate' || option === 'rangeMove'
+                        ? 0.5
+                        : undefined
+                    newParams[option] =
+                      initialParamDefaults[option] ??
+                      bipolarMotionDefault ??
+                      0
                   }
                   dispatch(
                     setBaseParams({

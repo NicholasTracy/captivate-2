@@ -1209,6 +1209,52 @@ export function fixDmxState(dmx: DmxState) {
         0,
         Math.min(channel.defaultIndex, channel.prisms.length - 1)
       )
+    } else if (
+      channel.type === 'rangeRotate' ||
+      channel.type === 'rangeShake' ||
+      channel.type === 'rangeMove'
+    ) {
+      if (!Number.isFinite(channel.min)) {
+        channel.min = DMX_MIN_VALUE
+      }
+      if (!Number.isFinite(channel.max)) {
+        channel.max = DMX_MAX_VALUE
+      }
+      if (channel.stop !== null && channel.stop !== undefined) {
+        if (!Number.isFinite(channel.stop)) {
+          channel.stop = Math.round((channel.min + channel.max) / 2)
+        }
+      } else {
+        channel.stop = null
+      }
+      if (!Number.isFinite(channel.default)) {
+        channel.default =
+          channel.stop === null ? channel.min : (channel.stop as number)
+      }
+    } else if (channel.type === 'split') {
+      for (const range of channel.ranges) {
+        if (!Number.isFinite(range.min)) range.min = DMX_MIN_VALUE
+        if (!Number.isFinite(range.max)) range.max = DMX_MAX_VALUE
+        const leaf = range.channel
+        if (
+          leaf.type === 'rangeRotate' ||
+          leaf.type === 'rangeShake' ||
+          leaf.type === 'rangeMove'
+        ) {
+          if (!Number.isFinite(leaf.min)) leaf.min = range.min
+          if (!Number.isFinite(leaf.max)) leaf.max = range.max
+          if (leaf.stop !== null && leaf.stop !== undefined) {
+            if (!Number.isFinite(leaf.stop)) {
+              leaf.stop = Math.round((leaf.min + leaf.max) / 2)
+            }
+          } else {
+            leaf.stop = null
+          }
+          if (!Number.isFinite(leaf.default)) {
+            leaf.default = leaf.stop === null ? leaf.min : (leaf.stop as number)
+          }
+        }
+      }
     }
   }
 

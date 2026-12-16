@@ -141,6 +141,24 @@ function hasColorMapChannels(dmx: DmxState): boolean {
 
   return false
 }
+
+function hasRangeMotionChannels(
+  dmx: DmxState,
+  type: 'rangeRotate' | 'rangeShake' | 'rangeMove'
+): boolean {
+  for (const ftId of dmx.fixtureTypes) {
+    for (const ch of dmx.fixtureTypesByID[ftId].channels.flatMap((channel) =>
+      fixtureChannelLeafChannels(channel)
+    )) {
+      if (ch.type === type) {
+        return true
+      }
+    }
+  }
+
+  return false
+}
+
 export function getAllParamKeys(dmx: DmxState): string[] {
   const keys = (defaultParamsList as string[]).concat(
     Array.from(getCustomChannels(dmx))
@@ -157,6 +175,15 @@ export function getAllParamKeys(dmx: DmxState): string[] {
   }
   if (hasColorMapChannels(dmx)) {
     keys.push('colorWheel')
+  }
+  if (hasRangeMotionChannels(dmx, 'rangeRotate')) {
+    keys.push('rangeRotate')
+  }
+  if (hasRangeMotionChannels(dmx, 'rangeShake')) {
+    keys.push('rangeShake')
+  }
+  if (hasRangeMotionChannels(dmx, 'rangeMove')) {
+    keys.push('rangeMove')
   }
 
   return Array.from(new Set(keys))

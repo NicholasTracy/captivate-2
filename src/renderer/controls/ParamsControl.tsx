@@ -24,6 +24,7 @@ import StrobeControl from './StrobeControl'
 import GoboControl from './GoboControl'
 import FocusControl from './FocusControl'
 import PrismControl from './PrismControl'
+import RangeMotionControl from './RangeMotionControl'
 import ZParamsPad from './ZParamsPad'
 import { useDispatch } from 'react-redux'
 import { useEffect } from 'react'
@@ -898,6 +899,9 @@ export default function ParamsControl({ splitIndex }: Params) {
       <GoboControl splitIndex={splitIndex} />
       <FocusControl splitIndex={splitIndex} />
       <PrismControl splitIndex={splitIndex} />
+      <RangeMotionControl splitIndex={splitIndex} motionType="rangeRotate" />
+      <RangeMotionControl splitIndex={splitIndex} motionType="rangeShake" />
+      <RangeMotionControl splitIndex={splitIndex} motionType="rangeMove" />
       <ParamSlider param={'intensity'} splitIndex={splitIndex} />
       {isAtmosphereSplit && (
         <AtmosphereSliderRow>

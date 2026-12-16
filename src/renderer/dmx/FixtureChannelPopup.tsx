@@ -20,7 +20,11 @@ import {
   SplitChannelRange,
   initChannelSplitFromChannel,
   initSplitChannelRange,
+  applyAbsoluteRangeBounds,
+  isRangeMotionChannel,
+  initChannelRangeMotion,
 } from '../../shared/dmxFixtures'
+import { rangeMotionDmxValue } from '../../shared/dmxUtil'
 import NumberField from '../base/NumberField'
 import Input from '../base/Input'
 import { editFixtureChannel } from '../redux/dmxSlice'
@@ -40,6 +44,7 @@ import ColorMapChannel from './ColorMapChannel'
 import GoboMapChannel from './GoboMapChannel'
 import FocusChannel from './FocusChannel'
 import PrismMapChannel from './PrismMapChannel'
+import RangeMotionChannel from './RangeMotionChannel'
 import ColorPicker from 'renderer/base/ColorPicker'
 import { inferColorKind } from '../../shared/dmxColors'
 import { approximateStandardColor, colorByName } from '../../shared/dmxColors'
@@ -270,6 +275,9 @@ function channelTypeLabel(type: ChannelType): string {
   if (type === 'goboMap') return 'Gobo Map'
   if (type === 'focus') return 'Focus'
   if (type === 'prismMap') return 'Prism Map'
+  if (type === 'rangeRotate') return 'Wheel Rotate'
+  if (type === 'rangeShake') return 'Wheel Shake'
+  if (type === 'rangeMove') return 'Wheel Move'
   if (type === 'split') return 'Split (Value Ranges)'
   return type[0].toUpperCase() + type.slice(1)
 }
@@ -346,9 +354,11 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
     options: {
       compact: boolean
       onPreviewDmxValue?: (dmxValue: number) => void
+      valueBand?: { min: number; max: number }
     }
   ) {
     const useRangeBoundsForMinMax = options.compact
+    const valueBand = options.valueBand
 
     if (channel.type === 'color') {
       const colorProps: ColorChannelProps = {
@@ -555,6 +565,7 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
           onChange={options.compact ? (newChannel) => onChange(newChannel) : undefined}
           enableCalibrationOverride={!options.compact}
           onPreviewDmxValue={options.onPreviewDmxValue}
+          valueBand={valueBand}
         />
       )
     }
@@ -568,6 +579,7 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
           onChange={(newChannel) => onChange(newChannel)}
           enableCalibrationOverride={!options.compact}
           onPreviewDmxValue={options.onPreviewDmxValue}
+          valueBand={valueBand}
         />
       )
     }
@@ -584,6 +596,19 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
           channelIndex={channelIndex}
           onChange={(newChannel) => onChange(newChannel)}
           enableCalibrationOverride={!options.compact}
+          onPreviewDmxValue={options.onPreviewDmxValue}
+          valueBand={valueBand}
+        />
+      )
+    }
+
+    if (isRangeMotionChannel(channel)) {
+      return (
+        <RangeMotionChannel
+          ch={channel}
+          onChange={(newChannel) => onChange(newChannel)}
+          valueBand={valueBand}
+          hideMinMax={useRangeBoundsForMinMax}
           onPreviewDmxValue={options.onPreviewDmxValue}
         />
       )
@@ -676,6 +701,11 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
                         ...normalizedRange,
                         min: nextBounds.min,
                         max: nextBounds.max,
+                        channel: applyAbsoluteRangeBounds(
+                          normalizedRange.channel,
+                          nextBounds.min,
+                          nextBounds.max
+                        ),
                       },
                       nextBounds.min
                     )
@@ -696,6 +726,11 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
                         ...normalizedRange,
                         min: nextBounds.min,
                         max: nextBounds.max,
+                        channel: applyAbsoluteRangeBounds(
+                          normalizedRange.channel,
+                          nextBounds.min,
+                          nextBounds.max
+                        ),
                       },
                       nextBounds.max
                     )
@@ -709,28 +744,55 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
                   val={normalizedRange.channel.type}
                   items={nonSplitChannelTypes}
                   labelForItem={channelTypeLabel}
-                  onChange={(nextType) =>
+                  onChange={(nextType) => {
+                    const nextLeaf =
+                      nextType === 'rangeRotate' ||
+                      nextType === 'rangeShake' ||
+                      nextType === 'rangeMove'
+                        ? initChannelRangeMotion(
+                            nextType,
+                            normalizedRange.min,
+                            normalizedRange.max
+                          )
+                        : (initFixtureChannel(nextType) as LeafFixtureChannel)
                     updateRange(
                       rangeIndex,
                       {
                         ...normalizedRange,
-                        channel: initFixtureChannel(nextType) as LeafFixtureChannel,
+                        channel: applyAbsoluteRangeBounds(
+                          nextLeaf,
+                          normalizedRange.min,
+                          normalizedRange.max
+                        ),
                       },
                       rangeMidpoint
                     )
-                  }
+                  }}
                 />
               </Row>
               {renderLeafFields(
                 normalizedRange.channel,
                 (nextLeafChannel) =>
-                  updateRange(rangeIndex, {
-                    ...normalizedRange,
-                    channel: nextLeafChannel,
-                  }),
+                  updateRange(
+                    rangeIndex,
+                    {
+                      ...normalizedRange,
+                      channel: nextLeafChannel,
+                    },
+                    isRangeMotionChannel(nextLeafChannel)
+                      ? rangeMotionDmxValue(
+                          nextLeafChannel,
+                          nextLeafChannel.stop === null ? 0 : 0.5
+                        )
+                      : undefined
+                  ),
                 {
                   compact: true,
                   onPreviewDmxValue: publishPreviewDmx,
+                  valueBand: {
+                    min: normalizedRange.min,
+                    max: normalizedRange.max,
+                  },
                 }
               )}
             </RangeCard>

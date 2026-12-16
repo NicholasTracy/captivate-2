@@ -171,6 +171,12 @@ function getInfo(ch: FixtureChannel): string {
       return `Focus`
     case 'prismMap':
       return `Prism Map`
+    case 'rangeRotate':
+      return `Wheel Rotate`
+    case 'rangeShake':
+      return `Wheel Shake`
+    case 'rangeMove':
+      return `Wheel Move`
     case 'master':
       return `Master`
     case 'strobe':
@@ -198,6 +204,12 @@ function getSubInfo(ch: FixtureChannel): string | null {
       return `${ch.min} - ${ch.max} | Default: ${ch.default}`
     case 'prismMap':
       return `${ch.prisms.length} prisms`
+    case 'rangeRotate':
+    case 'rangeShake':
+    case 'rangeMove':
+      return ch.stop === null
+        ? `${ch.min} - ${ch.max}`
+        : `${ch.min} - ${ch.max} | Stop: ${ch.stop}`
     case 'strobe':
       return `Solid: ${ch.default_solid} | Strobe: ${ch.default_strobe}`
     case 'fxtrTrigger':

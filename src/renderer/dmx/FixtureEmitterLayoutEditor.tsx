@@ -352,6 +352,15 @@ function fixtureChannelLabel(channel: FixtureChannel, index: number): string {
   if (channel.type === 'prismMap') {
     return `Ch ${index + 1}: Prism Map`
   }
+  if (channel.type === 'rangeRotate') {
+    return `Ch ${index + 1}: Wheel Rotate`
+  }
+  if (channel.type === 'rangeShake') {
+    return `Ch ${index + 1}: Wheel Shake`
+  }
+  if (channel.type === 'rangeMove') {
+    return `Ch ${index + 1}: Wheel Move`
+  }
   if (channel.type === 'split') {
     return `Ch ${index + 1}: Split`
   }

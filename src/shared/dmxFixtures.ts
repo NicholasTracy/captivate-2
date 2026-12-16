@@ -186,6 +186,53 @@ export type ChannelCustom = {
   max: DmxValue
 }
 
+/** Continuous DMX band for wheel rotate / shake / move (absolute min/max). */
+export type RangeMotionFields = {
+  min: DmxValue
+  max: DmxValue
+  /** Absolute neutral. null = unipolar speed (param 0→min, 1→max). */
+  stop: DmxValue | null
+  default: DmxValue
+}
+
+export type ChannelRangeRotate = RangeMotionFields & { type: 'rangeRotate' }
+export type ChannelRangeShake = RangeMotionFields & { type: 'rangeShake' }
+export type ChannelRangeMove = RangeMotionFields & { type: 'rangeMove' }
+export type ChannelRangeMotion =
+  | ChannelRangeRotate
+  | ChannelRangeShake
+  | ChannelRangeMove
+
+export const RANGE_MOTION_CHANNEL_TYPES = [
+  'rangeRotate',
+  'rangeShake',
+  'rangeMove',
+] as const
+
+export type RangeMotionChannelType = (typeof RANGE_MOTION_CHANNEL_TYPES)[number]
+
+export const RANGE_MOTION_PARAM_BY_TYPE: {
+  [K in RangeMotionChannelType]: string
+} = {
+  rangeRotate: 'rangeRotate',
+  rangeShake: 'rangeShake',
+  rangeMove: 'rangeMove',
+}
+
+export function isRangeMotionChannelType(
+  type: string
+): type is RangeMotionChannelType {
+  return (
+    type === 'rangeRotate' || type === 'rangeShake' || type === 'rangeMove'
+  )
+}
+
+export function isRangeMotionChannel(
+  channel: { type: string }
+): channel is ChannelRangeMotion {
+  return isRangeMotionChannelType(channel.type)
+}
+
 export const defaultCustomChannels = ['speed']
 
 export type LeafFixtureChannel =
@@ -200,6 +247,7 @@ export type LeafFixtureChannel =
   | ChannelFxtrLevel
   | ChannelAxis
   | ChannelCustom
+  | ChannelRangeMotion
 
 export type SplitChannelRange = {
   id: string
@@ -226,6 +274,9 @@ export const channelTypes: ChannelType[] = [
   'goboMap',
   'focus',
   'prismMap',
+  'rangeRotate',
+  'rangeShake',
+  'rangeMove',
   'strobe',
   'fxtrTrigger',
   'fxtrLevel',
@@ -261,6 +312,12 @@ export function initFixtureChannel(
     return initChannelFocus()
   } else if (type === 'prismMap') {
     return initChannelPrismMap([{ name: 'Open', max: DMX_MIN_VALUE }])
+  } else if (type === 'rangeRotate') {
+    return initChannelRangeMotion('rangeRotate')
+  } else if (type === 'rangeShake') {
+    return initChannelRangeMotion('rangeShake')
+  } else if (type === 'rangeMove') {
+    return initChannelRangeMotion('rangeMove')
   } else if (type === 'custom') {
     return initChannelCustom('Custom')
   } else if (type === 'split') {
@@ -397,6 +454,151 @@ export function initChannelPrismMap(prisms: GoboMapItem[]): ChannelPrismMap {
     prisms,
     defaultIndex: 0,
   }
+}
+
+export function initChannelRangeMotion(
+  type: RangeMotionChannelType,
+  min: number = DMX_MIN_VALUE,
+  max: number = DMX_MAX_VALUE
+): ChannelRangeMotion {
+  const bounds = normalizeSplitRangeBounds(min, max)
+  const midpoint = clampDmxValue(
+    Math.round((bounds.min + bounds.max) / 2),
+    bounds.min
+  )
+  if (type === 'rangeShake') {
+    return {
+      type,
+      min: bounds.min,
+      max: bounds.max,
+      stop: null,
+      default: bounds.min,
+    }
+  }
+  return {
+    type,
+    min: bounds.min,
+    max: bounds.max,
+    stop: midpoint,
+    default: midpoint,
+  }
+}
+
+/**
+ * Apply a parent split-range's absolute DMX band onto a leaf channel.
+ * Continuous leaves lerp across this band; map slots stay user-authored absolutes.
+ */
+export function applyAbsoluteRangeBounds(
+  channel: LeafFixtureChannel,
+  min: number,
+  max: number
+): LeafFixtureChannel {
+  const bounds = normalizeSplitRangeBounds(min, max)
+  if (isRangeMotionChannel(channel)) {
+    const stop =
+      channel.stop === null
+        ? null
+        : clampDmxValue(
+            channel.stop ?? Math.round((bounds.min + bounds.max) / 2),
+            bounds.min
+          )
+    const clampedStop =
+      stop === null
+        ? null
+        : Math.min(bounds.max, Math.max(bounds.min, stop))
+    const fallbackDefault =
+      clampedStop === null ? bounds.min : clampedStop
+    return {
+      ...channel,
+      min: bounds.min,
+      max: bounds.max,
+      stop: clampedStop,
+      default: Math.min(
+        bounds.max,
+        Math.max(bounds.min, clampDmxValue(channel.default, fallbackDefault))
+      ),
+    }
+  }
+  if (
+    channel.type === 'focus' ||
+    channel.type === 'master' ||
+    channel.type === 'fxtrLevel' ||
+    channel.type === 'axis' ||
+    channel.type === 'custom'
+  ) {
+    const nextDefault =
+      'default' in channel
+        ? Math.min(
+            bounds.max,
+            Math.max(bounds.min, clampDmxValue(channel.default, bounds.min))
+          )
+        : undefined
+    if (channel.type === 'custom') {
+      return {
+        ...channel,
+        min: bounds.min,
+        max: bounds.max,
+        default: nextDefault ?? bounds.min,
+      }
+    }
+    if (channel.type === 'focus' || channel.type === 'fxtrLevel') {
+      return {
+        ...channel,
+        min: bounds.min,
+        max: bounds.max,
+        default: nextDefault ?? bounds.min,
+      }
+    }
+    if (channel.type === 'master') {
+      return {
+        ...channel,
+        min: bounds.min,
+        max: bounds.max,
+      }
+    }
+    return {
+      ...channel,
+      min: bounds.min,
+      max: bounds.max,
+    }
+  }
+  if (channel.type === 'goboMap') {
+    return {
+      ...channel,
+      gobos: channel.gobos.map((gobo) => ({
+        ...gobo,
+        max: Math.min(
+          bounds.max,
+          Math.max(bounds.min, clampDmxValue(gobo.max, bounds.min))
+        ),
+      })),
+    }
+  }
+  if (channel.type === 'prismMap') {
+    return {
+      ...channel,
+      prisms: channel.prisms.map((prism) => ({
+        ...prism,
+        max: Math.min(
+          bounds.max,
+          Math.max(bounds.min, clampDmxValue(prism.max, bounds.min))
+        ),
+      })),
+    }
+  }
+  if (channel.type === 'colorMap') {
+    return {
+      ...channel,
+      colors: channel.colors.map((color) => ({
+        ...color,
+        max: Math.min(
+          bounds.max,
+          Math.max(bounds.min, clampDmxValue(color.max, bounds.min))
+        ),
+      })),
+    }
+  }
+  return channel
 }
 
 export function initChannelStrobe(): ChannelStrobe {

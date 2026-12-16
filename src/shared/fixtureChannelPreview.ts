@@ -69,6 +69,10 @@ export function defaultFixtureChannelPreviewValue(
       return previewForMapSlot(channel.gobos, channel.defaultIndex, 'gobo')
     case 'prismMap':
       return previewForMapSlot(channel.prisms, channel.defaultIndex, 'prism')
+    case 'rangeRotate':
+    case 'rangeShake':
+    case 'rangeMove':
+      return clampDmxValue(channel.default)
     case 'split': {
       const range = channel.ranges[0]
       if (range === undefined) return DMX_MIN_VALUE
@@ -222,6 +226,20 @@ function previewForLeafChange(
       const index = changedWheelIndex(previous.prisms, next.prisms)
       if (index === null) return null
       return previewForMapSlot(next.prisms, index, 'prism')
+    }
+    case 'rangeRotate':
+    case 'rangeShake':
+    case 'rangeMove': {
+      if (previous.type !== next.type) return null
+      if (previous.default !== next.default) return clampDmxValue(next.default)
+      if (previous.min !== next.min) return clampDmxValue(next.min)
+      if (previous.max !== next.max) return clampDmxValue(next.max)
+      if (previous.stop !== next.stop) {
+        return clampDmxValue(
+          next.stop === null ? next.min : (next.stop as number)
+        )
+      }
+      return null
     }
     default:
       return null

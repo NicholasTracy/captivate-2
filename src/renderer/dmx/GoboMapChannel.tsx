@@ -27,6 +27,8 @@ interface Props {
   enableCalibrationOverride?: boolean
   /** Live DMX value for the active gobo slot (used by split-range parent preview). */
   onPreviewDmxValue?: (dmxValue: number) => void
+  /** Absolute DMX band when nested in a split range (slot maxes are absolute in-band). */
+  valueBand?: { min: number; max: number }
 }
 
 export default function GoboMapChannel({
@@ -36,7 +38,10 @@ export default function GoboMapChannel({
   onChange,
   enableCalibrationOverride = true,
   onPreviewDmxValue,
+  valueBand,
 }: Props) {
+  const bandMin = valueBand?.min ?? DMX_MIN_VALUE
+  const bandMax = valueBand?.max ?? DMX_MAX_VALUE
   const dispatch = useDispatch()
   const initialIndex = Number.isFinite(ch.defaultIndex)
     ? Math.max(0, Math.min(Math.round(ch.defaultIndex), Math.max(0, ch.gobos.length - 1)))
@@ -95,9 +100,14 @@ export default function GoboMapChannel({
   }
 
   function addGobo() {
+    const previousMax =
+      ch.gobos.length > 0
+        ? Math.max(...ch.gobos.map((gobo) => gobo.max))
+        : bandMin - 1
+    const nextMax = Math.min(bandMax, Math.max(bandMin, previousMax + 1))
     const nextGobos = ch.gobos.concat({
       name: `Gobo ${ch.gobos.length + 1}`,
-      max: DMX_MIN_VALUE,
+      max: nextMax,
     })
 
     onChange({
@@ -140,9 +150,13 @@ export default function GoboMapChannel({
 
   useEffect(() => {
     if (ch.gobos.length === 0) return
-    const dmxValue = getGoboMapPreviewDmxValue(ch.gobos, safeActiveIndex)
+    const dmxValue = getGoboMapPreviewDmxValue(
+      ch.gobos,
+      safeActiveIndex,
+      bandMin
+    )
     onPreviewDmxValueRef.current?.(dmxValue)
-  }, [ch.gobos, safeActiveIndex])
+  }, [bandMin, ch.gobos, safeActiveIndex])
 
   useEffect(() => {
     if (!enableCalibrationOverride) {
@@ -156,7 +170,11 @@ export default function GoboMapChannel({
       return
     }
 
-    const dmxValue = getGoboMapPreviewDmxValue(ch.gobos, safeActiveIndex)
+    const dmxValue = getGoboMapPreviewDmxValue(
+      ch.gobos,
+      safeActiveIndex,
+      bandMin
+    )
     const existing = currentOverrideRef.current
 
     if (
@@ -175,6 +193,7 @@ export default function GoboMapChannel({
       })
     )
   }, [
+    bandMin,
     dispatch,
     enableCalibrationOverride,
     hasAssignedFixture,
@@ -197,7 +216,7 @@ export default function GoboMapChannel({
     <Root>
       <HeaderRow>
         <Info style={{ flex: '1 0 8rem' }}>Gobo</Info>
-        <Info>DMX Max</Info>
+        <Info>{valueBand ? 'Absolute DMX Max' : 'DMX Max'}</Info>
       </HeaderRow>
 
       {ch.gobos.map((gobo, index) => {
@@ -224,8 +243,8 @@ export default function GoboMapChannel({
             <NumberField
               val={gobo.max}
               label=""
-              min={DMX_MIN_VALUE}
-              max={DMX_MAX_VALUE}
+              min={bandMin}
+              max={bandMax}
               onFocus={() => setActiveIndex(index)}
               onChange={(max) => updateGobo(index, (item) => ({ ...item, max }))}
             />

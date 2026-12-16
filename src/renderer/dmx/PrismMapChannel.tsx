@@ -24,6 +24,8 @@ interface Props {
   enableCalibrationOverride?: boolean
   /** Live DMX value for the active prism slot (used by split-range parent preview). */
   onPreviewDmxValue?: (dmxValue: number) => void
+  /** Absolute DMX band when nested in a split range (slot maxes are absolute in-band). */
+  valueBand?: { min: number; max: number }
 }
 
 export default function PrismMapChannel({
@@ -33,7 +35,10 @@ export default function PrismMapChannel({
   onChange,
   enableCalibrationOverride = true,
   onPreviewDmxValue,
+  valueBand,
 }: Props) {
+  const bandMin = valueBand?.min ?? DMX_MIN_VALUE
+  const bandMax = valueBand?.max ?? DMX_MAX_VALUE
   const dispatch = useDispatch()
   const initialIndex = Number.isFinite(ch.defaultIndex)
     ? Math.max(0, Math.min(Math.round(ch.defaultIndex), Math.max(0, ch.prisms.length - 1)))
@@ -92,9 +97,14 @@ export default function PrismMapChannel({
   }
 
   function addPrism() {
+    const previousMax =
+      ch.prisms.length > 0
+        ? Math.max(...ch.prisms.map((prism) => prism.max))
+        : bandMin - 1
+    const nextMax = Math.min(bandMax, Math.max(bandMin, previousMax + 1))
     const nextPrisms = ch.prisms.concat({
       name: `Prism ${ch.prisms.length + 1}`,
-      max: DMX_MIN_VALUE,
+      max: nextMax,
     })
 
     onChange({
@@ -135,9 +145,9 @@ export default function PrismMapChannel({
   useEffect(() => {
     if (ch.prisms.length === 0) return
     onPreviewDmxValueRef.current?.(
-      getPrismMapPreviewDmxValue(ch.prisms, safeActiveIndex)
+      getPrismMapPreviewDmxValue(ch.prisms, safeActiveIndex, bandMin)
     )
-  }, [ch.prisms, safeActiveIndex])
+  }, [bandMin, ch.prisms, safeActiveIndex])
 
   useEffect(() => {
     if (!enableCalibrationOverride) {
@@ -151,7 +161,11 @@ export default function PrismMapChannel({
       return
     }
 
-    const dmxValue = getPrismMapPreviewDmxValue(ch.prisms, safeActiveIndex)
+    const dmxValue = getPrismMapPreviewDmxValue(
+      ch.prisms,
+      safeActiveIndex,
+      bandMin
+    )
     const existing = currentOverrideRef.current
 
     if (
@@ -170,6 +184,7 @@ export default function PrismMapChannel({
       })
     )
   }, [
+    bandMin,
     dispatch,
     enableCalibrationOverride,
     hasAssignedFixture,
@@ -192,7 +207,7 @@ export default function PrismMapChannel({
     <Root>
       <HeaderRow>
         <Info style={{ flex: '1 0 8rem' }}>Prism</Info>
-        <Info>DMX Max</Info>
+        <Info>{valueBand ? 'Absolute DMX Max' : 'DMX Max'}</Info>
       </HeaderRow>
 
       {ch.prisms.map((prism, index) => {
@@ -219,8 +234,8 @@ export default function PrismMapChannel({
             <NumberField
               val={prism.max}
               label=""
-              min={DMX_MIN_VALUE}
-              max={DMX_MAX_VALUE}
+              min={bandMin}
+              max={bandMax}
               onFocus={() => setActiveIndex(index)}
               onChange={(max) => updatePrism(index, (item) => ({ ...item, max }))}
             />

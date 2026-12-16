@@ -21,10 +21,12 @@ function clampDmxValue(value: number, fallback: number = 0): number {
 
 export function getColorMapSlotPreviewDmxValue(
   colors: ChannelColorMap['colors'],
-  activeColorIndex: number
+  activeColorIndex: number,
+  bandMin: number = DMX_MIN_VALUE
 ): number {
-  if (colors.length === 0) return DMX_MIN_VALUE
+  if (colors.length === 0) return clampDmxValue(bandMin, DMX_MIN_VALUE)
 
+  const floor = clampDmxValue(bandMin, DMX_MIN_VALUE)
   const sorted = colors
     .map((color, index) => ({
       index,
@@ -34,12 +36,12 @@ export function getColorMapSlotPreviewDmxValue(
 
   const sortedIndex = sorted.findIndex((entry) => entry.index === activeColorIndex)
   if (sortedIndex === -1) {
-    return sorted[0]?.max ?? DMX_MIN_VALUE
+    return sorted[0]?.max ?? floor
   }
 
   const entry = sorted[sortedIndex]
-  const previousMax = sortedIndex > 0 ? sorted[sortedIndex - 1].max : DMX_MIN_VALUE - 1
-  const rangeMin = Math.min(DMX_MAX_VALUE, Math.max(DMX_MIN_VALUE, previousMax + 1))
+  const previousMax = sortedIndex > 0 ? sorted[sortedIndex - 1].max : floor - 1
+  const rangeMin = Math.min(DMX_MAX_VALUE, Math.max(floor, previousMax + 1))
   const rangeMax = Math.min(DMX_MAX_VALUE, Math.max(rangeMin, entry.max))
 
   if (rangeMin >= rangeMax) {
@@ -51,10 +53,12 @@ export function getColorMapSlotPreviewDmxValue(
 
 export function getWheelMapSlotPreviewDmxValue(
   slots: GoboMapItem[],
-  activeIndex: number
+  activeIndex: number,
+  bandMin: number = DMX_MIN_VALUE
 ): number {
-  if (slots.length === 0) return DMX_MIN_VALUE
+  if (slots.length === 0) return clampDmxValue(bandMin, DMX_MIN_VALUE)
 
+  const floor = clampDmxValue(bandMin, DMX_MIN_VALUE)
   const sorted = slots
     .map((slot, index) => ({
       index,
@@ -64,12 +68,12 @@ export function getWheelMapSlotPreviewDmxValue(
 
   const sortedIndex = sorted.findIndex((entry) => entry.index === activeIndex)
   if (sortedIndex === -1) {
-    return sorted[0]?.max ?? DMX_MIN_VALUE
+    return sorted[0]?.max ?? floor
   }
 
   const entry = sorted[sortedIndex]
-  const previousMax = sortedIndex > 0 ? sorted[sortedIndex - 1].max : DMX_MIN_VALUE - 1
-  const rangeMin = Math.min(DMX_MAX_VALUE, Math.max(DMX_MIN_VALUE, previousMax + 1))
+  const previousMax = sortedIndex > 0 ? sorted[sortedIndex - 1].max : floor - 1
+  const rangeMin = Math.min(DMX_MAX_VALUE, Math.max(floor, previousMax + 1))
   const rangeMax = Math.min(DMX_MAX_VALUE, Math.max(rangeMin, entry.max))
 
   if (rangeMin >= rangeMax) {
@@ -137,14 +141,16 @@ export function getFixtureMapCalibrationOverrideValue(
 
 export function getGoboMapPreviewDmxValue(
   gobos: ChannelGoboMap['gobos'],
-  activeIndex: number
+  activeIndex: number,
+  bandMin: number = DMX_MIN_VALUE
 ): number {
-  return getWheelMapSlotPreviewDmxValue(gobos, activeIndex)
+  return getWheelMapSlotPreviewDmxValue(gobos, activeIndex, bandMin)
 }
 
 export function getPrismMapPreviewDmxValue(
   prisms: ChannelPrismMap['prisms'],
-  activeIndex: number
+  activeIndex: number,
+  bandMin: number = DMX_MIN_VALUE
 ): number {
-  return getWheelMapSlotPreviewDmxValue(prisms, activeIndex)
+  return getWheelMapSlotPreviewDmxValue(prisms, activeIndex, bandMin)
 }

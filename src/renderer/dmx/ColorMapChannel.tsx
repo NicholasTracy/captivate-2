@@ -1,6 +1,6 @@
 import { useDispatch } from 'react-redux'
 import styled from 'styled-components'
-import { DMX_MAX_VALUE } from '../../shared/dmxFixtures'
+import { DMX_MAX_VALUE, DMX_MIN_VALUE } from '../../shared/dmxFixtures'
 import NumberField from '../base/NumberField'
 import {
   addColorMapColor,
@@ -33,6 +33,8 @@ interface Props {
   enableCalibrationOverride?: boolean
   /** Live DMX value for the active color slot (used by split-range parent preview). */
   onPreviewDmxValue?: (dmxValue: number) => void
+  /** Absolute DMX band when nested in a split range (slot maxes are absolute in-band). */
+  valueBand?: { min: number; max: number }
 }
 
 export default function ColorMapChannel({
@@ -42,7 +44,10 @@ export default function ColorMapChannel({
   onChange,
   enableCalibrationOverride = true,
   onPreviewDmxValue,
+  valueBand,
 }: Props) {
+  const bandMin = valueBand?.min ?? DMX_MIN_VALUE
+  const bandMax = valueBand?.max ?? DMX_MAX_VALUE
   const dispatch = useDispatch()
   const [activeColorIndex, setActiveColorIndex] = useState(0)
   const controlled = onChange !== undefined
@@ -97,9 +102,9 @@ export default function ColorMapChannel({
       Math.min(activeColorIndex, ch.colors.length - 1)
     )
     onPreviewDmxValueRef.current?.(
-      getColorMapSlotPreviewDmxValue(ch.colors, clampedColorIndex)
+      getColorMapSlotPreviewDmxValue(ch.colors, clampedColorIndex, bandMin)
     )
-  }, [activeColorIndex, ch.colors])
+  }, [activeColorIndex, bandMin, ch.colors])
 
   useEffect(() => {
     if (!enableCalibrationOverride) {
@@ -117,7 +122,11 @@ export default function ColorMapChannel({
       0,
       Math.min(activeColorIndex, ch.colors.length - 1)
     )
-    const dmxValue = getColorMapSlotPreviewDmxValue(ch.colors, clampedColorIndex)
+    const dmxValue = getColorMapSlotPreviewDmxValue(
+      ch.colors,
+      clampedColorIndex,
+      bandMin
+    )
     const existing = currentOverrideRef.current
 
     if (
@@ -136,6 +145,7 @@ export default function ColorMapChannel({
       })
     )
   }, [
+    bandMin,
     dispatch,
     enableCalibrationOverride,
     hasAssignedFixture,
@@ -193,7 +203,9 @@ export default function ColorMapChannel({
       <Sp />
       <ColorMapColor>
         <ColorMapVisualizer isActive={false} />
-        <Info style={{ flex: '1 0 0' }}>DMX Value</Info>
+        <Info style={{ flex: '1 0 0' }}>
+          {valueBand ? 'Absolute DMX Max' : 'DMX Value'}
+        </Info>
       </ColorMapColor>
       {ch.colors.map((color, i) => {
         const isActive = safeColorIndex === i
@@ -209,8 +221,8 @@ export default function ColorMapChannel({
             <NumberField
               val={color.max}
               label=""
-              min={0}
-              max={DMX_MAX_VALUE}
+              min={bandMin}
+              max={bandMax}
               onFocus={() => setActiveColorIndex(i)}
               onChange={(newMax) =>
                 updateColorAt(i, {

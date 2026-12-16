@@ -10,14 +10,17 @@ import {
   DMX_DEFAULT_VALUE,
   ChannelAxis,
   ChannelColorMap,
+  ChannelRangeMotion,
   FixtureType,
   AxisDir,
   DMX_MIN_VALUE,
   FlattenedFixture,
   initMoverCalibration,
   isMoverFixtureType,
+  isRangeMotionChannel,
   mergeSubRelativeWindowWithEmitterCentroid,
   emittersForSubfixtureIndex,
+  RANGE_MOTION_PARAM_BY_TYPE,
   resolvedEmittersForFixtureType,
 } from './dmxFixtures'
 import { getParam, Params } from './params'
@@ -314,12 +317,16 @@ type IndexedColorMapEntry = {
 
 const colorMapLookupCache = new WeakMap<ChannelColorMap, IndexedColorMapEntry[]>()
 
-function buildColorMapLookup(channel: ChannelColorMap): IndexedColorMapEntry[] {
+function buildColorMapLookup(
+  channel: ChannelColorMap,
+  bandMin: number = DMX_MIN_VALUE
+): IndexedColorMapEntry[] {
   const validColors = channel.colors.filter((color) => Number.isFinite(color.max))
   if (validColors.length === 0) {
     return []
   }
 
+  const floor = clampColorMapDmxValue(bandMin, DMX_MIN_VALUE)
   const rawHueValues = validColors
     .map((color) => Number(color.hue))
     .filter((value) => Number.isFinite(value))
@@ -342,11 +349,11 @@ function buildColorMapLookup(channel: ChannelColorMap): IndexedColorMapEntry[] {
     }))
     .sort((left, right) => left.max - right.max)
     .map((color, index, sortedColors) => {
-      const previousMax = index > 0 ? sortedColors[index - 1].max : DMX_MIN_VALUE - 1
+      const previousMax = index > 0 ? sortedColors[index - 1].max : floor - 1
 
       const rangeMin = Math.min(
         DMX_MAX_VALUE,
-        Math.max(DMX_MIN_VALUE, previousMax + 1)
+        Math.max(floor, previousMax + 1)
       )
       const rangeMax = Math.min(DMX_MAX_VALUE, Math.max(rangeMin, color.max))
 
@@ -363,25 +370,75 @@ function buildColorMapLookup(channel: ChannelColorMap): IndexedColorMapEntry[] {
     })
 }
 
-function getColorMapLookup(channel: ChannelColorMap): IndexedColorMapEntry[] {
-  const cachedLookup = colorMapLookupCache.get(channel)
-  if (cachedLookup !== undefined) {
-    return cachedLookup
+function getColorMapLookup(
+  channel: ChannelColorMap,
+  bandMin: number = DMX_MIN_VALUE
+): IndexedColorMapEntry[] {
+  // Only cache the common full-universe case; nested split bands vary per range.
+  if (bandMin === DMX_MIN_VALUE) {
+    const cachedLookup = colorMapLookupCache.get(channel)
+    if (cachedLookup !== undefined) {
+      return cachedLookup
+    }
+    const lookup = buildColorMapLookup(channel, bandMin)
+    colorMapLookupCache.set(channel, lookup)
+    return lookup
   }
+  return buildColorMapLookup(channel, bandMin)
+}
 
-  const lookup = buildColorMapLookup(channel)
-  colorMapLookupCache.set(channel, lookup)
-  return lookup
+export function rangeMotionDmxValue(
+  channel: ChannelRangeMotion,
+  normalized: number
+): number {
+  const min = clampColorMapDmxValue(Math.min(channel.min, channel.max), DMX_MIN_VALUE)
+  const max = clampColorMapDmxValue(Math.max(channel.min, channel.max), DMX_MAX_VALUE)
+  const amount = clampNormalized(normalized)
+  if (channel.stop === null || channel.stop === undefined) {
+    return Math.round(lerp(min, max, amount))
+  }
+  const stop = Math.min(
+    max,
+    Math.max(min, clampColorMapDmxValue(channel.stop, min))
+  )
+  if (amount <= 0.5) {
+    return Math.round(lerp(min, stop, amount / 0.5))
+  }
+  return Math.round(lerp(stop, max, (amount - 0.5) / 0.5))
+}
+
+function rangeMotionInactiveDmx(channel: ChannelRangeMotion): number {
+  if (channel.stop === null || channel.stop === undefined) {
+    return clampColorMapDmxValue(channel.min, DMX_MIN_VALUE)
+  }
+  const min = Math.min(channel.min, channel.max)
+  const max = Math.max(channel.min, channel.max)
+  return Math.min(max, Math.max(min, clampColorMapDmxValue(channel.stop, min)))
+}
+
+export type AbsoluteDmxBand = { min: number; max: number }
+
+function normalizeAbsoluteBand(
+  band: AbsoluteDmxBand | undefined
+): AbsoluteDmxBand | undefined {
+  if (band === undefined) return undefined
+  const min = clampColorMapDmxValue(Math.min(band.min, band.max), DMX_MIN_VALUE)
+  const max = clampColorMapDmxValue(Math.max(band.min, band.max), DMX_MAX_VALUE)
+  return { min, max }
 }
 
 /** Mid-slot DMX for gobo/prism ranges (same stability idea as color-wheel slots). */
-function mapSlotMaxToMidpointDmx(sortedMaxValues: number[]): number[] {
+function mapSlotMaxToMidpointDmx(
+  sortedMaxValues: number[],
+  bandMin: number = DMX_MIN_VALUE
+): number[] {
+  const floor = clampColorMapDmxValue(bandMin, DMX_MIN_VALUE)
   return sortedMaxValues.map((maxValue, index) => {
     const previousMax =
-      index > 0 ? sortedMaxValues[index - 1]! : DMX_MIN_VALUE - 1
+      index > 0 ? sortedMaxValues[index - 1]! : floor - 1
     const rangeMin = Math.min(
       DMX_MAX_VALUE,
-      Math.max(DMX_MIN_VALUE, previousMax + 1)
+      Math.max(floor, previousMax + 1)
     )
     const rangeMax = Math.min(DMX_MAX_VALUE, Math.max(rangeMin, maxValue))
     return rangeMin >= rangeMax
@@ -392,7 +449,8 @@ function mapSlotMaxToMidpointDmx(sortedMaxValues: number[]): number[] {
 
 function getIndexedMapSlotOutputDmx(
   items: Array<{ max: number }>,
-  selectedIndex: number
+  selectedIndex: number,
+  bandMin: number = DMX_MIN_VALUE
 ): number {
   const valid = items
     .map((item, index) => ({
@@ -406,7 +464,10 @@ function getIndexedMapSlotOutputDmx(
     return DMX_DEFAULT_VALUE
   }
 
-  const midpoints = mapSlotMaxToMidpointDmx(valid.map((item) => item.max))
+  const midpoints = mapSlotMaxToMidpointDmx(
+    valid.map((item) => item.max),
+    bandMin
+  )
   const byOriginalIndex = new Map<number, number>()
   valid.forEach((item, sortedIndex) => {
     byOriginalIndex.set(item.index, midpoints[sortedIndex]!)
@@ -456,7 +517,12 @@ export function getDefaultDmxValue(
       for (const range of ranges) {
         const nestedDefault = getDefaultDmxValue(range.channel)
         const clamped = Math.min(range.max, Math.max(range.min, nestedDefault))
-        const activity = splitRangeActivity(clamped, range.min, range.max)
+        const activity = splitRangeActivity(
+          clamped,
+          range.min,
+          range.max,
+          range.channel
+        )
         if (activity > bestActivity) {
           bestActivity = activity
           combined = clamped
@@ -482,6 +548,10 @@ export function getDefaultDmxValue(
       )
       return getIndexedMapSlotOutputDmx(ch.prisms, defaultIndex)
     }
+    case 'rangeRotate':
+    case 'rangeShake':
+    case 'rangeMove':
+      return clampColorMapDmxValue(ch.default, rangeMotionInactiveDmx(ch))
     default: // 'color' | 'strobe' | 'colorMap'
       return DMX_DEFAULT_VALUE
   }
@@ -785,9 +855,12 @@ export function getDmxValue(
   syntheticStrobeFrameRateHz: number = DEFAULT_SYNTHETIC_STROBE_FRAME_RATE_HZ,
   axisOverrides?: MoverAxisOverrides,
   placementDepth2DOnly: boolean = false,
-  chaseLevel: number = 1
+  chaseLevel: number = 1,
+  absoluteBand?: AbsoluteDmxBand
 ): DmxValue {
   const movingWindow = getMovingWindow(params, placementDepth2DOnly)
+  const band = normalizeAbsoluteBand(absoluteBand)
+  const continuousSpan = band ?? undefined
 
   switch (ch.type) {
     case 'split': {
@@ -809,13 +882,20 @@ export function getDmxValue(
           syntheticStrobeFrameRateHz,
           axisOverrides,
           placementDepth2DOnly,
-          chaseLevel
+          chaseLevel,
+          { min: range.min, max: range.max }
         )
         const clampedValue = Math.min(
           range.max,
           Math.max(range.min, nestedValue)
         )
-        const activity = splitRangeActivity(clampedValue, range.min, range.max)
+        const activity = splitRangeActivity(
+          clampedValue,
+          range.min,
+          range.max,
+          range.channel,
+          params
+        )
         if (activity > bestActivity) {
           bestActivity = activity
           combined = clampedValue
@@ -839,10 +919,11 @@ export function getDmxValue(
           getParam(params, 'chase')
         )
       }
+      const masterSpan = continuousSpan ?? ch
       if (ch.isOnOff) {
-        return level > 0.5 ? ch.max : ch.min
+        return level > 0.5 ? masterSpan.max : masterSpan.min
       } else {
-        return rLerp(ch, level)
+        return rLerp(masterSpan, level)
       }
     }
     case 'color': {
@@ -957,7 +1038,7 @@ export function getDmxValue(
         )
       }
     case 'colorMap': {
-      const indexedColors = getColorMapLookup(ch)
+      const indexedColors = getColorMapLookup(ch, band?.min ?? DMX_MIN_VALUE)
       if (indexedColors.length === 0) {
         return DMX_DEFAULT_VALUE
       }
@@ -1033,14 +1114,22 @@ export function getDmxValue(
           )
         : Math.max(0, Math.min(Math.round(ch.defaultIndex), goboCount - 1))
 
-      return getIndexedMapSlotOutputDmx(ch.gobos, selectedIndex)
+      return getIndexedMapSlotOutputDmx(
+        ch.gobos,
+        selectedIndex,
+        band?.min ?? DMX_MIN_VALUE
+      )
     }
     case 'focus': {
       const rawFocus = params.focus
+      const focusSpan = continuousSpan ?? ch
       if (!Number.isFinite(rawFocus)) {
-        return ch.default
+        return Math.min(
+          focusSpan.max,
+          Math.max(focusSpan.min, clampColorMapDmxValue(ch.default, focusSpan.min))
+        )
       }
-      return rLerp(ch, clampNormalized(rawFocus as number))
+      return rLerp(focusSpan, clampNormalized(rawFocus as number))
     }
     case 'prismMap': {
       const prismCount = ch.prisms.length
@@ -1057,24 +1146,61 @@ export function getDmxValue(
           )
         : Math.max(0, Math.min(Math.round(ch.defaultIndex), prismCount - 1))
 
-      return getIndexedMapSlotOutputDmx(ch.prisms, selectedIndex)
+      return getIndexedMapSlotOutputDmx(
+        ch.prisms,
+        selectedIndex,
+        band?.min ?? DMX_MIN_VALUE
+      )
+    }
+    case 'rangeRotate':
+    case 'rangeShake':
+    case 'rangeMove': {
+      const motionSpan = continuousSpan
+        ? { ...ch, min: continuousSpan.min, max: continuousSpan.max }
+        : ch
+      const paramKey = RANGE_MOTION_PARAM_BY_TYPE[ch.type]
+      const rawMotion = params[paramKey]
+      if (!Number.isFinite(rawMotion)) {
+        return Math.min(
+          motionSpan.max,
+          Math.max(
+            motionSpan.min,
+            clampColorMapDmxValue(ch.default, rangeMotionInactiveDmx(motionSpan))
+          )
+        )
+      }
+      return rangeMotionDmxValue(motionSpan, rawMotion as number)
     }
     case 'custom': {
       const customParam = params[ch.name]
+      const customSpan = continuousSpan ?? ch
       if (customParam === undefined) {
-        return ch.default
+        return Math.min(
+          customSpan.max,
+          Math.max(
+            customSpan.min,
+            clampColorMapDmxValue(ch.default, customSpan.min)
+          )
+        )
       } else {
-        return rLerp(ch, customParam)
+        return rLerp(customSpan, customParam)
       }
     }
     case 'fxtrTrigger':
       return ch.off
     case 'fxtrLevel': {
       const customParam = params[ch.name]
+      const levelSpan = continuousSpan ?? ch
       if (customParam === undefined) {
-        return ch.default
+        return Math.min(
+          levelSpan.max,
+          Math.max(
+            levelSpan.min,
+            clampColorMapDmxValue(ch.default, levelSpan.min)
+          )
+        )
       }
-      return rLerp(ch, customParam)
+      return rLerp(levelSpan, customParam)
     }
     default:
       return DMX_DEFAULT_VALUE
@@ -1334,9 +1460,25 @@ function getSplitRanges(
 function splitRangeActivity(
   value: number,
   min: number,
-  max: number
+  max: number,
+  channel?: LeafFixtureChannel,
+  params?: Params
 ): number {
   const span = Math.max(1, max - min)
+  if (channel !== undefined && isRangeMotionChannel(channel) && params !== undefined) {
+    const paramKey = RANGE_MOTION_PARAM_BY_TYPE[channel.type]
+    const raw = params[paramKey]
+    const inactive = rangeMotionInactiveDmx(channel)
+    if (!Number.isFinite(raw)) {
+      // Idle motion bands defer to discrete map selection.
+      return -0.25
+    }
+    const distance = Math.abs(value - inactive) / span
+    if (distance <= 0.02) {
+      return -0.25
+    }
+    return 1 + distance
+  }
   return clampNormalized((value - min) / span)
 }
 

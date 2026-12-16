@@ -405,6 +405,15 @@ function fixtureChannelName(channel: FixtureChannel | null): string {
   if (channel.type === 'prismMap') {
     return 'Prism Map'
   }
+  if (channel.type === 'rangeRotate') {
+    return 'Wheel Rotate'
+  }
+  if (channel.type === 'rangeShake') {
+    return 'Wheel Shake'
+  }
+  if (channel.type === 'rangeMove') {
+    return 'Wheel Move'
+  }
   if (channel.type === 'colorMap') {
     return 'Color Map'
   }
