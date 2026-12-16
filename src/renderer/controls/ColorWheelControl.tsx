@@ -12,7 +12,10 @@ import { indexArray } from '../../shared/util'
 import ParamSlider from './ParamSlider'
 import { colorWheelValueFromHueSat } from '../../shared/dmxColors'
 import type { ColorWheelSlot } from '../../shared/splitColorCapabilities'
-import { SPLIT_CONTROL_MARGIN_RIGHT } from './splitControlSpacing'
+import {
+  SPLIT_CONTROL_NESTED_GAP,
+  SPLIT_CONTROL_SOFT_MARGIN_RIGHT,
+} from './splitControlSpacing'
 
 interface Props {
   splitIndex: number
@@ -211,8 +214,8 @@ const Row = styled.div`
   display: flex;
   flex-direction: row;
   align-items: stretch;
-  gap: 0.35rem;
-  margin-right: ${SPLIT_CONTROL_MARGIN_RIGHT};
+  gap: ${SPLIT_CONTROL_NESTED_GAP};
+  margin-right: ${SPLIT_CONTROL_SOFT_MARGIN_RIGHT};
 `
 
 const Root = styled.div`

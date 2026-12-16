@@ -1,5 +1,5 @@
 import styled from 'styled-components'
-import { SPLIT_CONTROL_MARGIN_RIGHT } from './splitControlSpacing'
+import { SPLIT_CONTROL_SOFT_MARGIN_RIGHT } from './splitControlSpacing'
 
 /** Shared envelope-module footprint (Randomizer + Chase). */
 export const ENVELOPE_MODULE_WIDTH_PX = 200
@@ -16,7 +16,7 @@ export const EnvelopeModuleRoot = styled.div`
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  margin-right: ${SPLIT_CONTROL_MARGIN_RIGHT};
+  margin-right: ${SPLIT_CONTROL_SOFT_MARGIN_RIGHT};
   flex-shrink: 0;
   color: ${(props) => props.theme.colors.text.primary};
 `

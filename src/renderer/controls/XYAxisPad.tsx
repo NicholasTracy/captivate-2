@@ -24,7 +24,7 @@ import {
 } from '../../shared/moverPadTargets'
 import { baseMoverGroupName } from '../../shared/moverOrdering'
 import { dmxFixtureMatchesSceneGroups } from '../../shared/sceneGroups'
-import { SPLIT_CONTROL_MARGIN_RIGHT } from './splitControlSpacing'
+import { SPLIT_CONTROL_SOFT_MARGIN_RIGHT } from './splitControlSpacing'
 
 interface Props {
   splitIndex: number
@@ -410,7 +410,7 @@ const Root = styled.div`
   display: flex;
   align-items: stretch;
   gap: 0.5rem;
-  margin-right: ${SPLIT_CONTROL_MARGIN_RIGHT};
+  margin-right: ${SPLIT_CONTROL_SOFT_MARGIN_RIGHT};
   min-width: max-content;
   height: 180px;
   min-height: 180px;

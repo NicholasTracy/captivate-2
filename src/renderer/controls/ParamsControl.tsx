@@ -23,8 +23,10 @@ import StrobeControl from './StrobeControl'
 import OpticsSliders from './OpticsSliders'
 import ZParamsPad from './ZParamsPad'
 import {
-  SPLIT_CONTROL_CLUSTER_MARGIN_RIGHT,
   SPLIT_CONTROL_MARGIN_RIGHT,
+  SPLIT_CONTROL_NESTED_GAP,
+  SPLIT_CONTROL_NESTED_MARGIN_RIGHT,
+  SPLIT_CONTROL_SOFT_MARGIN_RIGHT,
 } from './splitControlSpacing'
 import { useDispatch } from 'react-redux'
 import { useEffect } from 'react'
@@ -131,16 +133,11 @@ interface Params {
   splitIndex: number
 }
 
+/** Aux colors hide their X; AuxColorRoot owns peer spacing to the next block. */
 const auxColorSliderStyle: CSSProperties = {
   height: '180px',
   minHeight: '180px',
-  marginRight: SPLIT_CONTROL_CLUSTER_MARGIN_RIGHT,
-}
-
-const auxColorSliderLastStyle: CSSProperties = {
-  height: '180px',
-  minHeight: '180px',
-  marginRight: SPLIT_CONTROL_MARGIN_RIGHT,
+  marginRight: 0,
 }
 
 /** Align vertical slider height with XY / Z pads (180px). */
@@ -869,7 +866,7 @@ export default function ParamsControl({ splitIndex }: Params) {
                 splitIndex={splitIndex}
                 hideRemoveButton
                 label={'UV'}
-                wrapperStyle={auxColorSliderLastStyle}
+                wrapperStyle={auxColorSliderStyle}
               />
             )}
         </AuxColorRoot>
@@ -958,6 +955,8 @@ const Root = styled.div`
 const AuxColorRoot = styled.div`
   display: flex;
   align-items: flex-start;
+  gap: ${SPLIT_CONTROL_NESTED_GAP};
+  margin-right: ${SPLIT_CONTROL_SOFT_MARGIN_RIGHT};
 `
 
 const VisualizerSliderRow = styled.div`
@@ -975,6 +974,6 @@ const StageLightMapRow = styled.div`
   flex-direction: row;
   align-items: stretch;
   height: 180px;
-  gap: 0.42rem;
+  gap: ${SPLIT_CONTROL_NESTED_GAP};
 `
 

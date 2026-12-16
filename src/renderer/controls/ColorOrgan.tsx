@@ -24,7 +24,7 @@ import {
   EnvelopeSliderSlot,
 } from './EnvelopeModuleLayout'
 import DraggableNumber from '../base/DraggableNumber'
-import { SPLIT_CONTROL_MARGIN_RIGHT } from './splitControlSpacing'
+import { SPLIT_CONTROL_NESTED_MARGIN_RIGHT } from './splitControlSpacing'
 
 interface Props {
   splitIndex: number
@@ -210,7 +210,8 @@ export default function ColorOrgan({ splitIndex }: Props) {
 
 const Root = styled(EnvelopeModuleRoot)`
   height: 180px;
-  margin-right: ${SPLIT_CONTROL_MARGIN_RIGHT};
+  /* Nested organ level slider follows; it carries peer spacing to the next block. */
+  margin-right: ${SPLIT_CONTROL_NESTED_MARGIN_RIGHT};
   overflow: hidden;
 `
 

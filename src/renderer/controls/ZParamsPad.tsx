@@ -18,6 +18,7 @@ import { makeSetBaseParamAction } from '../redux/deviceState'
 import { initParams } from '../../shared/params'
 import {
   SPLIT_CONTROL_MARGIN_RIGHT,
+  SPLIT_CONTROL_NESTED_GAP,
   SPLIT_CONTROL_X_OUTSET,
 } from './splitControlSpacing'
 
@@ -29,11 +30,11 @@ type ZCenterMode = 'stage' | 'dance'
 
 const Z_DEPTH_CENTER_PARAM = 'zCenterReference'
 
-/** Match XY pad height / feather slider spacing. */
+/** Nested beside the pad; root carries peer spacing to the next block. */
 const featherSliderStyle: CSSProperties = {
   height: '180px',
   minHeight: '180px',
-  marginRight: SPLIT_CONTROL_MARGIN_RIGHT,
+  marginRight: 0,
 }
 
 function clamp01(value: number): number {
@@ -337,7 +338,7 @@ const PadRow = styled.div`
   display: flex;
   flex-direction: row;
   align-items: stretch;
-  gap: 0.42rem;
+  gap: ${SPLIT_CONTROL_NESTED_GAP};
 `
 
 const PlotArea = styled.div`

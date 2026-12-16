@@ -4,7 +4,7 @@ import MidiOverlay_xy from '../base/MidiOverlay_xy'
 import { SliderMidiOverlay } from '../base/MidiOverlay'
 import { makeSetBaseParamAction } from '../redux/deviceState'
 import styled from 'styled-components'
-import { SPLIT_CONTROL_MARGIN_RIGHT } from './splitControlSpacing'
+import { SPLIT_CONTROL_NESTED_MARGIN_RIGHT } from './splitControlSpacing'
 
 interface Props {
   splitIndex: number
@@ -35,5 +35,6 @@ export default function HsvPad({ splitIndex }: Props) {
 const Root = styled.div`
   width: 200px;
   border: 1px solid ${(props) => props.theme.colors.divider};
-  margin-right: ${SPLIT_CONTROL_MARGIN_RIGHT};
+  /* No floating X; sit close to White/WW/Amber/UV when present. */
+  margin-right: ${SPLIT_CONTROL_NESTED_MARGIN_RIGHT};
 `

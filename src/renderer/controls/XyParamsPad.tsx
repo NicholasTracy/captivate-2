@@ -17,6 +17,7 @@ import { useOutputParam, useRealtimeSelector } from '../redux/realtimeStore'
 import Window2D from '../base/Window2D'
 import {
   SPLIT_CONTROL_MARGIN_RIGHT,
+  SPLIT_CONTROL_NESTED_GAP,
   SPLIT_CONTROL_X_OUTSET,
 } from './splitControlSpacing'
 
@@ -26,11 +27,11 @@ interface Props {
 
 const XY_CENTER_DETENT_RADIUS = 0.04
 
-/** Match XY pad height; same spacing as white / amber / UV sliders. */
+/** Nested beside the pad; root carries peer spacing to the next block. */
 const featherSliderStyle: CSSProperties = {
   height: '180px',
   minHeight: '180px',
-  marginRight: SPLIT_CONTROL_MARGIN_RIGHT,
+  marginRight: 0,
 }
 
 function applyCenterDetent(value: number): number {
@@ -186,6 +187,7 @@ const PadRow = styled.div`
   display: flex;
   flex-direction: row;
   align-items: stretch;
+  gap: ${SPLIT_CONTROL_NESTED_GAP};
 `
 
 const PlotArea = styled.div`
