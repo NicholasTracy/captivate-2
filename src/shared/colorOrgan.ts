@@ -411,6 +411,11 @@ export function sampleColorOrganAt(
   }
 }
 
+/**
+ * Mix Color Organ over split HSB: organ drives hue only.
+ * HSB pad hue is the base; organ lerps hue on top. Saturation and brightness
+ * from the pad stay as-is (applied on top of the organ hue result).
+ */
 export function applyColorOrganToParams(
   params: Params,
   state: ColorOrganState | undefined,
@@ -426,14 +431,43 @@ export function applyColorOrganToParams(
     )
   )
   if (sample === null) return params
+  const baseHue = getParam(params, 'hue')
   return {
     ...params,
-    hue: lerp(getParam(params, 'hue'), sample.hue, mix),
-    saturation: lerp(getParam(params, 'saturation'), sample.saturation, mix),
-    brightness: lerp(getParam(params, 'brightness'), sample.brightness, mix),
+    hue: wrapHue(baseHue + shortestHueDelta(baseHue, sample.hue) * mix),
   }
 }
 
+function rgbToHsv(red: number, green: number, blue: number): {
+  hue: number
+  saturation: number
+  value: number
+} {
+  const r = clamp01(red)
+  const g = clamp01(green)
+  const b = clamp01(blue)
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const delta = max - min
+  let hue = 0
+  if (delta > 0) {
+    if (max === r) hue = ((g - b) / delta) % 6
+    else if (max === g) hue = (b - r) / delta + 2
+    else hue = (r - g) / delta + 4
+    hue /= 6
+    if (hue < 0) hue += 1
+  }
+  return {
+    hue,
+    saturation: max <= 0 ? 0 : delta / max,
+    value: max,
+  }
+}
+
+/**
+ * LED/WLED path: same stack as params — organ mixes hue over the existing
+ * color; keep that color's saturation and brightness.
+ */
 export function applyColorOrganToColors<
   T extends { red: number; green: number; blue: number },
 >(
@@ -454,12 +488,16 @@ export function applyColorOrganToColors<
       )
     )
     if (sample === null) return color
-    const rgb = hsvToRgb(sample.hue, sample.saturation, sample.brightness)
+    const base = rgbToHsv(color.red, color.green, color.blue)
+    const mixedHue = wrapHue(
+      base.hue + shortestHueDelta(base.hue, sample.hue) * mix
+    )
+    const rgb = hsvToRgb(mixedHue, base.saturation, base.value)
     return {
       ...color,
-      red: lerp(color.red, rgb.red, mix),
-      green: lerp(color.green, rgb.green, mix),
-      blue: lerp(color.blue, rgb.blue, mix),
+      red: rgb.red,
+      green: rgb.green,
+      blue: rgb.blue,
     }
   })
 }

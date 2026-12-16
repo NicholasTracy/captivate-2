@@ -824,6 +824,8 @@ export default function ParamsControl({ splitIndex }: Params) {
           showBrightness={isColorWheelOnly}
         />
       )}
+      {/* Color Organ sits behind HSB: organ mixes hue over the pad; S/B stay on top. */}
+      {oneShotEditing ? null : <ColorOrgan splitIndex={splitIndex} />}
       {showHsvPad && <HsvPad splitIndex={splitIndex} />}
       {showAuxColorSliders && (
         <AuxColorRoot>
@@ -894,7 +896,6 @@ export default function ParamsControl({ splitIndex }: Params) {
         <>
           <Randomizer splitIndex={splitIndex} />
           <Chase splitIndex={splitIndex} />
-          <ColorOrgan splitIndex={splitIndex} />
         </>
       )}
       <StrobeControl splitIndex={splitIndex} />
