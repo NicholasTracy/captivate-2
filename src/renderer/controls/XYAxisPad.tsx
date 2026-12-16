@@ -493,8 +493,62 @@ const PadSurface = styled.div`
   border: 1px solid ${(props) => props.theme.colors.divider};
 `
 
+/** Min pad separation before pan/tilt labels share a row/column (normalized). */
+const LABEL_COLLIDE_X = 0.13
+const LABEL_COLLIDE_Y = 0.12
+
+type LaidOutPanLabel = {
+  guide: MoverPadGuides['pan'][number]
+  /** 0 = outer edge, 1 = inset row when colliding */
+  slot: number
+}
+
+type LaidOutTiltLabel = {
+  guide: MoverPadGuides['tilt'][number]
+  /** 0 = outer edge, 1 = inset column when colliding */
+  slot: number
+}
+
+/** Stagger labels that sit too close on the same edge. */
+function layoutPanLabels(
+  guides: MoverPadGuides['pan']
+): LaidOutPanLabel[] {
+  const sorted = [...guides].sort((a, b) => a.x - b.x)
+  const slots: number[] = []
+  for (let i = 0; i < sorted.length; i++) {
+    let slot = 0
+    for (let j = 0; j < i; j++) {
+      if (Math.abs(sorted[i].x - sorted[j].x) < LABEL_COLLIDE_X) {
+        slot = Math.max(slot, slots[j] + 1)
+      }
+    }
+    slots.push(slot % 2)
+  }
+  return sorted.map((guide, i) => ({ guide, slot: slots[i] }))
+}
+
+function layoutTiltLabels(
+  guides: MoverPadGuides['tilt']
+): LaidOutTiltLabel[] {
+  const sorted = [...guides].sort((a, b) => b.y - a.y)
+  const slots: number[] = []
+  for (let i = 0; i < sorted.length; i++) {
+    let slot = 0
+    for (let j = 0; j < i; j++) {
+      if (Math.abs(sorted[i].y - sorted[j].y) < LABEL_COLLIDE_Y) {
+        slot = Math.max(slot, slots[j] + 1)
+      }
+    }
+    slots.push(slot % 2)
+  }
+  return sorted.map((guide, i) => ({ guide, slot: slots[i] }))
+}
+
 /** Faint calibration guides + labels; pad y=0 is bottom (matches useDragMapped). */
 function AxisGuideOverlay({ guides }: { guides: MoverPadGuides }) {
+  const panLabels = layoutPanLabels(guides.pan)
+  const tiltLabels = layoutTiltLabels(guides.tilt)
+
   return (
     <GuideLayer>
       <GuideSvg viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -509,22 +563,34 @@ function AxisGuideOverlay({ guides }: { guides: MoverPadGuides }) {
         ))}
         {guides.pan.map((g) => (
           <line
-            key={`pan-${g.label}`}
+            key={`pan-${g.label}-${g.wrapIndex}`}
             x1={g.x * 100}
             y1={0}
             x2={g.x * 100}
             y2={100}
-            className={g.label === 'Front' ? 'axis-strong' : undefined}
+            className={
+              g.label === 'Front' && g.primary
+                ? 'axis-strong'
+                : g.primary
+                  ? undefined
+                  : 'axis-wrap'
+            }
           />
         ))}
         {guides.tilt.map((g) => (
           <line
-            key={`tilt-${g.label}`}
+            key={`tilt-${g.label}-${g.wrapIndex}`}
             x1={0}
             y1={(1 - g.y) * 100}
             x2={100}
             y2={(1 - g.y) * 100}
-            className={g.label === 'Mid' ? 'axis-strong' : undefined}
+            className={
+              g.label === 'Mid' && g.primary
+                ? 'axis-strong'
+                : g.primary
+                  ? undefined
+                  : 'axis-wrap'
+            }
           />
         ))}
         <circle
@@ -534,13 +600,25 @@ function AxisGuideOverlay({ guides }: { guides: MoverPadGuides }) {
           className="center-dot"
         />
       </GuideSvg>
-      {guides.pan.map((g) => (
-        <PanLabel key={`pan-lbl-${g.label}`} $x={g.x}>
+      {panLabels.map(({ guide: g, slot }) => (
+        <PanLabel
+          key={`pan-lbl-${g.label}-${g.wrapIndex}`}
+          $x={g.x}
+          $edge={g.primary ? 'top' : 'bottom'}
+          $slot={slot}
+          $wrap={!g.primary}
+        >
           {g.label}
         </PanLabel>
       ))}
-      {guides.tilt.map((g) => (
-        <TiltLabel key={`tilt-lbl-${g.label}`} $y={g.y}>
+      {tiltLabels.map(({ guide: g, slot }) => (
+        <TiltLabel
+          key={`tilt-lbl-${g.label}-${g.wrapIndex}`}
+          $y={g.y}
+          $edge={g.primary ? 'right' : 'left'}
+          $slot={slot}
+          $wrap={!g.primary}
+        >
           {g.label}
         </TiltLabel>
       ))}
@@ -572,6 +650,12 @@ const GuideSvg = styled.svg`
     stroke-width: 0.45;
   }
 
+  line.axis-wrap {
+    stroke: #ffffff1c;
+    stroke-width: 0.3;
+    stroke-dasharray: 1.2 1.4;
+  }
+
   .center-dot {
     fill: #ffffff3a;
     stroke: #ffffff66;
@@ -580,27 +664,46 @@ const GuideSvg = styled.svg`
   }
 `
 
-const PanLabel = styled.span<{ $x: number }>`
+const PanLabel = styled.span<{
+  $x: number
+  $edge: 'top' | 'bottom'
+  $slot: number
+  $wrap: boolean
+}>`
   position: absolute;
-  left: ${(p) => p.$x * 100}%;
-  top: 0.2rem;
+  left: ${(p) => Math.min(96, Math.max(4, p.$x * 100))}%;
+  ${(p) =>
+    p.$edge === 'top'
+      ? `top: ${0.18 + p.$slot * 0.72}rem;`
+      : `bottom: ${0.18 + p.$slot * 0.72}rem;`}
   transform: translateX(-50%);
-  font-size: 0.55rem;
+  font-size: 0.52rem;
   letter-spacing: 0.02em;
-  color: #c5d2e688;
+  color: ${(p) => (p.$wrap ? '#c5d2e655' : '#c5d2e688')};
   line-height: 1;
   white-space: nowrap;
   user-select: none;
+  max-width: 3.2rem;
+  overflow: hidden;
+  text-overflow: clip;
 `
 
-const TiltLabel = styled.span<{ $y: number }>`
+const TiltLabel = styled.span<{
+  $y: number
+  $edge: 'left' | 'right'
+  $slot: number
+  $wrap: boolean
+}>`
   position: absolute;
-  right: 0.22rem;
-  top: ${(p) => (1 - p.$y) * 100}%;
+  ${(p) =>
+    p.$edge === 'right'
+      ? `right: ${0.18 + p.$slot * 1.55}rem;`
+      : `left: ${0.18 + p.$slot * 1.55}rem;`}
+  top: ${(p) => Math.min(94, Math.max(6, (1 - p.$y) * 100))}%;
   transform: translateY(-50%);
-  font-size: 0.55rem;
+  font-size: 0.52rem;
   letter-spacing: 0.02em;
-  color: #c5d2e688;
+  color: ${(p) => (p.$wrap ? '#c5d2e655' : '#c5d2e688')};
   line-height: 1;
   white-space: nowrap;
   user-select: none;
