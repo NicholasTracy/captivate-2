@@ -11,6 +11,7 @@ import { SliderMidiOverlay } from '../base/MidiOverlay'
 import { makeSetBaseParamAction } from '../redux/deviceState'
 import { indexArray } from '../../shared/util'
 import ParamXButton from './ParamXButton'
+import { fixtureChannelLeafChannels } from '../../shared/dmxFixtures'
 
 interface Props {
   splitIndex: number
@@ -47,15 +48,17 @@ export default function GoboControl({ splitIndex }: Props) {
       const fixtureType = dmx.fixtureTypesByID[fixtureTypeId]
       if (fixtureType === undefined) continue
       for (const channel of fixtureType.channels) {
-        if (channel.type !== 'goboMap') continue
+        for (const leaf of fixtureChannelLeafChannels(channel)) {
+          if (leaf.type !== 'goboMap') continue
 
-        const channelSlotCount = Math.max(1, channel.gobos.length)
-        if (channelSlotCount > maxSlots) {
-          maxSlots = channelSlotCount
-          selectedLabels = channel.gobos.map((gobo, index) => {
-            const trimmedName = gobo.name.trim()
-            return trimmedName.length > 0 ? trimmedName : `Gobo ${index + 1}`
-          })
+          const channelSlotCount = Math.max(1, leaf.gobos.length)
+          if (channelSlotCount > maxSlots) {
+            maxSlots = channelSlotCount
+            selectedLabels = leaf.gobos.map((gobo, index) => {
+              const trimmedName = gobo.name.trim()
+              return trimmedName.length > 0 ? trimmedName : `Gobo ${index + 1}`
+            })
+          }
         }
       }
     }

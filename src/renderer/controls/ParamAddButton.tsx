@@ -386,30 +386,27 @@ export default function ParamAddButton({ splitIndex }: Props) {
       if (isMoverFixtureType(fixtureType)) {
         supportsMovers = true
       }
-      if (fixtureType.channels.some((channel) => channel.type === 'goboMap')) {
+      const leafChannels = fixtureType.channels.flatMap((channel) =>
+        fixtureChannelLeafChannels(channel)
+      )
+      if (leafChannels.some((channel) => channel.type === 'goboMap')) {
         supportsGobo = true
       }
-      if (
-        fixtureType.channels
-          .flatMap((channel) => fixtureChannelLeafChannels(channel))
-          .some((channel) => channel.type === 'focus')
-      ) {
+      if (leafChannels.some((channel) => channel.type === 'focus')) {
         supportsFocus = true
       }
-      if (fixtureType.channels.some((channel) => channel.type === 'prismMap')) {
+      if (leafChannels.some((channel) => channel.type === 'prismMap')) {
         supportsPrism = true
       }
       if (
-        fixtureType.channels
-          .flatMap((channel) => fixtureChannelLeafChannels(channel))
-          .some((channel) => {
-            return (
-              channel.type === 'master' ||
-              channel.type === 'color' ||
-              channel.type === 'colorMap' ||
-              channel.type === 'strobe'
-            )
-          })
+        leafChannels.some((channel) => {
+          return (
+            channel.type === 'master' ||
+            channel.type === 'color' ||
+            channel.type === 'colorMap' ||
+            channel.type === 'strobe'
+          )
+        })
       ) {
         supportsDmxColorChannels = true
       }
