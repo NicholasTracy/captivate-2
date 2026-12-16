@@ -592,7 +592,7 @@ function AxisGuideOverlay({ guides }: { guides: MoverPadGuides }) {
             x2={g.x * 100}
             y2={100}
             className={
-              g.label === 'Front' && g.primary
+              g.label === 'Center' && g.primary
                 ? 'axis-strong'
                 : g.primary
                   ? undefined
@@ -608,7 +608,7 @@ function AxisGuideOverlay({ guides }: { guides: MoverPadGuides }) {
             x2={100}
             y2={(1 - g.y) * 100}
             className={
-              g.label === 'Mid' && g.primary
+              (g.label === 'Front' || g.label === 'Mid') && g.primary
                 ? 'axis-strong'
                 : g.primary
                   ? undefined
@@ -617,10 +617,10 @@ function AxisGuideOverlay({ guides }: { guides: MoverPadGuides }) {
           />
         ))}
         <circle
-          cx={guides.center.x * 100}
-          cy={(1 - guides.center.y) * 100}
+          cx={guides.home.x * 100}
+          cy={(1 - guides.home.y) * 100}
           r="2.2"
-          className="center-dot"
+          className="home-dot"
         />
       </GuideSvg>
       {labels.map((label) => (
@@ -668,7 +668,7 @@ const GuideSvg = styled.svg`
     stroke-dasharray: 1.2 1.4;
   }
 
-  .center-dot {
+  .home-dot {
     fill: #ffffff3a;
     stroke: #ffffff66;
     stroke-width: 0.35;

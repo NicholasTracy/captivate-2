@@ -33,8 +33,11 @@ export type MoverPadGuides = {
   pan: MoverPadPanGuide[]
   tilt: MoverPadTiltGuide[]
   diagonals: MoverPadDiagonal[]
-  /** Front pan (primary) × Mid tilt — soft center marker. */
-  center: { x: number; y: number }
+  /**
+   * Soft home marker at pan.home × tilt.home (calibrated rest),
+   * not the geometric pad center and not pan.front (“Center”).
+   */
+  home: { x: number; y: number }
 }
 
 export type MoverPadGuideFixture = {
@@ -161,13 +164,17 @@ export function computeMoverPadGuides(
       ? fixtures
       : [{ calibration: initMoverCalibration() }]
 
-  const frontXs: number[] = []
+  /** Vertical “Center” = pan.front (forward pan), not labeled Front. */
+  const centerXs: number[] = []
   const rearXs: number[] = []
   const leftXs: number[] = []
   const rightXs: number[] = []
+  const panHomeXs: number[] = []
+  /** Horizontal “Front” = tilt.forward (audience / forward-facing tilt). */
   const frontYs: number[] = []
   const midYs: number[] = []
   const rearYs: number[] = []
+  const tiltHomeYs: number[] = []
   const panRangeDegs: number[] = []
   const tiltRangeDegs: number[] = []
   const diagA: Array<{ x1: number; y1: number; x2: number; y2: number }> = []
@@ -179,15 +186,17 @@ export function computeMoverPadGuides(
     const tilt = cal.tilt
     const bounds = source.bounds
 
-    frontXs.push(panNorm(pan.front, pan))
+    centerXs.push(panNorm(pan.front, pan))
     rearXs.push(panNorm(pan.back, pan))
     leftXs.push(panNorm(leftPanDmx(cal, bounds), pan))
     rightXs.push(panNorm(rightPanDmx(cal, bounds), pan))
+    panHomeXs.push(panNorm(pan.home, pan))
     panRangeDegs.push(clampPanRangeDeg(Number(pan.rangeDeg)))
 
     frontYs.push(tiltNorm(tilt.forward, tilt))
     midYs.push(tiltNorm(tilt.home, tilt))
     rearYs.push(tiltNorm(rearTiltDmx(cal, source.mountOrientation), tilt))
+    tiltHomeYs.push(tiltNorm(tilt.home, tilt))
     tiltRangeDegs.push(clampTiltRangeDeg(Number(tilt.rangeDeg)))
 
     if (moverBoundsLookCalibrated(bounds) && bounds !== undefined) {
@@ -215,7 +224,7 @@ export function computeMoverPadGuides(
   const panPrimaries = [
     { value: clamp01(average(rearXs)), label: 'Rear' },
     { value: clamp01(average(leftXs)), label: 'Left' },
-    { value: clamp01(average(frontXs)), label: 'Front' },
+    { value: clamp01(average(centerXs)), label: 'Center' },
     { value: clamp01(average(rightXs)), label: 'Right' },
   ]
   const tiltPrimaries = [
@@ -249,14 +258,10 @@ export function computeMoverPadGuides(
     wrapIndex: g.wrapIndex,
   }))
 
-  const frontX =
-    panGuides.find((g) => g.label === 'Front' && g.primary)?.x ??
-    panGuides.find((g) => g.label === 'Front')?.x ??
-    0.5
-  const midY =
-    tiltGuides.find((g) => g.label === 'Mid' && g.primary)?.y ??
-    tiltGuides.find((g) => g.label === 'Mid')?.y ??
-    0.5
+  const home = {
+    x: clamp01(average(panHomeXs)),
+    y: clamp01(average(tiltHomeYs)),
+  }
 
   let diagonals: MoverPadDiagonal[]
   if (diagA.length > 0 && diagB.length > 0) {
@@ -293,6 +298,6 @@ export function computeMoverPadGuides(
     pan: panGuides,
     tilt: tiltGuides,
     diagonals,
-    center: { x: frontX, y: midY },
+    home,
   }
 }
