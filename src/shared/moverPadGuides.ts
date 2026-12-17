@@ -10,7 +10,11 @@ import {
   mapNormalizedToAxisPhysicalDmx,
 } from './dmxUtil'
 import { moverBoundsLookCalibrated } from './moverBoundsMath'
-import { beamDirectionFromPanTiltDmx } from './moverKinematics'
+import {
+  beamDirectionFromPanTiltDmx,
+  freeAimPanAxisCalibration,
+  mapPanYawDegToDmx,
+} from './moverKinematics'
 
 export type MoverPadPanGuide = {
   x: number
@@ -124,12 +128,7 @@ function offsetDmxByDegrees(
 
 /** Same Free Aim pad space as {@link mapRawPadToIdealDmx}: 0.5 = pan.front. */
 function panNorm(dmx: number, cal: MoverCalibration['pan']): number {
-  return mapAxisPhysicalDmxToNormalized(dmx, {
-    min: cal.min,
-    max: cal.max,
-    invert: cal.invert === true,
-    center: cal.front,
-  })
+  return mapAxisPhysicalDmxToNormalized(dmx, freeAimPanAxisCalibration(cal))
 }
 
 /** Same Free Aim pad space as {@link mapRawPadToIdealDmx}: 0.5 = tilt.home. */
@@ -202,24 +201,9 @@ function panGuideDmxs(
     left = (Number(bounds.topLeft.pan) + Number(bounds.bottomLeft.pan)) / 2
     right = (Number(bounds.topRight.pan) + Number(bounds.bottomRight.pan)) / 2
   } else {
-    left = offsetDmxByDegrees(
-      center,
-      90,
-      pan.min,
-      pan.min,
-      pan.max,
-      rangeDeg,
-      -1
-    )
-    right = offsetDmxByDegrees(
-      center,
-      90,
-      pan.max,
-      pan.min,
-      pan.max,
-      rangeDeg,
-      1
-    )
+    // Same ±90° stage headings as IK / Free Aim (+X = stage right).
+    left = mapPanYawDegToDmx(-90, pan)
+    right = mapPanYawDegToDmx(90, pan)
   }
 
   return {
@@ -297,12 +281,10 @@ export function applyBeamRelativeTiltLabels(
   const cal = options.calibration
   const pan = cal.pan
   const tilt = cal.tilt
-  const panDmx = mapNormalizedToAxisPhysicalDmx(clamp01(options.panPadX), {
-    min: pan.min,
-    max: pan.max,
-    invert: pan.invert === true,
-    center: pan.front,
-  })
+  const panDmx = mapNormalizedToAxisPhysicalDmx(
+    clamp01(options.panPadX),
+    freeAimPanAxisCalibration(pan)
+  )
 
   const beamYForPadY = (padY: number): number => {
     const tiltDmx = mapNormalizedToAxisPhysicalDmx(clamp01(padY), {
@@ -378,12 +360,10 @@ function beamYAtPad(
 ): number {
   const pan = calibration.pan
   const tilt = calibration.tilt
-  const panDmx = mapNormalizedToAxisPhysicalDmx(clamp01(panPadX), {
-    min: pan.min,
-    max: pan.max,
-    invert: pan.invert === true,
-    center: pan.front,
-  })
+  const panDmx = mapNormalizedToAxisPhysicalDmx(
+    clamp01(panPadX),
+    freeAimPanAxisCalibration(pan)
+  )
   const tiltDmx = mapNormalizedToAxisPhysicalDmx(clamp01(tiltPadY), {
     min: tilt.min,
     max: tilt.max,
