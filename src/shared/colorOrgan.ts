@@ -22,12 +22,40 @@ export type ColorOrganFixtureLayout =
   | 'left-to-right'
   | 'right-to-left'
   | 'center-out'
+  | 'front-to-back'
+  | 'back-to-front'
 
-export const COLOR_ORGAN_FIXTURE_LAYOUTS: ColorOrganFixtureLayout[] = [
+/** Always available (XY). */
+export const COLOR_ORGAN_FIXTURE_LAYOUTS_XY: ColorOrganFixtureLayout[] = [
   'left-to-right',
   'right-to-left',
   'center-out',
 ]
+
+/** Extra maps when Enable Z Depth is on (fixture window.z). */
+export const COLOR_ORGAN_FIXTURE_LAYOUTS_Z: ColorOrganFixtureLayout[] = [
+  'front-to-back',
+  'back-to-front',
+]
+
+export const COLOR_ORGAN_FIXTURE_LAYOUTS: ColorOrganFixtureLayout[] = [
+  ...COLOR_ORGAN_FIXTURE_LAYOUTS_XY,
+  ...COLOR_ORGAN_FIXTURE_LAYOUTS_Z,
+]
+
+export function colorOrganFixtureLayoutsForDepth(
+  zDepthEnabled: boolean
+): ColorOrganFixtureLayout[] {
+  return zDepthEnabled
+    ? COLOR_ORGAN_FIXTURE_LAYOUTS
+    : COLOR_ORGAN_FIXTURE_LAYOUTS_XY
+}
+
+export function colorOrganFixtureLayoutUsesZ(
+  layout: ColorOrganFixtureLayout
+): boolean {
+  return layout === 'front-to-back' || layout === 'back-to-front'
+}
 
 export function colorOrganFixtureLayoutLabel(
   layout: ColorOrganFixtureLayout
@@ -37,6 +65,10 @@ export function colorOrganFixtureLayoutLabel(
       return 'Right → Left'
     case 'center-out':
       return 'Center Out'
+    case 'front-to-back':
+      return 'Front → Back'
+    case 'back-to-front':
+      return 'Back → Front'
     case 'left-to-right':
     default:
       return 'Left → Right'
@@ -58,6 +90,8 @@ export interface ColorOrganOptions {
    * left-to-right: low→high left to right (default).
    * right-to-left: horizontal flip.
    * center-out: spectrum starts at center and runs outward on both sides.
+   * front-to-back / back-to-front: along fixture Z (Enable Z Depth); front =
+   * toward stage on the XZ map.
    */
   fixtureLayout: ColorOrganFixtureLayout
 }
@@ -134,7 +168,7 @@ export function mapColorOrganFixturePosition(
   layout: ColorOrganFixtureLayout = 'left-to-right'
 ): number {
   const p = clamp01(position)
-  if (layout === 'right-to-left') {
+  if (layout === 'right-to-left' || layout === 'back-to-front') {
     return 1 - p
   }
   if (layout === 'center-out') {
@@ -142,6 +176,7 @@ export function mapColorOrganFixturePosition(
     // spanNormalizeColorOrganPositions for DMX fixture banks.
     return clamp01(Math.abs(p - 0.5) * 2)
   }
+  // left-to-right and front-to-back: identity on the axis position fed in.
   return p
 }
 
@@ -161,11 +196,38 @@ export function normalizeColorOrganFixtureLayout(
   if (
     value === 'left-to-right' ||
     value === 'right-to-left' ||
-    value === 'center-out'
+    value === 'center-out' ||
+    value === 'front-to-back' ||
+    value === 'back-to-front'
   ) {
     return value
   }
   return 'left-to-right'
+}
+
+/**
+ * Fixture bank axis for Color Organ maps.
+ * XY layouts use X (or Y when chase slot axis is vertical).
+ * Front/Back use window.z (high z = toward stage / front on XZ map → inverted
+ * so front maps to spectrum 0 before layout flip).
+ */
+export function colorOrganFixtureBankPosition(
+  window:
+    | { x?: { pos?: number }; y?: { pos?: number }; z?: { pos?: number } }
+    | undefined,
+  layout: ColorOrganFixtureLayout,
+  options: { mappedSlotAxis?: 'horizontal' | 'vertical' } = {}
+): number {
+  if (colorOrganFixtureLayoutUsesZ(layout)) {
+    const z = Number(window?.z?.pos)
+    const zPos = Number.isFinite(z) ? z : 0.5
+    return clamp01(1 - zPos)
+  }
+  const x = Number(window?.x?.pos)
+  const y = Number(window?.y?.pos)
+  const xPos = Number.isFinite(x) ? x : 0.5
+  const yPos = Number.isFinite(y) ? y : 0.5
+  return options.mappedSlotAxis === 'vertical' ? clamp01(1 - yPos) : clamp01(xPos)
 }
 
 export function initColorOrganState(): ColorOrganState {
