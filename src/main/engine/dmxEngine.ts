@@ -842,6 +842,11 @@ function calculateDmxForUniverse(
     const scenes = state.control.light
     const activeScene = scenes.byId[scenes.active]
     const plannerNamespace = `u${universeIndex}`
+    // Channels are pre-filled with fixture defaults (e.g. Prism defaultIndex=On).
+    // Scene writes must replace that baseline on first touch; HTP only across
+    // later splits. Otherwise Math.max(defaultOn, sceneOff) keeps prism stuck on
+    // and low Pattern gobos never win below the default gobo DMX.
+    const sceneTouchedChannels = new Set<number>()
 
     if (activeScene?.splitScenes) {
       for (const [{ outputParams, randomizer, chase, colorOrgan }, splitScene] of zip(
@@ -1073,7 +1078,12 @@ function calculateDmxForUniverse(
           if (channel.type === 'axis') {
             // Axis channels should use the exact computed DMX value.
             writeDmxChannel(channels, channelIdx, nextValue)
+          } else if (!sceneTouchedChannels.has(channelIdx)) {
+            // First scene source for this channel replaces the default baseline.
+            writeDmxChannel(channels, channelIdx, nextValue)
+            sceneTouchedChannels.add(channelIdx)
           } else {
+            // Additional splits HTP against each other (not against defaults).
             writeDmxChannel(
               channels,
               channelIdx,
