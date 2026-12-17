@@ -23,10 +23,8 @@ import {
   MOVER_TANDEM_MAX_SPREAD,
 } from '../../shared/moverPadTargets'
 import {
-  applyBeamRelativeTiltLabels,
   computeMoverPadGuides,
   estimateBeamElevation01,
-  estimatePanHeadingDeg,
   tiltPadRaisesBeamElevation,
   type MoverPadGuides,
 } from '../../shared/moverPadGuides'
@@ -629,11 +627,8 @@ function placeLabelAvoidingCollisions(
 }
 
 function buildOnLineLabels(guides: MoverPadGuides): OnLineLabel[] {
-  // Sparse Cartesian chrome: Center + Mid / Floor / Ceiling only.
-  // Pan L/R/Rear live on the beam-relative polar ring instead.
-  const drawnPan = guides.pan.filter(
-    (g) => g.primary && g.label === 'Center'
-  )
+  // Primary Cartesian chrome: pan L/C/R/Rear + gravity Floor/Ceiling.
+  const drawnPan = guides.pan.filter((g) => g.primary)
   const drawnTilt = guides.tilt.filter((g) => g.primary)
   const panXs = drawnPan.map((g) => g.x)
   const tiltYs = drawnTilt.map((g) => g.y)
@@ -651,7 +646,7 @@ function buildOnLineLabels(guides: MoverPadGuides): OnLineLabel[] {
             ...panGapMids.slice(0, index % panGapMids.length),
           ]
     const seed: OnLineLabel = {
-      key: `pan-${g.label}-${g.wrapIndex}`,
+      key: `pan-${g.label}-${g.wrapIndex}-${g.x.toFixed(3)}`,
       text: g.label,
       x: g.x,
       y: rotatedMids[0] ?? 0.5,
@@ -670,7 +665,7 @@ function buildOnLineLabels(guides: MoverPadGuides): OnLineLabel[] {
             ...tiltGapMids.slice(0, index % tiltGapMids.length),
           ]
     const seed: OnLineLabel = {
-      key: `tilt-${g.label}-${g.wrapIndex}`,
+      key: `tilt-${g.label}-${g.wrapIndex}-${g.y.toFixed(3)}`,
       text: g.label,
       x: rotatedMids[0] ?? 0.5,
       y: g.y,
@@ -683,21 +678,7 @@ function buildOnLineLabels(guides: MoverPadGuides): OnLineLabel[] {
   return placed
 }
 
-function polarPoint(
-  cx: number,
-  cy: number,
-  radius: number,
-  angleDeg: number
-): { x: number; y: number } {
-  // 0° = beam-forward (up on pad); clockwise with increasing pan heading.
-  const rad = ((angleDeg - 90) * Math.PI) / 180
-  return {
-    x: cx + radius * Math.cos(rad),
-    y: cy + radius * Math.sin(rad),
-  }
-}
-
-/** Sparse Center/Mid/Floor/Ceiling lines + beam-relative polar heading ring. */
+/** Cartesian L/C/R/Rear + gravity Floor/Ceiling; elevation rail; no polar ring. */
 function AxisGuideOverlay({
   guides,
   panX,
@@ -707,13 +688,7 @@ function AxisGuideOverlay({
   panX: number
   tiltY: number
 }) {
-  const liveGuides = applyBeamRelativeTiltLabels(guides, {
-    panPadX: panX,
-    calibration: guides.calibration,
-    mountOrientation: guides.mountOrientation,
-  })
-  const labels = buildOnLineLabels(liveGuides)
-  const headingDeg = estimatePanHeadingDeg(panX, liveGuides)
+  const labels = buildOnLineLabels(guides)
   const elevation01 = estimateBeamElevation01(
     panX,
     tiltY,
@@ -727,22 +702,6 @@ function AxisGuideOverlay({
     guides.mountOrientation
   )
 
-  const cx = 50
-  const cy = 50
-  const ringR = 30
-  // Beam-forward is fixed at top of ring (0°). Stage Front tick moves with pan:
-  // at heading 0 it sits on beam-forward; at 180° it sits at the bottom.
-  const stageFrontAngle = -headingDeg
-  const beamTip = polarPoint(cx, cy, ringR, 0)
-  const beamBase = polarPoint(cx, cy, ringR - 5.5, 0)
-  const stageFront = polarPoint(cx, cy, ringR + 1.2, stageFrontAngle)
-  const stageLeft = polarPoint(cx, cy, ringR + 0.6, stageFrontAngle - 90)
-  const stageRight = polarPoint(cx, cy, ringR + 0.6, stageFrontAngle + 90)
-  const stageRear = polarPoint(cx, cy, ringR + 0.6, stageFrontAngle + 180)
-
-  const centerX =
-    liveGuides.pan.find((g) => g.label === 'Center' && g.primary)?.x ?? 0.5
-
   // Elevation rail on pad right: Floor/Ceiling ends follow which pad-Y raises
   // beam elevation at the current pose (updates past zenith / hung / invert).
   const elevRailX = 0.92
@@ -755,59 +714,34 @@ function AxisGuideOverlay({
   return (
     <GuideLayer>
       <GuideSvg viewBox="0 0 100 100" preserveAspectRatio="none">
-        {/* Center pan only — no wrap / L / R / Rear verticals */}
-        <line
-          x1={centerX * 100}
-          y1={0}
-          x2={centerX * 100}
-          y2={100}
-          className="axis-strong"
-        />
-        {liveGuides.tilt
+        {guides.pan
           .filter((g) => g.primary)
           .map((g) => (
             <line
-              key={`tilt-${g.label}-${g.wrapIndex}`}
+              key={`pan-${g.label}-${g.wrapIndex}-${g.x.toFixed(3)}`}
+              x1={g.x * 100}
+              y1={0}
+              x2={g.x * 100}
+              y2={100}
+              className={g.label === 'Center' ? 'axis-strong' : undefined}
+            />
+          ))}
+        {guides.tilt
+          .filter((g) => g.primary)
+          .map((g) => (
+            <line
+              key={`tilt-${g.label}-${g.wrapIndex}-${g.y.toFixed(3)}`}
               x1={0}
               y1={(1 - g.y) * 100}
               x2={100}
               y2={(1 - g.y) * 100}
               className={
-                g.label === 'Mid' || g.label === 'Ceiling' || g.label === 'Floor'
+                g.label === 'Ceiling' || g.label === 'Floor'
                   ? 'axis-strong'
                   : undefined
               }
             />
           ))}
-
-        <circle cx={cx} cy={cy} r={ringR} className="polar-ring" />
-        {/* Beam-forward notch (fixed at top) */}
-        <line
-          x1={beamBase.x}
-          y1={beamBase.y}
-          x2={beamTip.x}
-          y2={beamTip.y}
-          className="polar-beam"
-        />
-        <polygon
-          points={`${beamTip.x},${beamTip.y - 0.2} ${beamTip.x - 1.6},${beamTip.y + 2.8} ${beamTip.x + 1.6},${beamTip.y + 2.8}`}
-          className="polar-beam-head"
-        />
-        {/* Absolute stage ticks — rotate with pan heading */}
-        <circle
-          cx={stageFront.x}
-          cy={stageFront.y}
-          r="1.7"
-          className="polar-stage-front"
-        />
-        <circle cx={stageLeft.x} cy={stageLeft.y} r="1.1" className="polar-stage" />
-        <circle
-          cx={stageRight.x}
-          cy={stageRight.y}
-          r="1.1"
-          className="polar-stage"
-        />
-        <circle cx={stageRear.x} cy={stageRear.y} r="1.1" className="polar-stage" />
 
         {/* Beam-elevation rail — marker tracks world up/down at current pan */}
         <line
@@ -843,22 +777,12 @@ function AxisGuideOverlay({
           {label.text}
         </OnLineLabel>
       ))}
-      <PolarCaption $x={0.5} $y={0.5 + ringR / 100 + 0.08}>
-        Beam ↑
-      </PolarCaption>
-      <PolarCaption
-        $x={stageFront.x / 100}
-        $y={1 - stageFront.y / 100}
-        $strong
-      >
-        Stage F
-      </PolarCaption>
-      <PolarCaption $x={elevRailX} $y={ceilingY}>
+      <ElevCaption $x={elevRailX} $y={ceilingY}>
         Ceiling
-      </PolarCaption>
-      <PolarCaption $x={elevRailX} $y={floorY}>
+      </ElevCaption>
+      <ElevCaption $x={elevRailX} $y={floorY}>
         Floor
-      </PolarCaption>
+      </ElevCaption>
     </GuideLayer>
   )
 }
@@ -885,38 +809,6 @@ const GuideSvg = styled.svg`
   line.axis-strong {
     stroke: #ffffff48;
     stroke-width: 0.45;
-  }
-
-  .polar-ring {
-    fill: none;
-    stroke: #ffffff30;
-    stroke-width: 0.4;
-    vector-effect: non-scaling-stroke;
-  }
-
-  .polar-beam {
-    stroke: #9ec5ffaa;
-    stroke-width: 0.55;
-    stroke-linecap: round;
-    vector-effect: non-scaling-stroke;
-  }
-
-  .polar-beam-head {
-    fill: #9ec5ffbb;
-  }
-
-  .polar-stage-front {
-    fill: #f0d59acc;
-    stroke: #f5e6c0ee;
-    stroke-width: 0.25;
-    vector-effect: non-scaling-stroke;
-  }
-
-  .polar-stage {
-    fill: #ffffff40;
-    stroke: #ffffff66;
-    stroke-width: 0.2;
-    vector-effect: non-scaling-stroke;
   }
 
   .elev-rail {
@@ -963,10 +855,9 @@ const OnLineLabel = styled.span<{
   text-shadow: 0 0 2px #000c;
 `
 
-const PolarCaption = styled.span<{
+const ElevCaption = styled.span<{
   $x: number
   $y: number
-  $strong?: boolean
 }>`
   position: absolute;
   left: ${(p) => p.$x * 100}%;
@@ -975,7 +866,7 @@ const PolarCaption = styled.span<{
   font-size: 0.45rem;
   letter-spacing: 0.03em;
   text-transform: uppercase;
-  color: ${(p) => (p.$strong ? '#f0d59add' : '#9ec5ffbb')};
+  color: #c8e0ffbb;
   line-height: 1;
   white-space: nowrap;
   user-select: none;
