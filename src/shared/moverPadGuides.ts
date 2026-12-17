@@ -48,7 +48,7 @@ export type MoverPadGuides = {
    * not the geometric pad center and not pan.front (“Center”).
    */
   home: { x: number; y: number }
-  /** Averaged cal used for live beam-relative Floor/Ceiling + elevation. */
+  /** Averaged cal used for elevation rail + kinematics helpers. */
   calibration: MoverCalibration
   /** Dominant mount among sources (`inverted` if any hung). */
   mountOrientation?: MoverMountOrientation
@@ -60,7 +60,7 @@ export type MoverPadGuideFixture = {
   mountOrientation?: Fixture['moverMountOrientation']
 }
 
-/** Minimum pad separation between Mid and Floor/Ceiling (or Center and L/R). */
+/** Minimum pad separation between Ceiling/Floor/Center lines (or L/R). */
 const GUIDE_MIN_SEP = 0.04
 
 function clamp01(value: number): number {
@@ -142,8 +142,8 @@ function tiltNorm(dmx: number, cal: MoverCalibration['tilt']): number {
 }
 
 /**
- * Straight up/down by mount — Mid / origin for ±90° Floor & Ceiling.
- * Upright → ceiling reference (up); hung → floor reference (down).
+ * Straight up/down by mount — center horizontal guide origin for ±90° outers.
+ * Upright → ceiling reference (`tilt.up`); hung → floor reference (`tilt.down`).
  */
 function midTiltDmx(
   cal: MoverCalibration,
@@ -158,22 +158,38 @@ function midTiltDmx(
 }
 
 /**
- * Tilt detent geometry from Mid (vertical by mount) ± 90° of travel toward
- * `tilt.up` / `tilt.down`. Live Floor/Ceiling *labels* are assigned by
- * {@link applyBeamRelativeTiltLabels} from beam elevation at the current pan.
+ * Tilt detent geometry: center = vertical by mount, outers = ±90° toward
+ * `tilt.up` / `tilt.down`. Labels are mount-gravity (not beam-relative):
+ * upright center=Ceiling / outers=Floor; hung center=Floor / outers=Ceiling.
  */
 function tiltGuideDmxs(
   cal: MoverCalibration,
   mountOrientation: Fixture['moverMountOrientation'] | undefined
-): { ceiling: number; mid: number; floor: number } {
+): { outerTowardUp: number; mid: number; outerTowardDown: number } {
   const tilt = cal.tilt
   const rangeDeg = clampTiltRangeDeg(Number(tilt.rangeDeg))
   const mid = midTiltDmx(cal, mountOrientation)
   const up = clampIntoAxis(Number(tilt.up), tilt.min, tilt.max)
   const down = clampIntoAxis(Number(tilt.down), tilt.min, tilt.max)
-  const ceiling = offsetDmxByDegrees(mid, 90, up, tilt.min, tilt.max, rangeDeg, 1)
-  const floor = offsetDmxByDegrees(mid, 90, down, tilt.min, tilt.max, rangeDeg, -1)
-  return { ceiling, mid, floor }
+  const outerTowardUp = offsetDmxByDegrees(
+    mid,
+    90,
+    up,
+    tilt.min,
+    tilt.max,
+    rangeDeg,
+    1
+  )
+  const outerTowardDown = offsetDmxByDegrees(
+    mid,
+    90,
+    down,
+    tilt.min,
+    tilt.max,
+    rangeDeg,
+    -1
+  )
+  return { outerTowardUp, mid, outerTowardDown }
 }
 
 /**
@@ -229,15 +245,15 @@ function emitPrimaries(options: {
 }
 
 /**
- * Drop guides that land on top of another. Prefer Mid/Center, then Floor/Ceiling
- * / Left / Right, so stacked labels never sit on Mid.
+ * Drop guides that land on top of another. Prefer Center / single Gravity
+ * center (Ceiling upright / Floor hung), then L/R / outer Floor/Ceiling.
  */
 function dedupeCloseGuides<
   T extends { value: number; label: string; primary: boolean; wrapIndex: number }
 >(guides: T[]): T[] {
   const rank = (guide: T): number => {
     let score = guide.primary ? 10 : 0
-    if (guide.label === 'Mid' || guide.label === 'Center') score += 3
+    if (guide.label === 'Center') score += 3
     else if (
       guide.label === 'Floor' ||
       guide.label === 'Ceiling' ||
@@ -263,93 +279,6 @@ function dedupeCloseGuides<
     }
   }
   return kept
-}
-
-/**
- * Re-assign Floor/Ceiling from current pan by which tilt pose aims the beam
- * more toward world ceiling (higher beam.y) vs floor. Updates with beam
- * orientation (pan + mount), not fixed Mid±90° name tags.
- */
-export function applyBeamRelativeTiltLabels(
-  guides: MoverPadGuides,
-  options: {
-    panPadX: number
-    calibration: MoverCalibration
-    mountOrientation?: MoverMountOrientation
-  }
-): MoverPadGuides {
-  const cal = options.calibration
-  const pan = cal.pan
-  const tilt = cal.tilt
-  const panDmx = mapNormalizedToAxisPhysicalDmx(
-    clamp01(options.panPadX),
-    freeAimPanAxisCalibration(pan)
-  )
-
-  const beamYForPadY = (padY: number): number => {
-    const tiltDmx = mapNormalizedToAxisPhysicalDmx(clamp01(padY), {
-      min: tilt.min,
-      max: tilt.max,
-      invert: tilt.invert === true,
-      center: tilt.home,
-    })
-    return beamDirectionFromPanTiltDmx({
-      panDmx,
-      tiltDmx,
-      mountOrientation: options.mountOrientation,
-      calibration: cal,
-    }).y
-  }
-
-  const midGuide = guides.tilt.find((g) => g.primary && g.label === 'Mid')
-  const midBeamY =
-    midGuide !== undefined ? beamYForPadY(midGuide.y) : 0
-
-  const scored = guides.tilt
-    .filter((g) => g.primary && g.label !== 'Mid')
-    .map((g) => ({ guide: g, beamY: beamYForPadY(g.y) }))
-    .sort((a, b) => a.beamY - b.beamY)
-
-  if (scored.length === 0) {
-    return guides
-  }
-
-  // Two+ guides: lowest beam.y = Floor, highest = Ceiling (updates with pan /
-  // mount / rotation). Single remaining guide (Mid at travel extreme): label
-  // vs Mid beam elevation.
-  const floorGuide =
-    scored.length >= 2
-      ? scored[0]!.guide
-      : scored[0]!.beamY < midBeamY
-        ? scored[0]!.guide
-        : null
-  const ceilingGuide =
-    scored.length >= 2
-      ? scored[scored.length - 1]!.guide
-      : scored[0]!.beamY >= midBeamY
-        ? scored[0]!.guide
-        : null
-
-  const nextTilt = guides.tilt.map((g) => {
-    if (!g.primary || g.label === 'Mid') return g
-    if (
-      floorGuide !== null &&
-      g.y === floorGuide.y &&
-      g.wrapIndex === floorGuide.wrapIndex
-    ) {
-      return { ...g, label: 'Floor' }
-    }
-    if (
-      ceilingGuide !== null &&
-      g.y === ceilingGuide.y &&
-      g.wrapIndex === ceilingGuide.wrapIndex
-    ) {
-      return { ...g, label: 'Ceiling' }
-    }
-    return g
-  })
-
-  return { ...guides, tilt: nextTilt }
 }
 
 function beamYAtPad(
@@ -421,8 +350,8 @@ export function tiltPadRaisesBeamElevation(
 
 /**
  * Map each fixture's mover calibration into Free Aim pad coordinates.
- * Tilt: Mid + Floor/Ceiling at ±90° toward down/up. Pan: L/C/R/Rear for
- * drawn guides and soft detents (no wrap duplicates).
+ * Tilt: gravity labels — upright Ceiling at center + Floor at ±90°;
+ * hung Floor at center + Ceiling at ±90°. Pan: L/C/R/Rear.
  */
 export function computeMoverPadGuides(
   fixtures: ReadonlyArray<MoverPadGuideFixture>
@@ -437,9 +366,9 @@ export function computeMoverPadGuides(
   const leftDmxs: number[] = []
   const rightDmxs: number[] = []
   const panHomeXs: number[] = []
-  const ceilingDmxs: number[] = []
+  const outerTowardUpDmxs: number[] = []
   const midDmxs: number[] = []
-  const floorDmxs: number[] = []
+  const outerTowardDownDmxs: number[] = []
   const tiltHomeYs: number[] = []
   const panRangeDegs: number[] = []
   const tiltRangeDegs: number[] = []
@@ -469,9 +398,9 @@ export function computeMoverPadGuides(
     panMaxs.push(Number(pan.max))
     panCals.push(pan)
 
-    ceilingDmxs.push(tiltGuides.ceiling)
+    outerTowardUpDmxs.push(tiltGuides.outerTowardUp)
     midDmxs.push(tiltGuides.mid)
-    floorDmxs.push(tiltGuides.floor)
+    outerTowardDownDmxs.push(tiltGuides.outerTowardDown)
     tiltHomeYs.push(tiltNorm(tilt.home, tilt))
     tiltRangeDegs.push(clampTiltRangeDeg(Number(tilt.rangeDeg)))
     tiltMins.push(Number(tilt.min))
@@ -499,6 +428,12 @@ export function computeMoverPadGuides(
     invert: tiltCals.some((t) => t.invert === true),
   }
 
+  const hung = sources.some((s) => s.mountOrientation === 'inverted')
+  // Upright: center = Ceiling, both ±90° = Floor.
+  // Hung: center = Floor, both ±90° = Ceiling (gravity-correct swap).
+  const centerLabel = hung ? 'Floor' : 'Ceiling'
+  const outerLabel = hung ? 'Ceiling' : 'Floor'
+
   const panPrimaries = [
     { dmx: average(rearPanDmxs), label: 'Rear' },
     { dmx: average(leftDmxs), label: 'Left' },
@@ -506,9 +441,9 @@ export function computeMoverPadGuides(
     { dmx: average(rightDmxs), label: 'Right' },
   ]
   const tiltPrimaries = [
-    { dmx: average(ceilingDmxs), label: 'Ceiling' },
-    { dmx: average(midDmxs), label: 'Mid' },
-    { dmx: average(floorDmxs), label: 'Floor' },
+    { dmx: average(outerTowardUpDmxs), label: outerLabel },
+    { dmx: average(midDmxs), label: centerLabel },
+    { dmx: average(outerTowardDownDmxs), label: outerLabel },
   ]
 
   const panGuides: MoverPadPanGuide[] = emitPrimaries({
@@ -530,8 +465,6 @@ export function computeMoverPadGuides(
     primary: g.primary,
     wrapIndex: g.wrapIndex,
   }))
-
-  const hung = sources.some((s) => s.mountOrientation === 'inverted')
 
   return {
     pan: panGuides,

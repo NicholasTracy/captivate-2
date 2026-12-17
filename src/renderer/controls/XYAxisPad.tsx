@@ -23,7 +23,6 @@ import {
   MOVER_TANDEM_MAX_SPREAD,
 } from '../../shared/moverPadTargets'
 import {
-  applyBeamRelativeTiltLabels,
   computeMoverPadGuides,
   estimateBeamElevation01,
   tiltPadRaisesBeamElevation,
@@ -628,7 +627,7 @@ function placeLabelAvoidingCollisions(
 }
 
 function buildOnLineLabels(guides: MoverPadGuides): OnLineLabel[] {
-  // Primary Cartesian chrome: pan L / Center / R / Rear + Mid / Floor / Ceiling.
+  // Primary Cartesian chrome: pan L/C/R/Rear + gravity Floor/Ceiling.
   const drawnPan = guides.pan.filter((g) => g.primary)
   const drawnTilt = guides.tilt.filter((g) => g.primary)
   const panXs = drawnPan.map((g) => g.x)
@@ -647,7 +646,7 @@ function buildOnLineLabels(guides: MoverPadGuides): OnLineLabel[] {
             ...panGapMids.slice(0, index % panGapMids.length),
           ]
     const seed: OnLineLabel = {
-      key: `pan-${g.label}-${g.wrapIndex}`,
+      key: `pan-${g.label}-${g.wrapIndex}-${g.x.toFixed(3)}`,
       text: g.label,
       x: g.x,
       y: rotatedMids[0] ?? 0.5,
@@ -666,7 +665,7 @@ function buildOnLineLabels(guides: MoverPadGuides): OnLineLabel[] {
             ...tiltGapMids.slice(0, index % tiltGapMids.length),
           ]
     const seed: OnLineLabel = {
-      key: `tilt-${g.label}-${g.wrapIndex}`,
+      key: `tilt-${g.label}-${g.wrapIndex}-${g.y.toFixed(3)}`,
       text: g.label,
       x: rotatedMids[0] ?? 0.5,
       y: g.y,
@@ -679,7 +678,7 @@ function buildOnLineLabels(guides: MoverPadGuides): OnLineLabel[] {
   return placed
 }
 
-/** Cartesian L/C/R/Rear + Mid/Floor/Ceiling; elevation rail; no polar ring. */
+/** Cartesian L/C/R/Rear + gravity Floor/Ceiling; elevation rail; no polar ring. */
 function AxisGuideOverlay({
   guides,
   panX,
@@ -689,12 +688,7 @@ function AxisGuideOverlay({
   panX: number
   tiltY: number
 }) {
-  const liveGuides = applyBeamRelativeTiltLabels(guides, {
-    panPadX: panX,
-    calibration: guides.calibration,
-    mountOrientation: guides.mountOrientation,
-  })
-  const labels = buildOnLineLabels(liveGuides)
+  const labels = buildOnLineLabels(guides)
   const elevation01 = estimateBeamElevation01(
     panX,
     tiltY,
@@ -720,11 +714,11 @@ function AxisGuideOverlay({
   return (
     <GuideLayer>
       <GuideSvg viewBox="0 0 100 100" preserveAspectRatio="none">
-        {liveGuides.pan
+        {guides.pan
           .filter((g) => g.primary)
           .map((g) => (
             <line
-              key={`pan-${g.label}-${g.wrapIndex}`}
+              key={`pan-${g.label}-${g.wrapIndex}-${g.x.toFixed(3)}`}
               x1={g.x * 100}
               y1={0}
               x2={g.x * 100}
@@ -732,17 +726,17 @@ function AxisGuideOverlay({
               className={g.label === 'Center' ? 'axis-strong' : undefined}
             />
           ))}
-        {liveGuides.tilt
+        {guides.tilt
           .filter((g) => g.primary)
           .map((g) => (
             <line
-              key={`tilt-${g.label}-${g.wrapIndex}`}
+              key={`tilt-${g.label}-${g.wrapIndex}-${g.y.toFixed(3)}`}
               x1={0}
               y1={(1 - g.y) * 100}
               x2={100}
               y2={(1 - g.y) * 100}
               className={
-                g.label === 'Mid' || g.label === 'Ceiling' || g.label === 'Floor'
+                g.label === 'Ceiling' || g.label === 'Floor'
                   ? 'axis-strong'
                   : undefined
               }
