@@ -327,7 +327,8 @@ const colorMapLookupCache = new WeakMap<ChannelColorMap, IndexedColorMapEntry[]>
 
 function buildColorMapLookup(
   channel: ChannelColorMap,
-  bandMin: number = DMX_MIN_VALUE
+  bandMin: number = DMX_MIN_VALUE,
+  options?: { absoluteSlotValues?: boolean; bandMax?: number }
 ): IndexedColorMapEntry[] {
   const validColors = channel.colors.filter((color) => Number.isFinite(color.max))
   if (validColors.length === 0) {
@@ -335,6 +336,11 @@ function buildColorMapLookup(
   }
 
   const floor = clampColorMapDmxValue(bandMin, DMX_MIN_VALUE)
+  const bandMax = clampColorMapDmxValue(
+    Math.max(floor, options?.bandMax ?? DMX_MAX_VALUE),
+    DMX_MAX_VALUE
+  )
+  const absoluteSlotValues = options?.absoluteSlotValues === true
   const rawHueValues = validColors
     .map((color) => Number(color.hue))
     .filter((value) => Number.isFinite(value))
@@ -357,6 +363,16 @@ function buildColorMapLookup(
     }))
     .sort((left, right) => left.max - right.max)
     .map((color, index, sortedColors) => {
+      if (absoluteSlotValues) {
+        return {
+          hue: color.hue,
+          saturation: color.saturation,
+          kind: color.kind,
+          // Nested split bands: authored max is the absolute channel value.
+          outputDmx: Math.min(bandMax, Math.max(floor, color.max)),
+        }
+      }
+
       const previousMax = index > 0 ? sortedColors[index - 1].max : floor - 1
 
       const rangeMin = Math.min(
@@ -369,7 +385,7 @@ function buildColorMapLookup(
         hue: color.hue,
         saturation: color.saturation,
         kind: color.kind,
-        // Keep output in the middle of each slot so wheel output stays stable.
+        // Top-level wheels: midpoint of each slot band for stable output.
         outputDmx:
           rangeMin >= rangeMax
             ? rangeMax
@@ -380,19 +396,24 @@ function buildColorMapLookup(
 
 function getColorMapLookup(
   channel: ChannelColorMap,
-  bandMin: number = DMX_MIN_VALUE
+  bandMin: number = DMX_MIN_VALUE,
+  options?: { absoluteSlotValues?: boolean; bandMax?: number }
 ): IndexedColorMapEntry[] {
-  // Only cache the common full-universe case; nested split bands vary per range.
-  if (bandMin === DMX_MIN_VALUE) {
+  // Only cache the common full-universe midpoint case; nested absolute bands vary.
+  if (
+    bandMin === DMX_MIN_VALUE &&
+    options?.absoluteSlotValues !== true &&
+    (options?.bandMax === undefined || options.bandMax === DMX_MAX_VALUE)
+  ) {
     const cachedLookup = colorMapLookupCache.get(channel)
     if (cachedLookup !== undefined) {
       return cachedLookup
     }
-    const lookup = buildColorMapLookup(channel, bandMin)
+    const lookup = buildColorMapLookup(channel, bandMin, options)
     colorMapLookupCache.set(channel, lookup)
     return lookup
   }
-  return buildColorMapLookup(channel, bandMin)
+  return buildColorMapLookup(channel, bandMin, options)
 }
 
 export function rangeMotionDmxValue(
@@ -458,8 +479,23 @@ function mapSlotMaxToMidpointDmx(
 function getIndexedMapSlotOutputDmx(
   items: Array<{ max: number }>,
   selectedIndex: number,
-  bandMin: number = DMX_MIN_VALUE
+  bandMin: number = DMX_MIN_VALUE,
+  options?: { absoluteSlotValues?: boolean; bandMax?: number }
 ): number {
+  if (options?.absoluteSlotValues === true) {
+    const item = items[selectedIndex] ?? items[0]
+    if (item === undefined) {
+      return DMX_DEFAULT_VALUE
+    }
+    const floor = clampColorMapDmxValue(bandMin, DMX_MIN_VALUE)
+    const ceiling = clampColorMapDmxValue(
+      Math.max(floor, options.bandMax ?? DMX_MAX_VALUE),
+      DMX_MAX_VALUE
+    )
+    const value = clampColorMapDmxValue(item.max, DMX_DEFAULT_VALUE)
+    return Math.min(ceiling, Math.max(floor, value))
+  }
+
   const valid = items
     .map((item, index) => ({
       index,
@@ -503,6 +539,7 @@ export function forEachChannel(fixtures: FlattenedFixture[], cb: (fixtureIdx: nu
 
 export function getDefaultDmxValue(
   ch: FixtureChannel,
+  absoluteBand?: AbsoluteDmxBand
 ): DmxValue {
   switch (ch.type) {
     case 'master':
@@ -523,7 +560,10 @@ export function getDefaultDmxValue(
       let combined = ranges[0].min
       let bestActivity = Number.NEGATIVE_INFINITY
       for (const range of ranges) {
-        const nestedDefault = getDefaultDmxValue(range.channel)
+        const nestedDefault = getDefaultDmxValue(range.channel, {
+          min: range.min,
+          max: range.max,
+        })
         const clamped = Math.min(range.max, Math.max(range.min, nestedDefault))
         const activity = splitRangeActivity(
           clamped,
@@ -544,7 +584,14 @@ export function getDefaultDmxValue(
         0,
         Math.min(Math.round(ch.defaultIndex), ch.gobos.length - 1)
       )
-      return getIndexedMapSlotOutputDmx(ch.gobos, defaultIndex)
+      return getIndexedMapSlotOutputDmx(
+        ch.gobos,
+        defaultIndex,
+        absoluteBand?.min ?? DMX_MIN_VALUE,
+        absoluteBand !== undefined
+          ? { absoluteSlotValues: true, bandMax: absoluteBand.max }
+          : undefined
+      )
     }
     case 'focus':
       return ch.default
@@ -554,7 +601,14 @@ export function getDefaultDmxValue(
         0,
         Math.min(Math.round(ch.defaultIndex), ch.prisms.length - 1)
       )
-      return getIndexedMapSlotOutputDmx(ch.prisms, defaultIndex)
+      return getIndexedMapSlotOutputDmx(
+        ch.prisms,
+        defaultIndex,
+        absoluteBand?.min ?? DMX_MIN_VALUE,
+        absoluteBand !== undefined
+          ? { absoluteSlotValues: true, bandMax: absoluteBand.max }
+          : undefined
+      )
     }
     case 'rangeRotate':
     case 'rangeShake':
@@ -1108,7 +1162,13 @@ export function getDmxValue(
         )
       }
     case 'colorMap': {
-      const indexedColors = getColorMapLookup(ch, band?.min ?? DMX_MIN_VALUE)
+      const indexedColors = getColorMapLookup(
+        ch,
+        band?.min ?? DMX_MIN_VALUE,
+        band !== undefined
+          ? { absoluteSlotValues: true, bandMax: band.max }
+          : undefined
+      )
       if (indexedColors.length === 0) {
         return DMX_DEFAULT_VALUE
       }
@@ -1193,7 +1253,10 @@ export function getDmxValue(
       return getIndexedMapSlotOutputDmx(
         ch.gobos,
         selectedIndex,
-        band?.min ?? DMX_MIN_VALUE
+        band?.min ?? DMX_MIN_VALUE,
+        band !== undefined
+          ? { absoluteSlotValues: true, bandMax: band.max }
+          : undefined
       )
     }
     case 'focus': {
@@ -1233,7 +1296,10 @@ export function getDmxValue(
       return getIndexedMapSlotOutputDmx(
         ch.prisms,
         selectedIndex,
-        band?.min ?? DMX_MIN_VALUE
+        band?.min ?? DMX_MIN_VALUE,
+        band !== undefined
+          ? { absoluteSlotValues: true, bandMax: band.max }
+          : undefined
       )
     }
     case 'rangeRotate':

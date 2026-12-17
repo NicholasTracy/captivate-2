@@ -148,15 +148,20 @@ export default function GoboMapChannel({
   const onPreviewDmxValueRef = useRef(onPreviewDmxValue)
   onPreviewDmxValueRef.current = onPreviewDmxValue
 
+  const useAbsoluteSlotValues = valueBand !== undefined
+
   useEffect(() => {
     if (ch.gobos.length === 0) return
     const dmxValue = getGoboMapPreviewDmxValue(
       ch.gobos,
       safeActiveIndex,
-      bandMin
+      bandMin,
+      useAbsoluteSlotValues
+        ? { absoluteSlotValues: true, bandMax }
+        : undefined
     )
     onPreviewDmxValueRef.current?.(dmxValue)
-  }, [bandMin, ch.gobos, safeActiveIndex])
+  }, [bandMax, bandMin, ch.gobos, safeActiveIndex, useAbsoluteSlotValues])
 
   useEffect(() => {
     if (!enableCalibrationOverride) {
@@ -173,7 +178,10 @@ export default function GoboMapChannel({
     const dmxValue = getGoboMapPreviewDmxValue(
       ch.gobos,
       safeActiveIndex,
-      bandMin
+      bandMin,
+      useAbsoluteSlotValues
+        ? { absoluteSlotValues: true, bandMax }
+        : undefined
     )
     const existing = currentOverrideRef.current
 
@@ -193,6 +201,7 @@ export default function GoboMapChannel({
       })
     )
   }, [
+    bandMax,
     bandMin,
     dispatch,
     enableCalibrationOverride,
@@ -201,6 +210,7 @@ export default function GoboMapChannel({
     safeActiveIndex,
     fixtureID,
     channelIndex,
+    useAbsoluteSlotValues,
   ])
 
   useEffect(() => {
@@ -216,7 +226,7 @@ export default function GoboMapChannel({
     <Root>
       <HeaderRow>
         <Info style={{ flex: '1 0 8rem' }}>Gobo</Info>
-        <Info>{valueBand ? 'Absolute DMX Max' : 'DMX Max'}</Info>
+        <Info>{valueBand ? 'Absolute DMX' : 'DMX Max'}</Info>
       </HeaderRow>
 
       {ch.gobos.map((gobo, index) => {

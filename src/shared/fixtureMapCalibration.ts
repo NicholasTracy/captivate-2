@@ -19,12 +19,41 @@ function clampDmxValue(value: number, fallback: number = 0): number {
   return Math.min(DMX_MAX_VALUE, Math.max(DMX_MIN_VALUE, Math.round(value)))
 }
 
+export type MapSlotPreviewOptions = {
+  /**
+   * When true (nested split absolute band), the slot `max` is the absolute DMX
+   * value to send — no midpoint / offset math between consecutive slots.
+   */
+  absoluteSlotValues?: boolean
+  bandMax?: number
+}
+
+function clampIntoBand(
+  value: number,
+  bandMin: number,
+  bandMax: number = DMX_MAX_VALUE
+): number {
+  const min = clampDmxValue(bandMin, DMX_MIN_VALUE)
+  const max = clampDmxValue(Math.max(min, bandMax), DMX_MAX_VALUE)
+  return Math.min(max, Math.max(min, clampDmxValue(value, min)))
+}
+
 export function getColorMapSlotPreviewDmxValue(
   colors: ChannelColorMap['colors'],
   activeColorIndex: number,
-  bandMin: number = DMX_MIN_VALUE
+  bandMin: number = DMX_MIN_VALUE,
+  options?: MapSlotPreviewOptions
 ): number {
   if (colors.length === 0) return clampDmxValue(bandMin, DMX_MIN_VALUE)
+
+  if (options?.absoluteSlotValues === true) {
+    const color = colors[activeColorIndex] ?? colors[0]
+    return clampIntoBand(
+      color?.max ?? bandMin,
+      bandMin,
+      options.bandMax ?? DMX_MAX_VALUE
+    )
+  }
 
   const floor = clampDmxValue(bandMin, DMX_MIN_VALUE)
   const sorted = colors
@@ -54,9 +83,19 @@ export function getColorMapSlotPreviewDmxValue(
 export function getWheelMapSlotPreviewDmxValue(
   slots: GoboMapItem[],
   activeIndex: number,
-  bandMin: number = DMX_MIN_VALUE
+  bandMin: number = DMX_MIN_VALUE,
+  options?: MapSlotPreviewOptions
 ): number {
   if (slots.length === 0) return clampDmxValue(bandMin, DMX_MIN_VALUE)
+
+  if (options?.absoluteSlotValues === true) {
+    const slot = slots[activeIndex] ?? slots[0]
+    return clampIntoBand(
+      slot?.max ?? bandMin,
+      bandMin,
+      options.bandMax ?? DMX_MAX_VALUE
+    )
+  }
 
   const floor = clampDmxValue(bandMin, DMX_MIN_VALUE)
   const sorted = slots
@@ -146,15 +185,17 @@ export function getFixtureMapCalibrationOverrideValue(
 export function getGoboMapPreviewDmxValue(
   gobos: ChannelGoboMap['gobos'],
   activeIndex: number,
-  bandMin: number = DMX_MIN_VALUE
+  bandMin: number = DMX_MIN_VALUE,
+  options?: MapSlotPreviewOptions
 ): number {
-  return getWheelMapSlotPreviewDmxValue(gobos, activeIndex, bandMin)
+  return getWheelMapSlotPreviewDmxValue(gobos, activeIndex, bandMin, options)
 }
 
 export function getPrismMapPreviewDmxValue(
   prisms: ChannelPrismMap['prisms'],
   activeIndex: number,
-  bandMin: number = DMX_MIN_VALUE
+  bandMin: number = DMX_MIN_VALUE,
+  options?: MapSlotPreviewOptions
 ): number {
-  return getWheelMapSlotPreviewDmxValue(prisms, activeIndex, bandMin)
+  return getWheelMapSlotPreviewDmxValue(prisms, activeIndex, bandMin, options)
 }

@@ -95,6 +95,8 @@ export default function ColorMapChannel({
     setActiveColorIndex(Math.max(0, ch.colors.length - 1))
   }, [activeColorIndex, ch.colors.length])
 
+  const useAbsoluteSlotValues = valueBand !== undefined
+
   useEffect(() => {
     if (ch.colors.length === 0) return
     const clampedColorIndex = Math.max(
@@ -102,9 +104,16 @@ export default function ColorMapChannel({
       Math.min(activeColorIndex, ch.colors.length - 1)
     )
     onPreviewDmxValueRef.current?.(
-      getColorMapSlotPreviewDmxValue(ch.colors, clampedColorIndex, bandMin)
+      getColorMapSlotPreviewDmxValue(
+        ch.colors,
+        clampedColorIndex,
+        bandMin,
+        useAbsoluteSlotValues
+          ? { absoluteSlotValues: true, bandMax }
+          : undefined
+      )
     )
-  }, [activeColorIndex, bandMin, ch.colors])
+  }, [activeColorIndex, bandMax, bandMin, ch.colors, useAbsoluteSlotValues])
 
   useEffect(() => {
     if (!enableCalibrationOverride) {
@@ -125,7 +134,10 @@ export default function ColorMapChannel({
     const dmxValue = getColorMapSlotPreviewDmxValue(
       ch.colors,
       clampedColorIndex,
-      bandMin
+      bandMin,
+      useAbsoluteSlotValues
+        ? { absoluteSlotValues: true, bandMax }
+        : undefined
     )
     const existing = currentOverrideRef.current
 
@@ -145,6 +157,7 @@ export default function ColorMapChannel({
       })
     )
   }, [
+    bandMax,
     bandMin,
     dispatch,
     enableCalibrationOverride,
@@ -153,6 +166,7 @@ export default function ColorMapChannel({
     activeColorIndex,
     fixtureID,
     channelIndex,
+    useAbsoluteSlotValues,
   ])
 
   useEffect(() => {
@@ -204,7 +218,7 @@ export default function ColorMapChannel({
       <ColorMapColor>
         <ColorMapVisualizer isActive={false} />
         <Info style={{ flex: '1 0 0' }}>
-          {valueBand ? 'Absolute DMX Max' : 'DMX Value'}
+          {valueBand ? 'Absolute DMX' : 'DMX Value'}
         </Info>
       </ColorMapColor>
       {ch.colors.map((color, i) => {

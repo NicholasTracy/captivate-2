@@ -142,12 +142,21 @@ export default function PrismMapChannel({
     setActiveIndex(Math.max(0, ch.prisms.length - 1))
   }, [activeIndex, ch.prisms.length])
 
+  const useAbsoluteSlotValues = valueBand !== undefined
+
   useEffect(() => {
     if (ch.prisms.length === 0) return
     onPreviewDmxValueRef.current?.(
-      getPrismMapPreviewDmxValue(ch.prisms, safeActiveIndex, bandMin)
+      getPrismMapPreviewDmxValue(
+        ch.prisms,
+        safeActiveIndex,
+        bandMin,
+        useAbsoluteSlotValues
+          ? { absoluteSlotValues: true, bandMax }
+          : undefined
+      )
     )
-  }, [bandMin, ch.prisms, safeActiveIndex])
+  }, [bandMax, bandMin, ch.prisms, safeActiveIndex, useAbsoluteSlotValues])
 
   useEffect(() => {
     if (!enableCalibrationOverride) {
@@ -164,7 +173,10 @@ export default function PrismMapChannel({
     const dmxValue = getPrismMapPreviewDmxValue(
       ch.prisms,
       safeActiveIndex,
-      bandMin
+      bandMin,
+      useAbsoluteSlotValues
+        ? { absoluteSlotValues: true, bandMax }
+        : undefined
     )
     const existing = currentOverrideRef.current
 
@@ -184,6 +196,7 @@ export default function PrismMapChannel({
       })
     )
   }, [
+    bandMax,
     bandMin,
     dispatch,
     enableCalibrationOverride,
@@ -192,6 +205,7 @@ export default function PrismMapChannel({
     safeActiveIndex,
     fixtureID,
     channelIndex,
+    useAbsoluteSlotValues,
   ])
 
   useEffect(() => {
@@ -207,7 +221,7 @@ export default function PrismMapChannel({
     <Root>
       <HeaderRow>
         <Info style={{ flex: '1 0 8rem' }}>Prism</Info>
-        <Info>{valueBand ? 'Absolute DMX Max' : 'DMX Max'}</Info>
+        <Info>{valueBand ? 'Absolute DMX' : 'DMX Max'}</Info>
       </HeaderRow>
 
       {ch.prisms.map((prism, index) => {

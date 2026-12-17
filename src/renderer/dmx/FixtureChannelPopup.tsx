@@ -622,11 +622,65 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
     const updateRange = (
       index: number,
       nextRange: SplitChannelRange,
-      previewDmx?: number
+      previewDmx?: number,
+      options?: { cascadeNeighbors?: boolean }
     ) => {
-      const nextRanges = ranges.map((range, rangeIndex) =>
+      let nextRanges = ranges.map((range, rangeIndex) =>
         rangeIndex === index ? nextRange : range
       )
+
+      // Partition the 0–255 channel: next min = previous max + 1 (and vice versa).
+      if (options?.cascadeNeighbors === true) {
+        if (index + 1 < nextRanges.length) {
+          const following = nextRanges[index + 1]!
+          const desiredMin = Math.min(DMX_MAX_VALUE, nextRange.max + 1)
+          if (following.min !== desiredMin) {
+            const followingBounds = clampRangeBounds(
+              desiredMin,
+              Math.max(desiredMin, following.max)
+            )
+            nextRanges = nextRanges.map((range, rangeIndex) =>
+              rangeIndex === index + 1
+                ? {
+                    ...following,
+                    min: followingBounds.min,
+                    max: followingBounds.max,
+                    channel: applyAbsoluteRangeBounds(
+                      following.channel,
+                      followingBounds.min,
+                      followingBounds.max
+                    ),
+                  }
+                : range
+            )
+          }
+        }
+        if (index > 0) {
+          const previous = nextRanges[index - 1]!
+          const desiredMax = Math.max(DMX_MIN_VALUE, nextRange.min - 1)
+          if (previous.max !== desiredMax) {
+            const previousBounds = clampRangeBounds(
+              Math.min(previous.min, desiredMax),
+              desiredMax
+            )
+            nextRanges = nextRanges.map((range, rangeIndex) =>
+              rangeIndex === index - 1
+                ? {
+                    ...previous,
+                    min: previousBounds.min,
+                    max: previousBounds.max,
+                    channel: applyAbsoluteRangeBounds(
+                      previous.channel,
+                      previousBounds.min,
+                      previousBounds.max
+                    ),
+                  }
+                : range
+            )
+          }
+        }
+      }
+
       updateChannel({
         ...ch,
         ranges: nextRanges,
@@ -707,7 +761,8 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
                           nextBounds.max
                         ),
                       },
-                      nextBounds.min
+                      nextBounds.min,
+                      { cascadeNeighbors: true }
                     )
                   }}
                 />
@@ -732,7 +787,8 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
                           nextBounds.max
                         ),
                       },
-                      nextBounds.max
+                      nextBounds.max,
+                      { cascadeNeighbors: true }
                     )
                   }}
                 />
