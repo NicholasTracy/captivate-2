@@ -553,30 +553,9 @@ export function getDefaultDmxValue(
     case 'custom':
       return ch.default
     case 'split': {
-      const ranges = getSplitRanges(ch)
-      if (ranges.length <= 0) {
-        return DMX_DEFAULT_VALUE
-      }
-      let combined = ranges[0].min
-      let bestActivity = Number.NEGATIVE_INFINITY
-      for (const range of ranges) {
-        const nestedDefault = getDefaultDmxValue(range.channel, {
-          min: range.min,
-          max: range.max,
-        })
-        const clamped = Math.min(range.max, Math.max(range.min, nestedDefault))
-        const activity = splitRangeActivity(
-          clamped,
-          range.min,
-          range.max,
-          range.channel
-        )
-        if (activity > bestActivity) {
-          bestActivity = activity
-          combined = clamped
-        }
-      }
-      return combined
+      return evaluateSplitCascade(getSplitRanges(ch), (range) =>
+        getDefaultDmxValue(range.channel, { min: range.min, max: range.max })
+      )
     }
     case 'goboMap': {
       if (ch.gobos.length <= 0) return DMX_DEFAULT_VALUE
@@ -973,46 +952,25 @@ export function getDmxValue(
 
   switch (ch.type) {
     case 'split': {
-      const ranges = getSplitRanges(ch)
-      if (ranges.length <= 0) {
-        return DMX_DEFAULT_VALUE
-      }
-
-      let combined = ranges[0].min
-      let bestActivity = Number.NEGATIVE_INFINITY
-      for (const range of ranges) {
-        const nestedValue = getDmxValue(
-          range.channel,
-          params,
-          fixture,
-          master,
-          randomizerLevel,
-          timeState,
-          syntheticStrobeFrameRateHz,
-          axisOverrides,
-          placementDepth2DOnly,
-          chaseLevel,
-          { min: range.min, max: range.max }
-        )
-        const clampedValue = Math.min(
-          range.max,
-          Math.max(range.min, nestedValue)
-        )
-        const activity = splitRangeActivity(
-          clampedValue,
-          range.min,
-          range.max,
-          range.channel,
-          params,
-          fixture.fixtureTypeId
-        )
-        if (activity > bestActivity) {
-          bestActivity = activity
-          combined = clampedValue
-        }
-      }
-
-      return combined
+      return evaluateSplitCascade(
+        getSplitRanges(ch),
+        (range) =>
+          getDmxValue(
+            range.channel,
+            params,
+            fixture,
+            master,
+            randomizerLevel,
+            timeState,
+            syntheticStrobeFrameRateHz,
+            axisOverrides,
+            placementDepth2DOnly,
+            chaseLevel,
+            { min: range.min, max: range.max }
+          ),
+        params,
+        fixture.fixtureTypeId
+      )
     }
     case 'master': {
       // Fixture master dimmer follows the global master + split brightness only,
@@ -1600,33 +1558,100 @@ function getSplitRanges(
   }))
 }
 
-function splitRangeActivity(
-  value: number,
-  min: number,
-  max: number,
-  channel?: LeafFixtureChannel,
+type SplitRangeBand = { min: number; max: number; channel: LeafFixtureChannel }
+
+/**
+ * Cascade split ranges by absolute priority:
+ * - Range N wins while its absolute value is below its max (later ranges inactive).
+ * - When Range N is at its max, Range N+1 may override and raise the channel above
+ *   that max (e.g. prism On at threshold, then rotate speed above it).
+ * - Idle motion / undriven continuous leaves do not override a prior range at max.
+ */
+function evaluateSplitCascade(
+  ranges: SplitRangeBand[],
+  evaluateRange: (range: SplitRangeBand) => number,
   params?: Params,
   fixtureTypeId?: string
 ): number {
-  const span = Math.max(1, max - min)
-  if (channel !== undefined && isRangeMotionChannel(channel) && params !== undefined) {
+  if (ranges.length <= 0) {
+    return DMX_DEFAULT_VALUE
+  }
+
+  const first = ranges[0]!
+  let output = Math.min(
+    first.max,
+    Math.max(first.min, evaluateRange(first))
+  )
+
+  for (let index = 1; index < ranges.length; index++) {
+    const previous = ranges[index - 1]!
+    if (output < previous.max) {
+      // Previous range still below its max — later ranges stay inactive.
+      break
+    }
+
+    const range = ranges[index]!
+    if (!isSplitRangeActivelyDriven(range.channel, params, fixtureTypeId)) {
+      // Idle rotate/shake/etc. must not steal the channel when On is at threshold.
+      continue
+    }
+
+    const nextValue = Math.min(
+      range.max,
+      Math.max(range.min, evaluateRange(range))
+    )
+    // Next range may raise the channel above the previous max (spin above On).
+    if (nextValue > previous.max) {
+      output = nextValue
+    }
+  }
+
+  return output
+}
+
+function isSplitRangeActivelyDriven(
+  channel: LeafFixtureChannel,
+  params?: Params,
+  fixtureTypeId?: string
+): boolean {
+  if (isRangeMotionChannel(channel)) {
+    if (params === undefined) {
+      // Defaults / idle: motion bands defer to earlier discrete ranges.
+      return false
+    }
     const raw = resolveOpticsParam(
       params,
       rangeMotionOpticsKind(channel.type),
       fixtureTypeId
     )
-    const inactive = rangeMotionInactiveDmx(channel)
     if (!Number.isFinite(raw)) {
-      // Idle motion bands defer to discrete map selection.
-      return -0.25
+      return false
     }
-    const distance = Math.abs(value - inactive) / span
-    if (distance <= 0.02) {
-      return -0.25
-    }
-    return 1 + distance
+    // Treat near-inactive motion as not driving an override.
+    const inactive = rangeMotionInactiveDmx(channel)
+    const value = rangeMotionDmxValue(channel, raw as number)
+    const span = Math.max(1, Math.abs(channel.max - channel.min))
+    return Math.abs(value - inactive) / span > 0.02
   }
-  return clampNormalized((value - min) / span)
+
+  if (params === undefined) {
+    return true
+  }
+
+  if (channel.type === 'custom' && channel.isControllable) {
+    return params[channel.name] !== undefined
+  }
+  if (channel.type === 'fxtrLevel') {
+    return params[channel.name] !== undefined
+  }
+  if (channel.type === 'focus') {
+    return Number.isFinite(
+      resolveOpticsParam(params, 'focus', fixtureTypeId)
+    )
+  }
+
+  // Discrete maps / static leaves always contribute when the cascade reaches them.
+  return true
 }
 
 function getAxisCoarseFineValues(

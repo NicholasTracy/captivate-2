@@ -705,14 +705,11 @@ function Fields({ ch, fixtureID, channelIndex }: Props) {
           )
 
           return (
-            <RangeCard
-              key={range.id || `${rangeIndex}`}
-              onMouseDown={() => publishPreviewDmx(rangeMidpoint)}
-            >
+            <RangeCard key={range.id || `${rangeIndex}`}>
               <RangeHeader>
                 <RangeTitle
                   onClick={() => publishPreviewDmx(rangeMidpoint)}
-                  title="Preview this range on patched fixtures"
+                  title="Preview this range's midpoint on patched fixtures"
                 >{`Range ${rangeIndex + 1}`}</RangeTitle>
                 <IconButton
                   size="small"
