@@ -19,7 +19,7 @@ import {
 export type MoverPadPanGuide = {
   x: number
   label: string
-  /** Calibrated instance (wrapIndex 0). Wraps omitted — polar overlay shows heading. */
+  /** Calibrated instance (wrapIndex 0). Wrap duplicates are not emitted. */
   primary: boolean
   wrapIndex: number
 }
@@ -41,7 +41,7 @@ export type MoverPadDiagonal = {
 export type MoverPadGuides = {
   pan: MoverPadPanGuide[]
   tilt: MoverPadTiltGuide[]
-  /** Kept empty — beam-relative polar overlay replaces diagonal crosshairs. */
+  /** Kept empty — diagonal crosshairs are not drawn. */
   diagonals: MoverPadDiagonal[]
   /**
    * Soft home marker at pan.home × tilt.home (calibrated rest),
@@ -179,7 +179,7 @@ function tiltGuideDmxs(
 /**
  * Pan guides from known cal positions + degrees of travel.
  * Center = front; Rear = back or +180°; Left/Right = bounds or ±90° from Center.
- * Used for detents + heading; wrap lines are not drawn (polar overlay).
+ * Used for drawn L/C/R/Rear lines and soft detents (no wrap duplicates).
  */
 function panGuideDmxs(
   cal: MoverCalibration,
@@ -214,7 +214,7 @@ function panGuideDmxs(
   }
 }
 
-/** Primaries only — no ±360° wrap duplicates (polar ring communicates heading). */
+/** Primaries only — no ±360° wrap duplicates. */
 function emitPrimaries(options: {
   primaries: ReadonlyArray<{ dmx: number; label: string }>
   toPad: (dmx: number) => number
@@ -420,47 +420,9 @@ export function tiltPadRaisesBeamElevation(
 }
 
 /**
- * Estimate pan heading in degrees from Free Aim pad X.
- * 0 = facing stage Front (Center), +90 ≈ Right, −90 ≈ Left, ±180 ≈ Rear.
- */
-export function estimatePanHeadingDeg(
-  padX: number,
-  guides: MoverPadGuides
-): number {
-  const primaries = guides.pan.filter((g) => g.primary)
-  const center = primaries.find((g) => g.label === 'Center')?.x ?? 0.5
-  const left = primaries.find((g) => g.label === 'Left')?.x
-  const right = primaries.find((g) => g.label === 'Right')?.x
-  const rear = primaries.find((g) => g.label === 'Rear')?.x
-
-  const anchors: Array<{ x: number; deg: number }> = [{ x: center, deg: 0 }]
-  if (right !== undefined) anchors.push({ x: right, deg: 90 })
-  if (left !== undefined) anchors.push({ x: left, deg: -90 })
-  if (rear !== undefined) {
-    anchors.push({ x: rear, deg: rear >= center ? 180 : -180 })
-  }
-  anchors.sort((a, b) => a.x - b.x)
-
-  const x = clamp01(padX)
-  if (x <= anchors[0]!.x) return anchors[0]!.deg
-  const last = anchors[anchors.length - 1]!
-  if (x >= last.x) return last.deg
-
-  for (let i = 0; i < anchors.length - 1; i++) {
-    const a = anchors[i]!
-    const b = anchors[i + 1]!
-    if (x >= a.x && x <= b.x) {
-      const t = (x - a.x) / Math.max(1e-6, b.x - a.x)
-      return a.deg + t * (b.deg - a.deg)
-    }
-  }
-  return 0
-}
-
-/**
  * Map each fixture's mover calibration into Free Aim pad coordinates.
  * Tilt: Mid + Floor/Ceiling at ±90° toward down/up. Pan: L/C/R/Rear for
- * detents + heading (no wrap lines — polar overlay).
+ * drawn guides and soft detents (no wrap duplicates).
  */
 export function computeMoverPadGuides(
   fixtures: ReadonlyArray<MoverPadGuideFixture>
