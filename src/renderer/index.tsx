@@ -259,7 +259,7 @@ const SHARED_MIXER_ACTION_TYPES = new Set<string>([
   'mixer/setMixerShowAllChannels',
 ])
 
-/** Publish to the engine on the next frame — no debounce — so live controls hit DMX immediately. */
+/** Publish to the engine on the next microtask — no debounce — so live controls hit DMX immediately. */
 const IMMEDIATE_DMX_PUBLISH_ACTION_TYPES = new Set<string>([
   ...SHARED_GUI_ACTION_TYPES,
   ...SHARED_MIXER_ACTION_TYPES,
@@ -273,6 +273,14 @@ const IMMEDIATE_DMX_PUBLISH_ACTION_TYPES = new Set<string>([
   'gui/clearPrismMapCalibrationOverride',
   'gui/setFixtureChannelPreviewOverride',
   'gui/clearFixtureChannelPreviewOverride',
+  // Light-scene live params (MIDI / pad / sliders). Slice name is `scenes`, not `control`.
+  'scenes/setBaseParams',
+  'scenes/incrementBaseParams',
+  'scenes/deleteBaseParams',
+  'scenes/setMaster',
+  'scenes/setGroupIntensity',
+  'scenes/setModulation',
+  'scenes/setPerformanceControlValue',
 ])
 
 function controlPublishAffectsLiveDmx(actionType: string | null): boolean {

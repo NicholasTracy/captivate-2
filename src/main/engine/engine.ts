@@ -1,4 +1,5 @@
 import { WebContents } from 'electron'
+import type { PayloadAction } from '@reduxjs/toolkit'
 import { ConnectionManager } from './connections/ConnectionManager'
 import * as MidiConnection from './midiConnection'
 import * as MidiOutputConnection from './midiOutputConnection'
@@ -440,6 +441,47 @@ function getMidiClockDetectedBpm(controlState: CleanReduxState | null): number |
 let _lastRealtimeLoopWarnAtMs = 0
 let _lastDmxCalcWarnAtMs = 0
 
+/**
+ * Apply MIDI/OSC live param actions on the engine copy of control state and
+ * flush DMX immediately. Without this, the UI set-cursor updates on dispatch
+ * while output waits for a renderer→main control-state round-trip (and used to
+ * debounce `scenes/setBaseParams` by 64ms, so continuous knobs never caught up).
+ */
+function dispatchMidiLiveAction(action: PayloadAction<any>) {
+  if (_controlState !== null && action?.type === 'scenes/setBaseParams') {
+    const payload = action.payload as {
+      splitIndex?: number
+      params?: { [key: string]: number | undefined }
+    }
+    const splitIndex = Number(payload?.splitIndex)
+    const params = payload?.params
+    const light = _controlState.control.light
+    const scene = light.byId[light.active]
+    const split =
+      scene !== undefined && Number.isFinite(splitIndex)
+        ? scene.splitScenes[splitIndex]
+        : undefined
+    if (split !== undefined && params !== undefined) {
+      let touchesPanTilt = false
+      for (const [key, value] of Object.entries(params)) {
+        if (typeof value !== 'number' || !Number.isFinite(value)) {
+          continue
+        }
+        split.baseParams[key] = value
+        if (key === 'xAxis' || key === 'yAxis') {
+          touchesPanTilt = true
+        }
+      }
+      // Snap joint motion so Advanced+kinematics does not slew behind MIDI.
+      if (touchesPanTilt) {
+        resetMoverJointMotionState()
+      }
+      scheduleLiveOutputFlush()
+    }
+  }
+  _ipcCallbacks?.send_dispatch(action)
+}
+
 const _midiThrottle = new ThrottleMap((message: MidiMessage) => {
   if (_controlState !== null && _ipcCallbacks !== null) {
     handleMessage(
@@ -447,7 +489,7 @@ const _midiThrottle = new ThrottleMap((message: MidiMessage) => {
       _controlState,
       _realtimeState,
       (bpm) => setNodeLinkTempo(bpm),
-      _ipcCallbacks.send_dispatch,
+      dispatchMidiLiveAction,
       _tapTempo
     )
   }
@@ -460,7 +502,7 @@ const _oscThrottle = new ThrottleMap((message: OscMessage) => {
       _controlState,
       _realtimeState,
       (bpm) => setNodeLinkTempo(bpm),
-      _ipcCallbacks.send_dispatch,
+      dispatchMidiLiveAction,
       _tapTempo
     )
   }
