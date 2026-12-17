@@ -14,7 +14,7 @@ import {
 } from './moverBoundsMath'
 import { mapNormalizedToAxisPhysicalDmx } from './dmxUtil'
 import type { StageDimensions } from './stage'
-import type { MoverAxisOverrides } from './dmxUtil'
+import type { MoverAxisOverrides, MoverAxisPhysicalCalibration } from './dmxUtil'
 import { MOVER_PHASE_MAX_DEG } from './params'
 
 /** Average-mover estimates (tuned constants; not per-fixture UI yet). */
@@ -445,10 +445,14 @@ export function mapPanYawDegToDmx(
     max,
     cal.invert
   )
-  const direction =
+  // +yaw = stage right. Take the semicircle opposite front→back so Free Aim
+  // pad right matches physical stage right for typical invert-off cals (where
+  // increasing DMX from front aims stage left). Back stays near ±180°.
+  const towardBack =
     Math.abs(orientedBack - orientedFront) > 0.0001
       ? Math.sign(orientedBack - orientedFront)
       : Math.sign(orientedMax - orientedMin) || 1
+  const direction = -towardBack
 
   const yawRatio = yawDeg / Math.max(0.0001, rangeDeg)
   const oriented = orientedFront + direction * yawRatio * span
@@ -457,6 +461,31 @@ export function mapPanYawDegToDmx(
     Math.max(orientedMin, orientedMax)
   )
   return clampDmxFloat(unorientDmx(clamped, min, max, cal.invert), min)
+}
+
+/**
+ * Free Aim pan axis mapping: pad 0.5 = `front`, increasing pad X = stage right
+ * (+yaw), matching {@link mapPanYawDegToDmx}. The invert checkbox still toggles.
+ */
+export function freeAimPanAxisCalibration(
+  pan: MoverCalibration['pan'] | undefined
+): MoverAxisPhysicalCalibration {
+  const min = pan?.min ?? 0
+  const max = pan?.max ?? 255
+  const front = pan?.front
+  const calInvert = pan?.invert === true
+  if (pan === undefined || !Number.isFinite(Number(front))) {
+    return { min, max, invert: calInvert, center: front }
+  }
+  const dmxAtStageRight = mapPanYawDegToDmx(90, pan)
+  const stageRightTowardMax = dmxAtStageRight >= Number(front)
+  // Piecewise maps +X toward max unless invert; flip when stage right is toward min.
+  return {
+    min,
+    max,
+    invert: stageRightTowardMax ? calInvert : !calInvert,
+    center: front,
+  }
 }
 
 /**
@@ -893,13 +922,11 @@ export function mapRawPadToIdealDmx(
   const pan = fixture.moverCalibration?.pan
   const tilt = fixture.moverCalibration?.tilt
   return {
-    // Pad dead-center = calibrated forward pan (front), not min/max midpoint.
-    panDmx: mapNormalizedToAxisPhysicalDmx(clampNormalized(padX), {
-      min: pan?.min ?? 0,
-      max: pan?.max ?? 255,
-      invert: pan?.invert === true,
-      center: pan?.front,
-    }),
+    // Pad dead-center = pan.front; +X = stage right (+yaw).
+    panDmx: mapNormalizedToAxisPhysicalDmx(
+      clampNormalized(padX),
+      freeAimPanAxisCalibration(pan)
+    ),
     // Pad mid-height = calibrated tilt home.
     tiltDmx: mapNormalizedToAxisPhysicalDmx(clampNormalized(padY), {
       min: tilt?.min ?? 0,

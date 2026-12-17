@@ -48,6 +48,7 @@ import {
 import {
   applySequentialJointPhaseDmx,
   emitRawAxisOverrides,
+  freeAimPanAxisCalibration,
   mapRawPadToIdealDmx,
   solveMoverAimIdealDmx,
   stepMoverJointMotion,
@@ -271,12 +272,10 @@ function mapMoverHomeIdealDmx(fixture: FlattenedFixture): {
   const tiltCal = fixture.moverCalibration?.tilt
   const targetPanDmx = Number.isFinite(panHome)
     ? clampAxisToCalibrationRange(panHome, panCal)
-    : mapNormalizedToAxisPhysicalDmx(0.5, {
-        min: panCal?.min ?? 0,
-        max: panCal?.max ?? 255,
-        invert: panCal?.invert === true,
-        center: panCal?.front,
-      })
+    : mapNormalizedToAxisPhysicalDmx(
+        0.5,
+        freeAimPanAxisCalibration(panCal)
+      )
   const targetTiltDmx = Number.isFinite(tiltHome)
     ? clampAxisToCalibrationRange(tiltHome, tiltCal)
     : mapNormalizedToAxisPhysicalDmx(0.5, {
