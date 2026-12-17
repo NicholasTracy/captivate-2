@@ -27,6 +27,10 @@ export default function RangeMotionChannel({
   const bandMax = valueBand?.max ?? DMX_MAX_VALUE
   const bipolar = ch.stop !== null && ch.stop !== undefined
 
+  const preview = (dmxValue: number) => {
+    onPreviewDmxValue?.(Math.min(bandMax, Math.max(bandMin, Math.round(dmxValue))))
+  }
+
   return (
     <>
       {!hideMinMax && (
@@ -36,16 +40,26 @@ export default function RangeMotionChannel({
             label="Min"
             min={DMX_MIN_VALUE}
             max={DMX_MAX_VALUE}
-            onFocus={() => onPreviewDmxValue?.(ch.min)}
-            onChange={(min) => onChange({ ...ch, min })}
+            onFocus={() => preview(ch.min)}
+            onMouseDown={() => preview(ch.min)}
+            onClick={() => preview(ch.min)}
+            onChange={(min) => {
+              onChange({ ...ch, min })
+              preview(min)
+            }}
           />
           <NumberField
             val={ch.max}
             label="Max"
             min={DMX_MIN_VALUE}
             max={DMX_MAX_VALUE}
-            onFocus={() => onPreviewDmxValue?.(ch.max)}
-            onChange={(max) => onChange({ ...ch, max })}
+            onFocus={() => preview(ch.max)}
+            onMouseDown={() => preview(ch.max)}
+            onClick={() => preview(ch.max)}
+            onChange={(max) => {
+              onChange({ ...ch, max })
+              preview(max)
+            }}
           />
         </>
       )}
@@ -54,8 +68,13 @@ export default function RangeMotionChannel({
         label="Default"
         min={bandMin}
         max={bandMax}
-        onFocus={() => onPreviewDmxValue?.(ch.default)}
-        onChange={(value) => onChange({ ...ch, default: value })}
+        onFocus={() => preview(ch.default)}
+        onMouseDown={() => preview(ch.default)}
+        onClick={() => preview(ch.default)}
+        onChange={(value) => {
+          onChange({ ...ch, default: value })
+          preview(value)
+        }}
       />
       <Checkbox
         label="Bipolar (direction + speed)"
@@ -68,14 +87,14 @@ export default function RangeMotionChannel({
               stop,
               default: stop,
             })
-            onPreviewDmxValue?.(stop)
+            preview(stop)
           } else {
             onChange({
               ...ch,
               stop: null,
               default: ch.min,
             })
-            onPreviewDmxValue?.(ch.min)
+            preview(ch.min)
           }
         }}
       />
@@ -86,9 +105,18 @@ export default function RangeMotionChannel({
           min={bandMin}
           max={bandMax}
           onFocus={() =>
-            onPreviewDmxValue?.(ch.stop ?? Math.round((ch.min + ch.max) / 2))
+            preview(ch.stop ?? Math.round((ch.min + ch.max) / 2))
           }
-          onChange={(stop) => onChange({ ...ch, stop })}
+          onMouseDown={() =>
+            preview(ch.stop ?? Math.round((ch.min + ch.max) / 2))
+          }
+          onClick={() =>
+            preview(ch.stop ?? Math.round((ch.min + ch.max) / 2))
+          }
+          onChange={(stop) => {
+            onChange({ ...ch, stop })
+            preview(stop)
+          }}
         />
       )}
     </>

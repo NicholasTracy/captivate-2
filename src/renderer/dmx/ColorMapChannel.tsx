@@ -238,14 +238,57 @@ export default function ColorMapChannel({
               min={bandMin}
               max={bandMax}
               onFocus={() => setActiveColorIndex(i)}
-              onChange={(newMax) =>
+              onMouseDown={() => {
+                setActiveColorIndex(i)
+                onPreviewDmxValue?.(
+                  getColorMapSlotPreviewDmxValue(
+                    ch.colors,
+                    i,
+                    bandMin,
+                    useAbsoluteSlotValues
+                      ? { absoluteSlotValues: true, bandMax }
+                      : undefined
+                  )
+                )
+              }}
+              onClick={() => {
+                setActiveColorIndex(i)
+                onPreviewDmxValue?.(
+                  getColorMapSlotPreviewDmxValue(
+                    ch.colors,
+                    i,
+                    bandMin,
+                    useAbsoluteSlotValues
+                      ? { absoluteSlotValues: true, bandMax }
+                      : undefined
+                  )
+                )
+              }}
+              onChange={(newMax) => {
                 updateColorAt(i, {
                   max: newMax,
                   hue: color.hue,
                   saturation: color.saturation,
                   kind: color.kind,
                 })
-              }
+                onPreviewDmxValue?.(
+                  getColorMapSlotPreviewDmxValue(
+                    ch.colors.map((entry, index) =>
+                      index === i
+                        ? {
+                            ...entry,
+                            max: newMax,
+                          }
+                        : entry
+                    ),
+                    i,
+                    bandMin,
+                    useAbsoluteSlotValues
+                      ? { absoluteSlotValues: true, bandMax }
+                      : undefined
+                  )
+                )
+              }}
             />
           </ColorMapColor>
         )
