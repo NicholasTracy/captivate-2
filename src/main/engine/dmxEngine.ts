@@ -63,10 +63,11 @@ import {
 import { normalizeChaseOptions } from '../../shared/chase'
 import {
   applyColorOrganToParams,
+  colorOrganFixtureBankPosition,
+  colorOrganFixtureLayoutUsesZ,
   mapColorOrganFixturePositions,
   normalizeColorOrganFixtureLayout,
 } from '../../shared/colorOrgan'
-import { windowCenterPos } from '../../shared/slotOrder'
 import {
   getVisualizerDriverOutputParams,
   mergeParamsWithStageLightSample,
@@ -931,18 +932,28 @@ function calculateDmxForUniverse(
           ? new Map<number, Params>()
           : null
 
-      const colorOrganFixtureLayout = normalizeColorOrganFixtureLayout(
+      let colorOrganFixtureLayout = normalizeColorOrganFixtureLayout(
         splitScene.colorOrgan?.fixtureLayout
       )
+      // Z maps need Enable Z Depth; otherwise fall back to left→right on X.
+      if (
+        colorOrganFixtureLayoutUsesZ(colorOrganFixtureLayout) &&
+        placementDepth2DOnly
+      ) {
+        colorOrganFixtureLayout = 'left-to-right'
+      }
       // Map Color Organ across this split's fixtures as a bank (span-normalized),
-      // so flip / center-out stay visible when windows cluster mid-stage.
+      // so flip / center-out / front-back stay visible when windows cluster.
       const colorOrganMappedPositions =
         splitScene.baseParams.colorOrgan !== undefined
           ? mapColorOrganFixturePositions(
-              splitSceneFixtures.map((fixture) => {
-                const center = windowCenterPos(fixture.window)
-                return mappedSlotAxis === 'vertical' ? 1 - center.y : center.x
-              }),
+              splitSceneFixtures.map((fixture) =>
+                colorOrganFixtureBankPosition(
+                  fixture.window,
+                  colorOrganFixtureLayout,
+                  { mappedSlotAxis }
+                )
+              ),
               colorOrganFixtureLayout
             )
           : null

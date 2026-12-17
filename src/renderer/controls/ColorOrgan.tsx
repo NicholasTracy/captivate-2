@@ -1,17 +1,23 @@
+import { useEffect } from 'react'
 import { useDispatch } from 'react-redux'
 import styled from 'styled-components'
 import { useRealtimeSelector } from 'renderer/redux/realtimeStore'
-import { useActiveLightScene, useBaseParam } from '../redux/store'
+import {
+  useActiveLightScene,
+  useBaseParam,
+  useTypedSelector,
+} from '../redux/store'
 import { setColorOrgan } from '../redux/controlSlice'
 import Slider from '../base/Slider'
 import Select from '../base/Select'
 import ParamSlider from './ParamSlider'
 import {
-  COLOR_ORGAN_FIXTURE_LAYOUTS,
   COLOR_ORGAN_MAX_BANDS,
   COLOR_ORGAN_MIN_BANDS,
   DEFAULT_COLOR_ORGAN_COLORS,
   colorOrganFixtureLayoutLabel,
+  colorOrganFixtureLayoutUsesZ,
+  colorOrganFixtureLayoutsForDepth,
   hsvToRgb,
   normalizeColorOrganOptions,
   type ColorOrganFixtureLayout,
@@ -36,6 +42,10 @@ function layoutTitle(layout: ColorOrganFixtureLayout): string {
       return 'Flip across this fixture bank so the spectrum runs right to left'
     case 'center-out':
       return '50/50 split across this fixture bank: spectrum from the middle outward on both sides'
+    case 'front-to-back':
+      return 'Spread the spectrum front to back across this fixture bank (Z depth)'
+    case 'back-to-front':
+      return 'Flip across depth so the spectrum runs back to front (Z depth)'
     case 'left-to-right':
     default:
       return 'Spread the spectrum left to right across this fixture bank'
@@ -48,6 +58,7 @@ export default function ColorOrgan({ splitIndex }: Props) {
   )
   const dispatch = useDispatch()
   const mix = useBaseParam('colorOrgan', splitIndex)
+  const zDepthEnabled = useTypedSelector((s) => s.gui.fxtrDepthOn === true)
   const bands = useRealtimeSelector(
     (rtState) => rtState.splitStates[splitIndex]?.colorOrgan?.bands ?? []
   )
@@ -55,11 +66,27 @@ export default function ColorOrgan({ splitIndex }: Props) {
     (rtState) => rtState.splitStates[splitIndex]?.colorOrgan?.offset ?? 0
   )
 
+  const options = normalizeColorOrganOptions(colorOrgan)
+  const layoutItems = colorOrganFixtureLayoutsForDepth(zDepthEnabled)
+
+  // If Z depth is turned off while a Z map is selected, fall back to L→R.
+  useEffect(() => {
+    if (
+      !zDepthEnabled &&
+      colorOrganFixtureLayoutUsesZ(options.fixtureLayout)
+    ) {
+      dispatch(
+        setColorOrgan({
+          splitIndex,
+          patch: { fixtureLayout: 'left-to-right' },
+        })
+      )
+    }
+  }, [dispatch, options.fixtureLayout, splitIndex, zDepthEnabled])
+
   if (mix === undefined) {
     return null
   }
-
-  const options = normalizeColorOrganOptions(colorOrgan)
 
   const writeColors = (colors: string[]) => {
     dispatch(setColorOrgan({ splitIndex, patch: { colors } }))
@@ -175,8 +202,12 @@ export default function ColorOrgan({ splitIndex }: Props) {
             >
               <Select
                 label="Fixture Map"
-                val={options.fixtureLayout}
-                items={COLOR_ORGAN_FIXTURE_LAYOUTS}
+                val={
+                  layoutItems.includes(options.fixtureLayout)
+                    ? options.fixtureLayout
+                    : 'left-to-right'
+                }
+                items={layoutItems}
                 labelForItem={colorOrganFixtureLayoutLabel}
                 onChange={(fixtureLayout) =>
                   dispatch(
