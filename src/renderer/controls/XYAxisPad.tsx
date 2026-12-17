@@ -24,6 +24,7 @@ import {
 } from '../../shared/moverPadTargets'
 import {
   computeMoverPadGuides,
+  estimatePanHeadingDeg,
   type MoverPadGuides,
 } from '../../shared/moverPadGuides'
 import { baseMoverGroupName } from '../../shared/moverOrdering'
@@ -299,7 +300,11 @@ export default function XYAxispad({ splitIndex }: Props) {
         ]}
       >
         <PadSurface ref={dragContainer} onPointerDown={onPointerDown}>
-          <AxisGuideOverlay guides={padGuides} aria-hidden />
+          <AxisGuideOverlay
+            guides={padGuides}
+            panX={xAxis ?? 0.5}
+            aria-hidden
+          />
           <XYAxisCursor splitIndex={splitIndex} />
         </PadSurface>
       </MidiOverlay_xy>
@@ -620,25 +625,20 @@ function placeLabelAvoidingCollisions(
 }
 
 function buildOnLineLabels(guides: MoverPadGuides): OnLineLabel[] {
-  const panXs = guides.pan.map((g) => g.x)
-  const tiltYs = guides.tilt.map((g) => g.y)
+  // Sparse Cartesian chrome: Center + Mid / Floor / Ceiling only.
+  // Pan L/R/Rear live on the beam-relative polar ring instead.
+  const drawnPan = guides.pan.filter(
+    (g) => g.primary && g.label === 'Center'
+  )
+  const drawnTilt = guides.tilt.filter((g) => g.primary)
+  const panXs = drawnPan.map((g) => g.x)
+  const tiltYs = drawnTilt.map((g) => g.y)
   const panGapMids = segmentMidpoints(tiltYs)
-  const tiltGapMids = segmentMidpoints(panXs)
-
-  // Primaries first so wrap labels yield space.
-  const panOrdered = [...guides.pan].sort((a, b) => {
-    if (a.primary !== b.primary) return a.primary ? -1 : 1
-    return a.x - b.x
-  })
-  const tiltOrdered = [...guides.tilt].sort((a, b) => {
-    if (a.primary !== b.primary) return a.primary ? -1 : 1
-    return b.y - a.y
-  })
+  const tiltGapMids = segmentMidpoints(panXs.length > 0 ? panXs : [0.5])
 
   const placed: OnLineLabel[] = []
 
-  panOrdered.forEach((g, index) => {
-    // Rotate preferred gap so neighboring pan lines don't stack on one Y.
+  drawnPan.forEach((g, index) => {
     const rotatedMids =
       panGapMids.length === 0
         ? [0.5]
@@ -652,12 +652,12 @@ function buildOnLineLabels(guides: MoverPadGuides): OnLineLabel[] {
       x: g.x,
       y: rotatedMids[0] ?? 0.5,
       angleDeg: -90,
-      wrap: !g.primary,
+      wrap: false,
     }
     placed.push(placeLabelAvoidingCollisions(seed, rotatedMids, placed, 'pan'))
   })
 
-  tiltOrdered.forEach((g, index) => {
+  drawnTilt.forEach((g, index) => {
     const rotatedMids =
       tiltGapMids.length === 0
         ? [0.5]
@@ -671,7 +671,7 @@ function buildOnLineLabels(guides: MoverPadGuides): OnLineLabel[] {
       x: rotatedMids[0] ?? 0.5,
       y: g.y,
       angleDeg: 0,
-      wrap: !g.primary,
+      wrap: false,
     }
     placed.push(placeLabelAvoidingCollisions(seed, rotatedMids, placed, 'tilt'))
   })
@@ -679,54 +679,104 @@ function buildOnLineLabels(guides: MoverPadGuides): OnLineLabel[] {
   return placed
 }
 
-/** Faint calibration guides + one on-line label per guide. */
-function AxisGuideOverlay({ guides }: { guides: MoverPadGuides }) {
+function polarPoint(
+  cx: number,
+  cy: number,
+  radius: number,
+  angleDeg: number
+): { x: number; y: number } {
+  // 0° = beam-forward (up on pad); clockwise with increasing pan heading.
+  const rad = ((angleDeg - 90) * Math.PI) / 180
+  return {
+    x: cx + radius * Math.cos(rad),
+    y: cy + radius * Math.sin(rad),
+  }
+}
+
+/** Sparse Center/Mid/Floor/Ceiling lines + beam-relative polar heading ring. */
+function AxisGuideOverlay({
+  guides,
+  panX,
+}: {
+  guides: MoverPadGuides
+  panX: number
+}) {
   const labels = buildOnLineLabels(guides)
+  const headingDeg = estimatePanHeadingDeg(panX, guides)
+
+  const cx = 50
+  const cy = 50
+  const ringR = 30
+  // Beam-forward is fixed at top of ring (0°). Stage Front tick moves with pan:
+  // at heading 0 it sits on beam-forward; at 180° it sits at the bottom.
+  const stageFrontAngle = -headingDeg
+  const beamTip = polarPoint(cx, cy, ringR, 0)
+  const beamBase = polarPoint(cx, cy, ringR - 5.5, 0)
+  const stageFront = polarPoint(cx, cy, ringR + 1.2, stageFrontAngle)
+  const stageLeft = polarPoint(cx, cy, ringR + 0.6, stageFrontAngle - 90)
+  const stageRight = polarPoint(cx, cy, ringR + 0.6, stageFrontAngle + 90)
+  const stageRear = polarPoint(cx, cy, ringR + 0.6, stageFrontAngle + 180)
+
+  const centerX =
+    guides.pan.find((g) => g.label === 'Center' && g.primary)?.x ?? 0.5
 
   return (
     <GuideLayer>
       <GuideSvg viewBox="0 0 100 100" preserveAspectRatio="none">
-        {guides.diagonals.map((d, index) => (
-          <line
-            key={`diag-${index}`}
-            x1={d.x1 * 100}
-            y1={(1 - d.y1) * 100}
-            x2={d.x2 * 100}
-            y2={(1 - d.y2) * 100}
-          />
-        ))}
-        {guides.pan.map((g) => (
-          <line
-            key={`pan-${g.label}-${g.wrapIndex}`}
-            x1={g.x * 100}
-            y1={0}
-            x2={g.x * 100}
-            y2={100}
-            className={
-              g.label === 'Center' && g.primary
-                ? 'axis-strong'
-                : g.primary
-                  ? undefined
-                  : 'axis-wrap'
-            }
-          />
-        ))}
-        {guides.tilt.map((g) => (
-          <line
-            key={`tilt-${g.label}-${g.wrapIndex}`}
-            x1={0}
-            y1={(1 - g.y) * 100}
-            x2={100}
-            y2={(1 - g.y) * 100}
-            className={
-              (g.label === 'Front' || g.label === 'Mid') && g.primary
-                ? 'axis-strong'
-                : g.primary
-                  ? undefined
-                  : 'axis-wrap'
-            }
-          />
-        ))}
+        {/* Center pan only — no wrap / L / R / Rear verticals */}
+        <line
+          x1={centerX * 100}
+          y1={0}
+          x2={centerX * 100}
+          y2={100}
+          className="axis-strong"
+        />
+        {guides.tilt
+          .filter((g) => g.primary)
+          .map((g) => (
+            <line
+              key={`tilt-${g.label}-${g.wrapIndex}`}
+              x1={0}
+              y1={(1 - g.y) * 100}
+              x2={100}
+              y2={(1 - g.y) * 100}
+              className={
+                g.label === 'Mid' || g.label === 'Ceiling' || g.label === 'Floor'
+                  ? 'axis-strong'
+                  : undefined
+              }
+            />
+          ))}
+
+        <circle cx={cx} cy={cy} r={ringR} className="polar-ring" />
+        {/* Beam-forward notch (fixed at top) */}
+        <line
+          x1={beamBase.x}
+          y1={beamBase.y}
+          x2={beamTip.x}
+          y2={beamTip.y}
+          className="polar-beam"
+        />
+        <polygon
+          points={`${beamTip.x},${beamTip.y - 0.2} ${beamTip.x - 1.6},${beamTip.y + 2.8} ${beamTip.x + 1.6},${beamTip.y + 2.8}`}
+          className="polar-beam-head"
+        />
+        {/* Absolute stage ticks — rotate with pan heading */}
+        <circle
+          cx={stageFront.x}
+          cy={stageFront.y}
+          r="1.7"
+          className="polar-stage-front"
+        />
+        <circle cx={stageLeft.x} cy={stageLeft.y} r="1.1" className="polar-stage" />
+        <circle
+          cx={stageRight.x}
+          cy={stageRight.y}
+          r="1.1"
+          className="polar-stage"
+        />
+        <circle cx={stageRear.x} cy={stageRear.y} r="1.1" className="polar-stage" />
+
         <circle
           cx={guides.home.x * 100}
           cy={(1 - guides.home.y) * 100}
@@ -745,6 +795,16 @@ function AxisGuideOverlay({ guides }: { guides: MoverPadGuides }) {
           {label.text}
         </OnLineLabel>
       ))}
+      <PolarCaption $x={0.5} $y={0.5 + ringR / 100 + 0.08}>
+        Beam ↑
+      </PolarCaption>
+      <PolarCaption
+        $x={stageFront.x / 100}
+        $y={1 - stageFront.y / 100}
+        $strong
+      >
+        Stage F
+      </PolarCaption>
     </GuideLayer>
   )
 }
@@ -773,10 +833,36 @@ const GuideSvg = styled.svg`
     stroke-width: 0.45;
   }
 
-  line.axis-wrap {
-    stroke: #ffffff1c;
-    stroke-width: 0.3;
-    stroke-dasharray: 1.2 1.4;
+  .polar-ring {
+    fill: none;
+    stroke: #ffffff30;
+    stroke-width: 0.4;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .polar-beam {
+    stroke: #9ec5ffaa;
+    stroke-width: 0.55;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .polar-beam-head {
+    fill: #9ec5ffbb;
+  }
+
+  .polar-stage-front {
+    fill: #f0d59acc;
+    stroke: #f5e6c0ee;
+    stroke-width: 0.25;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .polar-stage {
+    fill: #ffffff40;
+    stroke: #ffffff66;
+    stroke-width: 0.2;
+    vector-effect: non-scaling-stroke;
   }
 
   .home-dot {
@@ -808,6 +894,26 @@ const OnLineLabel = styled.span<{
   border-radius: 0.12rem;
   background: #00000088;
   text-shadow: 0 0 2px #000c;
+`
+
+const PolarCaption = styled.span<{
+  $x: number
+  $y: number
+  $strong?: boolean
+}>`
+  position: absolute;
+  left: ${(p) => p.$x * 100}%;
+  top: ${(p) => (1 - p.$y) * 100}%;
+  transform: translate(-50%, -50%);
+  font-size: 0.45rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: ${(p) => (p.$strong ? '#f0d59add' : '#9ec5ffbb')};
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+  text-shadow: 0 0 3px #000e;
 `
 
 const MoverControls = styled.div`
