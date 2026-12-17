@@ -3,9 +3,14 @@ import {
   type MoverBounds,
   type MoverCalibration,
   type Fixture,
+  type MoverMountOrientation,
 } from './dmxFixtures'
-import { mapAxisPhysicalDmxToNormalized } from './dmxUtil'
+import {
+  mapAxisPhysicalDmxToNormalized,
+  mapNormalizedToAxisPhysicalDmx,
+} from './dmxUtil'
 import { moverBoundsLookCalibrated } from './moverBoundsMath'
+import { beamDirectionFromPanTiltDmx } from './moverKinematics'
 
 export type MoverPadPanGuide = {
   x: number
@@ -39,6 +44,10 @@ export type MoverPadGuides = {
    * not the geometric pad center and not pan.front (“Center”).
    */
   home: { x: number; y: number }
+  /** Averaged cal used for live beam-relative Floor/Ceiling + elevation. */
+  calibration: MoverCalibration
+  /** Dominant mount among sources (`inverted` if any hung). */
+  mountOrientation?: MoverMountOrientation
 }
 
 export type MoverPadGuideFixture = {
@@ -150,9 +159,9 @@ function midTiltDmx(
 }
 
 /**
- * Tilt guides from Mid (vertical by mount) ± 90° of travel:
- * Ceiling toward `tilt.up`, Floor toward `tilt.down` (world gravity — correct
- * for both upright and hung).
+ * Tilt detent geometry from Mid (vertical by mount) ± 90° of travel toward
+ * `tilt.up` / `tilt.down`. Live Floor/Ceiling *labels* are assigned by
+ * {@link applyBeamRelativeTiltLabels} from beam elevation at the current pan.
  */
 function tiltGuideDmxs(
   cal: MoverCalibration,
@@ -270,6 +279,164 @@ function dedupeCloseGuides<
     }
   }
   return kept
+}
+
+/**
+ * Re-assign Floor/Ceiling from current pan by which tilt pose aims the beam
+ * more toward world ceiling (higher beam.y) vs floor. Updates with beam
+ * orientation (pan + mount), not fixed Mid±90° name tags.
+ */
+export function applyBeamRelativeTiltLabels(
+  guides: MoverPadGuides,
+  options: {
+    panPadX: number
+    calibration: MoverCalibration
+    mountOrientation?: MoverMountOrientation
+  }
+): MoverPadGuides {
+  const cal = options.calibration
+  const pan = cal.pan
+  const tilt = cal.tilt
+  const panDmx = mapNormalizedToAxisPhysicalDmx(clamp01(options.panPadX), {
+    min: pan.min,
+    max: pan.max,
+    invert: pan.invert === true,
+    center: pan.front,
+  })
+
+  const beamYForPadY = (padY: number): number => {
+    const tiltDmx = mapNormalizedToAxisPhysicalDmx(clamp01(padY), {
+      min: tilt.min,
+      max: tilt.max,
+      invert: tilt.invert === true,
+      center: tilt.home,
+    })
+    return beamDirectionFromPanTiltDmx({
+      panDmx,
+      tiltDmx,
+      mountOrientation: options.mountOrientation,
+      calibration: cal,
+    }).y
+  }
+
+  const midGuide = guides.tilt.find((g) => g.primary && g.label === 'Mid')
+  const midBeamY =
+    midGuide !== undefined ? beamYForPadY(midGuide.y) : 0
+
+  const scored = guides.tilt
+    .filter((g) => g.primary && g.label !== 'Mid')
+    .map((g) => ({ guide: g, beamY: beamYForPadY(g.y) }))
+    .sort((a, b) => a.beamY - b.beamY)
+
+  if (scored.length === 0) {
+    return guides
+  }
+
+  // Two+ guides: lowest beam.y = Floor, highest = Ceiling (updates with pan /
+  // mount / rotation). Single remaining guide (Mid at travel extreme): label
+  // vs Mid beam elevation.
+  const floorGuide =
+    scored.length >= 2
+      ? scored[0]!.guide
+      : scored[0]!.beamY < midBeamY
+        ? scored[0]!.guide
+        : null
+  const ceilingGuide =
+    scored.length >= 2
+      ? scored[scored.length - 1]!.guide
+      : scored[0]!.beamY >= midBeamY
+        ? scored[0]!.guide
+        : null
+
+  const nextTilt = guides.tilt.map((g) => {
+    if (!g.primary || g.label === 'Mid') return g
+    if (
+      floorGuide !== null &&
+      g.y === floorGuide.y &&
+      g.wrapIndex === floorGuide.wrapIndex
+    ) {
+      return { ...g, label: 'Floor' }
+    }
+    if (
+      ceilingGuide !== null &&
+      g.y === ceilingGuide.y &&
+      g.wrapIndex === ceilingGuide.wrapIndex
+    ) {
+      return { ...g, label: 'Ceiling' }
+    }
+    return g
+  })
+
+  return { ...guides, tilt: nextTilt }
+}
+
+function beamYAtPad(
+  panPadX: number,
+  tiltPadY: number,
+  calibration: MoverCalibration,
+  mountOrientation?: MoverMountOrientation
+): number {
+  const pan = calibration.pan
+  const tilt = calibration.tilt
+  const panDmx = mapNormalizedToAxisPhysicalDmx(clamp01(panPadX), {
+    min: pan.min,
+    max: pan.max,
+    invert: pan.invert === true,
+    center: pan.front,
+  })
+  const tiltDmx = mapNormalizedToAxisPhysicalDmx(clamp01(tiltPadY), {
+    min: tilt.min,
+    max: tilt.max,
+    invert: tilt.invert === true,
+    center: tilt.home,
+  })
+  return beamDirectionFromPanTiltDmx({
+    panDmx,
+    tiltDmx,
+    mountOrientation,
+    calibration,
+  }).y
+}
+
+/**
+ * Beam elevation 0 = aimed most toward floor, 1 = most toward ceiling, at the
+ * current pan. Uses world beam.y over the tilt travel. Hung mounts flip via
+ * {@link beamDirectionFromPanTiltDmx}.
+ */
+export function estimateBeamElevation01(
+  panPadX: number,
+  tiltPadY: number,
+  calibration: MoverCalibration,
+  mountOrientation?: MoverMountOrientation
+): number {
+  let minY = Number.POSITIVE_INFINITY
+  let maxY = Number.NEGATIVE_INFINITY
+  for (let i = 0; i <= 24; i++) {
+    const y = beamYAtPad(panPadX, i / 24, calibration, mountOrientation)
+    minY = Math.min(minY, y)
+    maxY = Math.max(maxY, y)
+  }
+
+  const beamY = beamYAtPad(panPadX, tiltPadY, calibration, mountOrientation)
+  const span = Math.max(1e-6, maxY - minY)
+  return clamp01((beamY - minY) / span)
+}
+
+/**
+ * True when increasing tilt pad Y raises beam elevation (toward ceiling) at
+ * the current pan/tilt. Past zenith / invert / hung can flip this — used so
+ * Floor/Ceiling edge chrome tracks beam orientation.
+ */
+export function tiltPadRaisesBeamElevation(
+  panPadX: number,
+  tiltPadY: number,
+  calibration: MoverCalibration,
+  mountOrientation?: MoverMountOrientation
+): boolean {
+  const y0 = clamp01(tiltPadY)
+  const lo = beamYAtPad(panPadX, Math.max(0, y0 - 0.04), calibration, mountOrientation)
+  const hi = beamYAtPad(panPadX, Math.min(1, y0 + 0.04), calibration, mountOrientation)
+  return hi >= lo
 }
 
 /**
@@ -422,6 +589,8 @@ export function computeMoverPadGuides(
     wrapIndex: g.wrapIndex,
   }))
 
+  const hung = sources.some((s) => s.mountOrientation === 'inverted')
+
   return {
     pan: panGuides,
     tilt: tiltGuidesOut,
@@ -430,5 +599,10 @@ export function computeMoverPadGuides(
       x: clamp01(average(panHomeXs)),
       y: clamp01(average(tiltHomeYs)),
     },
+    calibration: {
+      pan: avgPan,
+      tilt: avgTilt,
+    },
+    mountOrientation: hung ? 'inverted' : 'upright',
   }
 }

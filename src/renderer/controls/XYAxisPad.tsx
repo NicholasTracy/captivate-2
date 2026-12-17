@@ -23,8 +23,11 @@ import {
   MOVER_TANDEM_MAX_SPREAD,
 } from '../../shared/moverPadTargets'
 import {
+  applyBeamRelativeTiltLabels,
   computeMoverPadGuides,
+  estimateBeamElevation01,
   estimatePanHeadingDeg,
+  tiltPadRaisesBeamElevation,
   type MoverPadGuides,
 } from '../../shared/moverPadGuides'
 import { baseMoverGroupName } from '../../shared/moverOrdering'
@@ -303,6 +306,7 @@ export default function XYAxispad({ splitIndex }: Props) {
           <AxisGuideOverlay
             guides={padGuides}
             panX={xAxis ?? 0.5}
+            tiltY={yAxis ?? 0.5}
             aria-hidden
           />
           <XYAxisCursor splitIndex={splitIndex} />
@@ -697,12 +701,31 @@ function polarPoint(
 function AxisGuideOverlay({
   guides,
   panX,
+  tiltY,
 }: {
   guides: MoverPadGuides
   panX: number
+  tiltY: number
 }) {
-  const labels = buildOnLineLabels(guides)
-  const headingDeg = estimatePanHeadingDeg(panX, guides)
+  const liveGuides = applyBeamRelativeTiltLabels(guides, {
+    panPadX: panX,
+    calibration: guides.calibration,
+    mountOrientation: guides.mountOrientation,
+  })
+  const labels = buildOnLineLabels(liveGuides)
+  const headingDeg = estimatePanHeadingDeg(panX, liveGuides)
+  const elevation01 = estimateBeamElevation01(
+    panX,
+    tiltY,
+    guides.calibration,
+    guides.mountOrientation
+  )
+  const padYRaisesElev = tiltPadRaisesBeamElevation(
+    panX,
+    tiltY,
+    guides.calibration,
+    guides.mountOrientation
+  )
 
   const cx = 50
   const cy = 50
@@ -718,7 +741,16 @@ function AxisGuideOverlay({
   const stageRear = polarPoint(cx, cy, ringR + 0.6, stageFrontAngle + 180)
 
   const centerX =
-    guides.pan.find((g) => g.label === 'Center' && g.primary)?.x ?? 0.5
+    liveGuides.pan.find((g) => g.label === 'Center' && g.primary)?.x ?? 0.5
+
+  // Elevation rail on pad right: Floor/Ceiling ends follow which pad-Y raises
+  // beam elevation at the current pose (updates past zenith / hung / invert).
+  const elevRailX = 0.92
+  const elevLo = 0.12
+  const elevHi = 0.88
+  const ceilingY = padYRaisesElev ? elevHi : elevLo
+  const floorY = padYRaisesElev ? elevLo : elevHi
+  const elevMarkerY = floorY + elevation01 * (ceilingY - floorY)
 
   return (
     <GuideLayer>
@@ -731,7 +763,7 @@ function AxisGuideOverlay({
           y2={100}
           className="axis-strong"
         />
-        {guides.tilt
+        {liveGuides.tilt
           .filter((g) => g.primary)
           .map((g) => (
             <line
@@ -777,6 +809,22 @@ function AxisGuideOverlay({
         />
         <circle cx={stageRear.x} cy={stageRear.y} r="1.1" className="polar-stage" />
 
+        {/* Beam-elevation rail — marker tracks world up/down at current pan */}
+        <line
+          x1={elevRailX * 100}
+          y1={(1 - elevHi) * 100}
+          x2={elevRailX * 100}
+          y2={(1 - elevLo) * 100}
+          className="elev-rail"
+        />
+        <line
+          x1={elevRailX * 100 - 1.6}
+          y1={(1 - elevMarkerY) * 100}
+          x2={elevRailX * 100 + 1.6}
+          y2={(1 - elevMarkerY) * 100}
+          className="elev-marker"
+        />
+
         <circle
           cx={guides.home.x * 100}
           cy={(1 - guides.home.y) * 100}
@@ -804,6 +852,12 @@ function AxisGuideOverlay({
         $strong
       >
         Stage F
+      </PolarCaption>
+      <PolarCaption $x={elevRailX} $y={ceilingY}>
+        Ceiling
+      </PolarCaption>
+      <PolarCaption $x={elevRailX} $y={floorY}>
+        Floor
       </PolarCaption>
     </GuideLayer>
   )
@@ -862,6 +916,19 @@ const GuideSvg = styled.svg`
     fill: #ffffff40;
     stroke: #ffffff66;
     stroke-width: 0.2;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .elev-rail {
+    stroke: #ffffff28;
+    stroke-width: 0.35;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .elev-marker {
+    stroke: #c8e0ffcc;
+    stroke-width: 0.55;
+    stroke-linecap: round;
     vector-effect: non-scaling-stroke;
   }
 
