@@ -256,7 +256,47 @@ export default function GoboMapChannel({
               min={bandMin}
               max={bandMax}
               onFocus={() => setActiveIndex(index)}
-              onChange={(max) => updateGobo(index, (item) => ({ ...item, max }))}
+              onMouseDown={() => {
+                setActiveIndex(index)
+                onPreviewDmxValue?.(
+                  getGoboMapPreviewDmxValue(
+                    ch.gobos,
+                    index,
+                    bandMin,
+                    useAbsoluteSlotValues
+                      ? { absoluteSlotValues: true, bandMax }
+                      : undefined
+                  )
+                )
+              }}
+              onClick={() => {
+                setActiveIndex(index)
+                onPreviewDmxValue?.(
+                  getGoboMapPreviewDmxValue(
+                    ch.gobos,
+                    index,
+                    bandMin,
+                    useAbsoluteSlotValues
+                      ? { absoluteSlotValues: true, bandMax }
+                      : undefined
+                  )
+                )
+              }}
+              onChange={(max) => {
+                updateGobo(index, (item) => ({ ...item, max }))
+                onPreviewDmxValue?.(
+                  getGoboMapPreviewDmxValue(
+                    ch.gobos.map((item, itemIndex) =>
+                      itemIndex === index ? { ...item, max } : item
+                    ),
+                    index,
+                    bandMin,
+                    useAbsoluteSlotValues
+                      ? { absoluteSlotValues: true, bandMax }
+                      : undefined
+                  )
+                )
+              }}
             />
           </GoboRow>
         )

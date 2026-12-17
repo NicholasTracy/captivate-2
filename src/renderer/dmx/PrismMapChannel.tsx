@@ -251,7 +251,47 @@ export default function PrismMapChannel({
               min={bandMin}
               max={bandMax}
               onFocus={() => setActiveIndex(index)}
-              onChange={(max) => updatePrism(index, (item) => ({ ...item, max }))}
+              onMouseDown={() => {
+                setActiveIndex(index)
+                onPreviewDmxValue?.(
+                  getPrismMapPreviewDmxValue(
+                    ch.prisms,
+                    index,
+                    bandMin,
+                    useAbsoluteSlotValues
+                      ? { absoluteSlotValues: true, bandMax }
+                      : undefined
+                  )
+                )
+              }}
+              onClick={() => {
+                setActiveIndex(index)
+                onPreviewDmxValue?.(
+                  getPrismMapPreviewDmxValue(
+                    ch.prisms,
+                    index,
+                    bandMin,
+                    useAbsoluteSlotValues
+                      ? { absoluteSlotValues: true, bandMax }
+                      : undefined
+                  )
+                )
+              }}
+              onChange={(max) => {
+                updatePrism(index, (item) => ({ ...item, max }))
+                onPreviewDmxValue?.(
+                  getPrismMapPreviewDmxValue(
+                    ch.prisms.map((item, itemIndex) =>
+                      itemIndex === index ? { ...item, max } : item
+                    ),
+                    index,
+                    bandMin,
+                    useAbsoluteSlotValues
+                      ? { absoluteSlotValues: true, bandMax }
+                      : undefined
+                  )
+                )
+              }}
             />
           </PrismRow>
         )
