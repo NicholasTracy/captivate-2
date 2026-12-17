@@ -563,13 +563,11 @@ export function getDefaultDmxValue(
         0,
         Math.min(Math.round(ch.defaultIndex), ch.gobos.length - 1)
       )
+      // Midpoints — gobo slot maxes are upper edges (see getDmxValue goboMap).
       return getIndexedMapSlotOutputDmx(
         ch.gobos,
         defaultIndex,
-        absoluteBand?.min ?? DMX_MIN_VALUE,
-        absoluteBand !== undefined
-          ? { absoluteSlotValues: true, bandMax: absoluteBand.max }
-          : undefined
+        absoluteBand?.min ?? DMX_MIN_VALUE
       )
     }
     case 'focus':
@@ -1208,13 +1206,12 @@ export function getDmxValue(
           )
         : Math.max(0, Math.min(Math.round(ch.defaultIndex), goboCount - 1))
 
+      // Gobo wheels are authored as slot upper edges — use midpoints even inside
+      // a split band. Prism maps keep absolute thresholds (Off/On DMX).
       return getIndexedMapSlotOutputDmx(
         ch.gobos,
         selectedIndex,
-        band?.min ?? DMX_MIN_VALUE,
-        band !== undefined
-          ? { absoluteSlotValues: true, bandMax: band.max }
-          : undefined
+        band?.min ?? DMX_MIN_VALUE
       )
     }
     case 'focus': {
@@ -1561,11 +1558,66 @@ function getSplitRanges(
 type SplitRangeBand = { min: number; max: number; channel: LeafFixtureChannel }
 
 /**
+ * Highest authored slot `max` inside a map leaf, clamped into the range band.
+ * Used so cascade can unlock at Prism/Gobo "On" / last slot even when that
+ * absolute value sits below the range's DMX max (dead-band before rotate).
+ */
+function highestMapSlotDmxInBand(range: SplitRangeBand): number | null {
+  const channel = range.channel
+  const items =
+    channel.type === 'prismMap'
+      ? channel.prisms
+      : channel.type === 'goboMap'
+        ? channel.gobos
+        : channel.type === 'colorMap'
+          ? channel.colors
+          : null
+  if (items === null || items.length === 0) {
+    return null
+  }
+  let highest = Number.NEGATIVE_INFINITY
+  for (const item of items) {
+    const value = Number(item.max)
+    if (Number.isFinite(value)) {
+      highest = Math.max(highest, value)
+    }
+  }
+  if (!Number.isFinite(highest)) {
+    return null
+  }
+  return Math.min(range.max, Math.max(range.min, Math.round(highest)))
+}
+
+/**
+ * True when Range N has reached the cascade hand-off point so Range N+1 may
+ * raise the channel (e.g. Prism On at 127 with range max 130, then rotate).
+ */
+function splitRangeReachedCascadeGate(
+  range: SplitRangeBand,
+  output: number
+): boolean {
+  if (output >= range.max) {
+    return true
+  }
+  const highestSlot = highestMapSlotDmxInBand(range)
+  if (highestSlot !== null) {
+    return output >= highestSlot
+  }
+  if (range.channel.type === 'fxtrTrigger') {
+    const on = clampColorMapDmxValue(range.channel.on, range.min)
+    return output >= Math.min(range.max, Math.max(range.min, on))
+  }
+  return false
+}
+
+/**
  * Cascade split ranges by absolute priority:
- * - Range N wins while its absolute value is below its max (later ranges inactive).
- * - When Range N is at its max, Range N+1 may override and raise the channel above
+ * - Range N wins while below its cascade gate (later ranges inactive).
+ * - Gate is range max, or for maps the highest slot absolute (On / last gobo)
+ *   when that sits below range max (dead-band before rotate).
+ * - When the gate is met, Range N+1 may override and raise the channel above
  *   that max (e.g. prism On at threshold, then rotate speed above it).
- * - Idle motion / undriven continuous leaves do not override a prior range at max.
+ * - Idle motion / undriven continuous leaves do not override a prior range at gate.
  */
 function evaluateSplitCascade(
   ranges: SplitRangeBand[],
@@ -1585,8 +1637,8 @@ function evaluateSplitCascade(
 
   for (let index = 1; index < ranges.length; index++) {
     const previous = ranges[index - 1]!
-    if (output < previous.max) {
-      // Previous range still below its max — later ranges stay inactive.
+    if (!splitRangeReachedCascadeGate(previous, output)) {
+      // Previous range still below its hand-off — later ranges stay inactive.
       break
     }
 
