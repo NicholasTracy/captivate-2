@@ -4,6 +4,9 @@ import { useDispatch, useStore } from 'react-redux'
 import {
   addPerformanceControl,
   addPerformanceRoute,
+  midiSetIsEditing,
+  midiSetKeyboardLearnMode,
+  midiSetMidiOutLearnMode,
   movePerformanceControl,
   removePerformanceControl,
   removePerformanceRoute,
@@ -38,10 +41,16 @@ import SliderBase from '../base/SliderBase'
 import {
   getCleanReduxState,
   useControlSelector,
+  useDeviceSelector,
+  useTypedSelector,
   type ReduxState,
 } from '../redux/store'
 import { realtimeStore } from '../redux/realtimeStore'
 import { send_user_command } from '../ipcHandler'
+import StatusBar from '../menu/StatusBar'
+import { setConnectionsMenu } from '../redux/guiSlice'
+import PianoIcon from '@mui/icons-material/Piano'
+import KeyboardAltOutlinedIcon from '@mui/icons-material/KeyboardAltOutlined'
 
 const GAP_PX = 10
 
@@ -81,6 +90,17 @@ export default function PerformanceCanvas() {
     const scene = s.light.byId[s.light.active]
     return scene?.performanceRoutes ?? {}
   })
+  const isEditingMidi = useDeviceSelector((state) => state.isEditing)
+  const keyboardLearnMode = useDeviceSelector(
+    (state) => state.keyboardLearnMode
+  )
+  const midiConnected = useTypedSelector(
+    (state) => state.gui.midi.connected.length > 0
+  )
+  const oscListening = useTypedSelector(
+    (state) => state.gui.osc.listening === true
+  )
+  const mappingInputReady = midiConnected || oscListening
   const editUnlocked = bank.editUnlocked
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const gridRef = useRef<HTMLDivElement | null>(null)
@@ -139,8 +159,25 @@ export default function PerformanceCanvas() {
     dispatch(addPerformanceControl({ kind }))
   }
 
+  const toggleMidiLearn = () => {
+    if (!mappingInputReady) {
+      dispatch(setConnectionsMenu(true))
+      return
+    }
+    dispatch(midiSetKeyboardLearnMode(false))
+    dispatch(midiSetMidiOutLearnMode(false))
+    dispatch(midiSetIsEditing(!isEditingMidi))
+  }
+
+  const toggleKeyboardLearn = () => {
+    dispatch(midiSetIsEditing(false))
+    dispatch(midiSetMidiOutLearnMode(false))
+    dispatch(midiSetKeyboardLearnMode(!keyboardLearnMode))
+  }
+
   return (
     <Root data-tour="tour-performance-bank">
+      <StatusBar />
       <Toolbar>
         <Title>Performance</Title>
         <SizeRow>
@@ -158,6 +195,38 @@ export default function PerformanceCanvas() {
           />
         </SizeRow>
         <ToolbarSpacer />
+        <ToggleRow>
+          <AssignButton
+            type="button"
+            $on={isEditingMidi}
+            $ready={mappingInputReady}
+            title={
+              mappingInputReady
+                ? isEditingMidi
+                  ? 'Exit MIDI / OSC learn mode'
+                  : 'Assign MIDI / OSC to pads and sliders'
+                : 'No MIDI or OSC — open Connections to set up'
+            }
+            onClick={toggleMidiLearn}
+          >
+            <PianoIcon sx={{ fontSize: '1rem' }} />
+            MIDI
+          </AssignButton>
+          <AssignButton
+            type="button"
+            $on={keyboardLearnMode}
+            $ready={true}
+            title={
+              keyboardLearnMode
+                ? 'Exit keyboard learn mode'
+                : 'Assign keyboard shortcuts to pads'
+            }
+            onClick={toggleKeyboardLearn}
+          >
+            <KeyboardAltOutlinedIcon sx={{ fontSize: '1rem' }} />
+            Keys
+          </AssignButton>
+        </ToggleRow>
         <ToggleRow>
           <ToggleLabel>Edit</ToggleLabel>
           <ToggleButton
@@ -184,9 +253,13 @@ export default function PerformanceCanvas() {
         ) : null}
       </Toolbar>
       <Hint>
-        {editUnlocked
-          ? 'Drag pads/sliders on the grid. Select one to rename, route, or remove in the inspector.'
-          : 'Locked for performance. Unlock Edit to rearrange controls. MIDI learn still works via the piano icon.'}
+        {isEditingMidi
+          ? 'MIDI learn on — click a pad or slider, then move a knob or hit a pad on your controller.'
+          : keyboardLearnMode
+            ? 'Keyboard learn on — click a pad, then press a key chord.'
+            : editUnlocked
+              ? 'Drag pads/sliders on the grid. Select one to rename, route, or remove in the inspector.'
+              : 'Locked for performance. Use MIDI / Keys to assign controllers, or Unlock Edit to rearrange.'}
       </Hint>
       <MainRow>
         <GridWrap>
@@ -689,6 +762,23 @@ const ToggleRow = styled.div`
   display: flex;
   align-items: center;
   gap: 0.35rem;
+`
+
+const AssignButton = styled.button<{ $on: boolean; $ready: boolean }>`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1px solid
+    ${(p) => (p.$on ? '#5ecf8a' : p.theme.colors.divider)};
+  background: ${(p) =>
+    p.$on ? 'rgba(94, 207, 138, 0.18)' : p.theme.colors.bg.primary};
+  color: ${(p) => (p.$on ? '#5ecf8a' : p.theme.colors.text.primary)};
+  opacity: ${(p) => (p.$ready ? 1 : 0.55)};
+  border-radius: 0.35rem;
+  padding: 0.28rem 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
 `
 
 const ToggleLabel = styled.span`
