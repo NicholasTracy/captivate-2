@@ -19,7 +19,6 @@ import GroupIntensityButton from '../controls/GroupIntensityButton'
 import { send_open_page_window } from '../ipcHandler'
 import { universeHasAtmospherics } from '../../shared/atmosphericsMapping'
 import { universeHasMovers } from '../../shared/dmxFixtures'
-import { ButtonMidiOverlay } from '../base/MidiOverlay'
 import Tooltip from '@mui/material/Tooltip'
 import { SIDEBAR_STRIP_WIDTH } from './sidebarUi'
 import { TOUR_IDS } from '../tutorial/tourIds'
@@ -135,16 +134,14 @@ export default function MenuBar() {
     return (
       <Tooltip title={tooltipText} placement="right">
         <span data-tour={tourId}>
-          <ButtonMidiOverlay action={{ type: 'setActivePage', page }}>
-            <Item
-              selected={activePage === page}
-              accent={accent}
-              style={{ padding: padding, fontSize: '1.7rem', margin: '0' }}
-              onClick={setPage(page)}
-            >
-              {children}
-            </Item>
-          </ButtonMidiOverlay>
+          <Item
+            selected={activePage === page}
+            accent={accent}
+            style={{ padding: padding, fontSize: '1.7rem', margin: '0' }}
+            onClick={setPage(page)}
+          >
+            {children}
+          </Item>
         </span>
       </Tooltip>
     )
