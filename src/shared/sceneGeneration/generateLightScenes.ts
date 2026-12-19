@@ -3,6 +3,7 @@ import cloneDeep from 'lodash.clonedeep'
 import { fixLightScenes } from '../fixState'
 import { pruneUnusedModulators } from '../modulation'
 import { LightScenes_t } from '../Scenes'
+import { applyHandBuiltShowRules } from './handBuiltShowRules'
 import { createSeededRng } from './rng'
 import {
   analyzeRigProfile,
@@ -55,6 +56,7 @@ export function generateLightScenesForRig(
   for (const id of result.ids) {
     const scene = result.byId[id]
     if (scene !== undefined) {
+      applyHandBuiltShowRules(scene, { hasMovers: profile.hasMovers })
       pruneUnusedModulators(scene)
     }
   }

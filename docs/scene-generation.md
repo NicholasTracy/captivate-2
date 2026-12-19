@@ -127,6 +127,25 @@ randomize + five LFOs.
 Scene titles always come from the recipe that built them (default-save catalog
 ids stay stable; names follow the recipe).
 
+### Hand-built look rules
+
+Generated scenes and one-shots go through the same look rules as the Full Rig
+hand-built show:
+
+- Soft / ambient washes stay full stage (`width`/`height` 1) with no XY or Z wander.
+- A non-mover split with `width` or `height` under 0.65 must grow or Sin-sweep that axis by at least 0.55.
+- Chase and zone partitions keep their cells.
+- Z pads stay only for an intentional narrow depth look with real Z/depth motion.
+- When the rig has movers, wash splits set `Movers: false` and movers keep a dedicated split.
+- Mover pan/tilt uses Sin only; pan amount stays ≤ 0.85; `yAxis` base plus swing stays ≤ 0.55.
+- Arch looks gate mover brightness with a Square LFO at ~48% duty.
+- Color Organ uses the spectrum palette (`#1a5cff`, `#8a2be2`, `#f2e14a`, `#2ec4b6`, `#ff7a3d`, `#3dcc62`).
+- Color/RGB splits drop specialty wash (`white` / `warmWhite` / `amber` / `uv`) except UV-named scenes.
+- Audio Energy drives saturation (bottom, base ~0.22) and brightness on organ scenes.
+
+One-shots stay sparse: the pass clamps movers, group exclusions, and sweeps
+without inventing unused pads or energy LFOs.
+
 ### How lighting splits actually combine
 
 Captivate merges overlapping lighting splits with **HTP** (highest channel value
