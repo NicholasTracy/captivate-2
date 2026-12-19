@@ -84,7 +84,7 @@
       "id": "connections",
       "file": "Captivate_Connections_Dialog.png",
       "title": "Connections",
-      "caption": "DMX, MIDI, Link, audio, and remote connections",
+      "caption": "DMX, Art-Net, sACN, MIDI, OSC, Link, and remote connections",
       "page": "Modulation",
       "overlay": "connections",
       "readme": false,
@@ -138,6 +138,24 @@
       "caption": "3D stage lighting preview",
       "page": "Modulation",
       "openWindow": "Lighting3D",
+      "readme": false,
+      "wiki": true
+    },
+    {
+      "id": "performance",
+      "file": "Captivate_Performance.png",
+      "title": "Performance pads",
+      "caption": "Performance pads, sliders, and MIDI / keyboard assign",
+      "page": "Performance",
+      "readme": false,
+      "wiki": true
+    },
+    {
+      "id": "one-shots",
+      "file": "Captivate_One_Shots.png",
+      "title": "One-shots",
+      "caption": "One-shot triggers over the current light scene",
+      "page": "OneShots",
       "readme": false,
       "wiki": true
     }

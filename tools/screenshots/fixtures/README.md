@@ -20,3 +20,4 @@ Capture loads `demo.cap` automatically when present (`CAPTIVATE_SCREENSHOT_PROJE
 - Captivate-native fog type with `fxtrTrigger` / `fxtrLevel` (Atmospherics page)
 - One WLED string + `ledSidebarEnabled` (LED page)
 - Default generated light scenes (same generator as Extras → Generate Scenes)
+- Default visual scenes from the current starter library

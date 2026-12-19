@@ -130,6 +130,167 @@ async function findWindowByPage(app, pageName, timeoutMs = 20000) {
   return null
 }
 
+function copyProjectForCapture(srcCap, destDir) {
+  fs.mkdirSync(destDir, { recursive: true })
+  const destCap = path.join(destDir, path.basename(srcCap))
+  fs.copyFileSync(srcCap, destCap)
+  const srcCfx = srcCap.replace(/\.cap$/i, '.cfx')
+  const destCfx = destCap.replace(/\.cap$/i, '.cfx')
+  if (fs.existsSync(srcCfx)) {
+    fs.copyFileSync(srcCfx, destCfx)
+  }
+  return destCap
+}
+
+async function startShowClock(mainWindow) {
+  try {
+    let started = false
+    const deadline = Date.now() + 5000
+    while (!started && Date.now() < deadline) {
+      started = await mainWindow.evaluate(() => {
+        const buttons = Array.from(document.querySelectorAll('button'))
+        if (
+          buttons.some((el) => (el.getAttribute('title') || '') === 'Stop show clock')
+        ) {
+          return true
+        }
+        const button = buttons.find(
+          (el) => (el.getAttribute('title') || '') === 'Start show clock'
+        )
+        if (!button) return false
+        button.click()
+        return true
+      })
+      if (!started) await sleep(200)
+    }
+    if (!started) {
+      const titles = await mainWindow.evaluate(() =>
+        Array.from(document.querySelectorAll('button'))
+          .map((el) => el.getAttribute('title') || '')
+          .filter(Boolean)
+          .slice(0, 20)
+      )
+      console.warn('  start show clock button not found', titles)
+      return
+    }
+    await sleep(Math.max(settleMs, 800))
+    console.log('  started show clock')
+  } catch (err) {
+    console.warn('  could not start show clock:', err?.message || err)
+  }
+}
+
+async function prepareShotUi(mainWindow, shot) {
+  if (shot.id === 'one-shots') {
+    const generated = await mainWindow.evaluate(() => {
+      const button = Array.from(document.querySelectorAll('button')).find(
+        (el) => (el.textContent || '').trim() === 'Generate'
+      )
+      if (!button) return false
+      button.click()
+      return true
+    })
+    if (generated) {
+      await mainWindow.waitForFunction(
+        () => !/No one-shots yet/.test(document.body?.innerText || ''),
+        null,
+        { timeout: 15000 }
+      )
+      await sleep(settleMs)
+      console.log('  generated one-shots')
+    }
+  }
+
+  if (shot.id === 'performance') {
+    await mainWindow.evaluate(() => {
+      const unlock = Array.from(document.querySelectorAll('button')).find(
+        (el) => (el.textContent || '').trim() === 'Locked'
+      )
+      unlock?.click()
+    })
+    await sleep(250)
+    for (let i = 0; i < 4; i += 1) {
+      await mainWindow.evaluate(() => {
+        const add = Array.from(document.querySelectorAll('button')).find(
+          (el) => (el.textContent || '').trim() === 'Add Pad'
+        )
+        add?.click()
+      })
+      await sleep(120)
+    }
+    await mainWindow.evaluate(() => {
+      const add = Array.from(document.querySelectorAll('button')).find(
+        (el) => (el.textContent || '').trim() === 'Add Slider'
+      )
+      add?.click()
+    })
+    await sleep(200)
+    await mainWindow.evaluate(() => {
+      const lock = Array.from(document.querySelectorAll('button')).find(
+        (el) => (el.textContent || '').trim() === 'Unlocked'
+      )
+      lock?.click()
+    })
+    await sleep(settleMs)
+    console.log('  added demo performance pads')
+  }
+}
+
+async function waitForDemoPatch(mainWindow, timeoutMs = 20000) {
+  await mainWindow.evaluate(async () => {
+    const api = window.__captivateScreenshot
+    if (!api) throw new Error('Screenshot harness missing')
+    await api.setPage('Universe')
+  })
+  await mainWindow.waitForFunction(
+    () => /Wash L/.test(document.body?.innerText || ''),
+    null,
+    { timeout: timeoutMs }
+  )
+}
+
+async function waitForVisualizerReady(target, timeoutMs = 8000) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    try {
+      const fps = await target.evaluate(() => {
+        const match = (document.body?.innerText || '').match(/(\d+)\s*FPS/)
+        return match ? Number(match[1]) : 0
+      })
+      if (fps >= 8) return
+    } catch {
+      // window may still be mounting
+    }
+    await sleep(250)
+  }
+}
+
+async function dismissFirstRunTour(mainWindow) {
+  try {
+    const notNow = mainWindow.getByRole('button', { name: /^not now$/i })
+    if (await notNow.count()) {
+      await notNow.first().click({ timeout: 2000 })
+      await sleep(300)
+      console.log('  dismissed first-run tour prompt')
+    }
+  } catch {
+    // Prompt is optional; later shots still run.
+  }
+}
+
+async function enableVisualizerIfNeeded(target) {
+  try {
+    const off = target.getByRole('button', { name: /^visualizer off$/i })
+    if (await off.count()) {
+      await off.first().click({ timeout: 3000 })
+      await sleep(settleMs)
+      console.log('  turned visualizer on')
+    }
+  } catch (err) {
+    console.warn('  could not turn visualizer on:', err?.message || err)
+  }
+}
+
 async function recoverFromErrorBoundary(mainWindow, projectPath) {
   // If a prior shot crashed the ErrorBoundary, recover so later shots aren't poisoned.
   const recovered = await mainWindow.evaluate(async () => {
@@ -157,6 +318,7 @@ async function captureShot(app, mainWindow, shot, projectPath) {
   console.log(`→ ${shot.id}: ${shot.file}`)
 
   await recoverFromErrorBoundary(mainWindow, projectPath)
+  await dismissFirstRunTour(mainWindow)
 
   await mainWindow.evaluate(async (spec) => {
     const api = window.__captivateScreenshot
@@ -168,6 +330,7 @@ async function captureShot(app, mainWindow, shot, projectPath) {
   }, { page: shot.page })
 
   await sleep(settleMs)
+  await prepareShotUi(mainWindow, shot)
 
   if (shot.overlay) {
     await mainWindow.evaluate(async (overlay) => {
@@ -203,28 +366,43 @@ async function captureShot(app, mainWindow, shot, projectPath) {
       // Detached windows may not mount the same harness; still capture.
     }
     await sleep(settleMs)
+    if (shot.openWindow === 'Video') {
+      await enableVisualizerIfNeeded(target)
+      await waitForVisualizerReady(target)
+      await sleep(settleMs)
+    }
+    if (shot.openWindow === 'Lighting3D') {
+      await sleep(Math.max(settleMs, 2000))
+    }
 
     if (shot.clickInWindow) {
       try {
-        await target.evaluate(async (titlePattern) => {
-          const api = window.__captivateScreenshot
-          if (api?.clickByTitle) {
-            await api.clickByTitle(titlePattern)
-            return
-          }
-          const pattern = new RegExp(titlePattern, 'i')
-          const button = Array.from(
-            document.querySelectorAll('button, [role="button"]')
-          ).find((el) => {
-            const title = el.getAttribute('title') || ''
-            const aria = el.getAttribute('aria-label') || ''
-            return pattern.test(title) || pattern.test(aria)
-          })
-          if (!button) {
-            throw new Error(`No button matching ${titlePattern}`)
-          }
-          button.click()
-        }, shot.clickInWindow)
+        const titled = target.locator(
+          `button[title="${shot.clickInWindow}"], [role="button"][title="${shot.clickInWindow}"]`
+        )
+        if (await titled.count()) {
+          await titled.first().click({ timeout: 4000 })
+        } else {
+          await target.evaluate(async (titlePattern) => {
+            const api = window.__captivateScreenshot
+            if (api?.clickByTitle) {
+              await api.clickByTitle(titlePattern)
+              return
+            }
+            const pattern = new RegExp(titlePattern, 'i')
+            const button = Array.from(
+              document.querySelectorAll('button, [role="button"]')
+            ).find((el) => {
+              const title = el.getAttribute('title') || ''
+              const aria = el.getAttribute('aria-label') || ''
+              return pattern.test(title) || pattern.test(aria)
+            })
+            if (!button) {
+              throw new Error(`No button matching ${titlePattern}`)
+            }
+            button.click()
+          }, shot.clickInWindow)
+        }
         await sleep(settleMs)
       } catch (err) {
         console.warn(
@@ -251,9 +429,14 @@ async function main() {
   console.log(`Output: ${outDir}`)
 
   const viewport = manifest.viewport || { width: 1440, height: 900 }
+  const userDataDir = (
+    process.env.CAPTIVATE_SCREENSHOT_USER_DATA ||
+    path.join(repoRoot, 'tools/screenshots/.capture-user-data')
+  ).trim()
+  fs.mkdirSync(userDataDir, { recursive: true })
   const app = await electron.launch({
     executablePath: launch.executablePath,
-    args: launch.args || [],
+    args: [...(launch.args || []), `--user-data-dir=${userDataDir}`],
     cwd: launch.cwd,
     env: {
       ...process.env,
@@ -268,17 +451,26 @@ async function main() {
     await mainWindow.setViewportSize(viewport)
     await waitForHarness(mainWindow)
     await sleep(settleMs)
+    await dismissFirstRunTour(mainWindow)
 
     const projectPath = (
       process.env.CAPTIVATE_SCREENSHOT_PROJECT ||
       path.join(repoRoot, 'tools/screenshots/fixtures/demo.cap')
     ).trim()
     if (projectPath && fs.existsSync(projectPath)) {
-      console.log(`Loading project: ${projectPath}`)
+      const captureProjectPath = copyProjectForCapture(
+        projectPath,
+        path.join(userDataDir, 'project')
+      )
+      console.log(`Loading project: ${captureProjectPath}`)
       await mainWindow.evaluate(async (filePath) => {
         await window.__captivateScreenshot.loadProject(filePath)
-      }, projectPath)
-      await sleep(settleMs)
+      }, captureProjectPath)
+      await sleep(Math.max(settleMs, 1500))
+      await dismissFirstRunTour(mainWindow)
+      await waitForDemoPatch(mainWindow)
+      console.log('  demo patch is visible')
+      await startShowClock(mainWindow)
     } else {
       console.warn(
         `Demo project not found (${projectPath || 'none'}); capturing current autosave.`

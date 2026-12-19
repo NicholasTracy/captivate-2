@@ -54,7 +54,7 @@ Audio input, beat clock, and music energy settings
 
 ## Connections
 
-DMX, MIDI, Link, audio, and remote connections
+DMX, Art-Net, sACN, MIDI, OSC, Link, and remote connections
 
 ![Connections](https://raw.githubusercontent.com/NicholasTracy/captivate-2/Main/docs/screenshots/Captivate_Connections_Dialog.png)
 
@@ -87,3 +87,15 @@ Visualizer streaming / NDI output settings
 3D stage lighting preview
 
 ![3D lighting preview](https://raw.githubusercontent.com/NicholasTracy/captivate-2/Main/docs/screenshots/Captivate_Lighting_3D.png)
+
+## Performance pads
+
+Performance pads, sliders, and MIDI / keyboard assign
+
+![Performance pads](https://raw.githubusercontent.com/NicholasTracy/captivate-2/Main/docs/screenshots/Captivate_Performance.png)
+
+## One-shots
+
+One-shot triggers over the current light scene
+
+![One-shots](https://raw.githubusercontent.com/NicholasTracy/captivate-2/Main/docs/screenshots/Captivate_One_Shots.png)

@@ -53,6 +53,9 @@ Environment knobs:
 | `CAPTIVATE_SCREENSHOT_OUT` | Override output directory (default `docs/screenshots`) |
 | `CAPTIVATE_SCREENSHOT_ONLY` | Comma-separated shot ids (e.g. `lighting-scenes,mixer`) |
 | `CAPTIVATE_SCREENSHOT_SETTLE_MS` | Wait after navigation before capture (default from manifest) |
+| `CAPTIVATE_SCREENSHOT_USER_DATA` | Isolated Electron user-data dir (default `tools/screenshots/.capture-user-data`) |
+
+Capture copies the demo `.cap` / `.cfx` into that user-data folder before load so Autosave cannot rewrite the committed fixtures. The first-run tour is dismissed, and Visualizer shots wait until the preview is drawing.
 
 ## Manifest
 
