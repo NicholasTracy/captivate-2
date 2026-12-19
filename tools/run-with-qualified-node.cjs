@@ -111,20 +111,32 @@ function pickBest(hits) {
   return hits.sort((a, b) => compareSemver(a.version, b.version))[hits.length - 1]
 }
 
+/**
+ * Plain `{ ...process.env }` on Windows keeps the real key as `Path`, not `PATH`.
+ * Reading `env.PATH` then writing `env.PATH` can create a second key and leave
+ * cmd.exe with only System32 — wiping Node/npm from the child PATH.
+ */
+function pathEnvKey(env) {
+  const existing = Object.keys(env).find((k) => k.toLowerCase() === 'path')
+  if (existing) return existing
+  return process.platform === 'win32' ? 'Path' : 'PATH'
+}
+
 /** Some hosts (e.g. IDE shells) omit System32 from PATH; child tools still need cmd.exe. */
 function ensureWindowsSystem32OnPath(env) {
   if (process.platform !== 'win32') return
   const sysRoot = env.SystemRoot || process.env.SystemRoot || 'C:\\Windows'
   const system32 = path.join(sysRoot, 'System32')
   const sep = path.delimiter
-  const raw = env.PATH || ''
+  const key = pathEnvKey(env)
+  const raw = env[key] || ''
   const parts = raw.split(sep).filter(Boolean)
   const norm = (s) => s.replace(/[/\\]+$/, '').toLowerCase()
   const target = norm(system32)
   if (parts.some((d) => norm(d) === target)) {
     return
   }
-  env.PATH = `${system32}${sep}${raw}`
+  env[key] = `${system32}${sep}${raw}`
 }
 
 function main() {
@@ -168,7 +180,8 @@ function main() {
       )
       process.exit(1)
     }
-    childEnv.PATH = `${best.dir};${childEnv.PATH || ''}`
+    const key = pathEnvKey(childEnv)
+    childEnv[key] = `${best.dir};${childEnv[key] || ''}`
     console.log(
       `[captivate] Using Node ${best.version.join('.')} from ${best.dir} (was ${process.version}).`
     )
