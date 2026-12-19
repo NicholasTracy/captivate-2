@@ -281,12 +281,22 @@ export function withColorOrgan(
   }
 }
 
-/** Apply Color Organ craft to every split in a scene. */
+/** Apply Color Organ craft to wash splits; movers keep the color wheel. */
 export function withColorOrganOnSplits(
   splits: SplitScene_t[],
   craft: { options: ColorOrganOptions; mix: number }
 ): SplitScene_t[] {
-  return splits.map((split) => withColorOrgan(split, craft))
+  return splits.map((split) => {
+    const groups = split.groups ?? {}
+    if (
+      groups.Movers === true ||
+      groups['Left Mover'] === true ||
+      groups['Right Mover'] === true
+    ) {
+      return split
+    }
+    return withColorOrgan(split, craft)
+  })
 }
 
 export function centeredLook(hue: number, patch: Params = {}): Params {
@@ -296,13 +306,8 @@ export function centeredLook(hue: number, patch: Params = {}): Params {
     brightness: 0.45,
     x: 0.5,
     y: 0.5,
-    width: 0.75,
+    width: 1,
     height: 1,
-    // Always arm Z Depth so generated scenes expose the pad and work with
-    // placement depth once Enable Z Depth is on.
-    z: 0,
-    depth: 1,
-    zCenterReference: 0,
     ...patch,
   }
 }
@@ -522,11 +527,6 @@ export function moverBase(
     brightness: calm ? 0.18 : mid ? 0.24 : 0.3,
     saturation: 0.65,
     hue: 0.55,
-    width: 0.8,
-    height: 1,
-    z: 0,
-    depth: 1,
-    zCenterReference: 0,
     moverSpread: 0,
     moverMirrorX: 0,
     moverMirrorY: 0,
@@ -555,8 +555,6 @@ export function moverSplit(
         brightness: 'bottom',
         xAxis: 'center',
         yAxis: 'top',
-        z: 'center',
-        depth: 'center',
         ...options.modManualAnchors,
       },
       splitModShaping: {
@@ -582,7 +580,6 @@ export function parkedMoverSplit(
 ): SplitScene_t {
   const pose = MOVER_PARK_POSES[poseId]
   const poseParams = pose.params
-  const yAxis = typeof poseParams.yAxis === 'number' ? poseParams.yAxis : 0.32
   return moverSplit(
     epicness,
     {
@@ -598,9 +595,6 @@ export function parkedMoverSplit(
             : 0
           : undefined,
       prism: 0,
-      // Z window matches pose height — floor parks sit shallow; upstage deeper.
-      z: yAxis * 0.35,
-      depth: 0.55 + yAxis * 0.25,
     },
     {
       capabilities: options.capabilities,
@@ -608,8 +602,6 @@ export function parkedMoverSplit(
         brightness: 'bottom',
         xAxis: 'center',
         yAxis: 'center',
-        z: 'center',
-        depth: 'center',
       },
     }
   )
@@ -637,34 +629,25 @@ function moverBeamGate(
   splitCount: number,
   period: number,
   amount: number,
-  phaseShift = 0.125,
+  phaseShift = 0,
   extra: LfoExtra = {}
 ) {
-  // Soft gate — wide sine peak so beams breathe, not flash.
+  // Arch blank-on-return: beam on for the outbound half, dark on the retrace.
   return mkLfo(
-    LfoShape.Sin,
+    LfoShape.Square,
     period,
-    padSplitMods(splitCount, { brightness: Math.min(0.42, amount) }),
-    { phaseShift, sinePeakWidth: 0.42, ...extra }
+    padSplitMods(splitCount, { brightness: Math.min(0.72, Math.max(0.48, amount)) }),
+    { phaseShift, squareDuty: 0.48, ...extra }
   )
 }
 
-/** Z/depth travel that tracks pan (z) and tilt (depth) for readable aerials. */
+/** Movers aim with pan/tilt; location Z pads do almost nothing on beams. */
 export function buildMoverAxisDepthMods(
-  splitCount: number,
-  motionPeriod: number,
-  phaseSeed = 0
+  _splitCount: number,
+  _motionPeriod: number,
+  _phaseSeed = 0
 ): Modulator[] {
-  const pad = (mod: Modulation) => padSplitMods(splitCount, mod)
-  const phase = (phaseSeed * 0.17) % 1
-  return [
-    mkLfo(LfoShape.Sin, motionPeriod, pad({ z: 0.38 }), {
-      phaseShift: phase,
-    }),
-    mkLfo(LfoShape.Sin, motionPeriod, pad({ depth: 0.32 }), {
-      phaseShift: (phase + 0.25) % 1,
-    }),
-  ]
+  return []
 }
 
 /** Slow gobo/prism evolution on featured mover looks (when the rig has maps). */
@@ -730,10 +713,6 @@ export function buildMoverBeatTiltSweepMods(
       sinePeakWidth: 0.2,
       phaseShift: phase,
     }),
-    mkLfo(LfoShape.Sin, 1, pad({ depth: 0.28 }), {
-      sinePeakWidth: 0.22,
-      phaseShift: phase,
-    }),
   ]
 }
 
@@ -755,13 +734,6 @@ export function buildMoverPanCascadeMods(
       phaseShift: (phase + 0.125) % 1,
     }),
     mkLfo(LfoShape.Sin, 8, pad({ yAxis: 0.26 }), {
-      sinePeakWidth: 0.35,
-      phaseShift: phase,
-    }),
-    mkLfo(LfoShape.Sin, 32, pad({ z: 0.36 }), {
-      phaseShift: (phase + 0.125) % 1,
-    }),
-    mkLfo(LfoShape.Sin, 8, pad({ depth: 0.28 }), {
       sinePeakWidth: 0.35,
       phaseShift: phase,
     }),
@@ -788,10 +760,6 @@ export function buildMoverRowColumnSplits(
         {
           brightness: 0.1,
           saturation: 0.9,
-          x: zone.x,
-          y: zone.y,
-          width: zone.width,
-          height: zone.height,
           xAxis: zone.x,
           yAxis: moverCrowdYAxis(epicness),
         },

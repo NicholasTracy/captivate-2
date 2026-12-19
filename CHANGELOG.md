@@ -17,6 +17,7 @@
 - Layer sources include animated images (GIF, WebP, APNG) and screen capture.
 - Starter looks include Wash Bed, Metaball Drift, Rain Grid, and Tape Rings.
 - Twenty-one additional starter looks cover fire, rain, checker, stripes, scopes, moire, dots, color bars, ripples, smoke, camera and loop sources, and the newer blend modes and picture effects.
+- Auto Generate scenes and one-shots follow the Full Rig hand-built look rules: full-stage soft washes, real narrow sweeps, mover split separation, Sin pan/tilt, crowd-side aim, spectrum Color Organ, and Audio Energy to saturation and brightness.
 
 ## 1.3.0
 
