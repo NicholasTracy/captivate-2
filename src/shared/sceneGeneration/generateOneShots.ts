@@ -35,6 +35,7 @@ import {
   chaseBrightnessMod,
   chasePeriodBeats,
 } from './sceneBuilders'
+import { applyHandBuiltShowRules } from './handBuiltShowRules'
 import { hueShift, paletteHue } from './lookCraft'
 import {
   IMPACT_ONE_SHOT_LOOKS,
@@ -238,7 +239,7 @@ function realizeImpactLook(
       return finishShot(
         look,
         [
-          mkLfo(LfoShape.Ramp, 2, [{ x: 0.95 }], { rampCurve: 0.55 }),
+          mkLfo(LfoShape.Sin, 2, [{ x: 0.78 }], { phaseShift: 0 }),
           beatSquare([{ brightness: 0.65 }], 1, { squareDuty: 0.18 }),
         ],
         [
@@ -265,7 +266,7 @@ function realizeImpactLook(
       return finishShot(
         look,
         [
-          mkLfo(LfoShape.Ramp, 4, [{ x: 0.98 }], { rampCurve: 0.35 }),
+          mkLfo(LfoShape.Sin, 4, [{ x: 0.78 }], { phaseShift: 0 }),
           mkLfo(LfoShape.Sin, 2, [{ brightness: 0.35 }]),
         ],
         [
@@ -437,7 +438,13 @@ export function generateOneShotsForRig(
   const shots: OneShot_t[] = []
   for (const look of IMPACT_ONE_SHOT_LOOKS) {
     const built = realizeImpactLook(look, rng, profile, caps)
-    if (built) shots.push(built)
+    if (built) {
+      applyHandBuiltShowRules(built, {
+        hasMovers: profile.hasMovers,
+        sparse: true,
+      })
+      shots.push(built)
+    }
   }
   return shots
 }

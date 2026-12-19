@@ -1,6 +1,7 @@
 import { LightScenes_t } from '../Scenes'
 import { fixLightScenes } from '../fixState'
 import { pruneUnusedModulators } from '../modulation'
+import { applyHandBuiltShowRules } from './handBuiltShowRules'
 import {
   DEFAULT_LIGHT_SCENE_CORE_CATALOG,
   DEFAULT_LIGHT_SCENE_MOVER_CATALOG,
@@ -68,6 +69,7 @@ export function generateDefaultLightScenes(): LightScenes_t {
   for (const id of ids) {
     const scene = byId[id]
     if (scene !== undefined) {
+      applyHandBuiltShowRules(scene, { hasMovers: profile.hasMovers })
       pruneUnusedModulators(scene)
     }
   }

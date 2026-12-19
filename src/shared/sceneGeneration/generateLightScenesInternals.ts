@@ -206,9 +206,6 @@ function fullStageSplit(
     {
       modManualAnchors: {
         brightness: 'bottom',
-        width: 'bottom',
-        z: 'center',
-        depth: 'center',
       },
     }
   )
@@ -319,12 +316,7 @@ function dualZoneSplits(ctx: SceneBuildContext, hue: number) {
         zone,
         index === 0 ? hue : partner,
         {
-          ...washParams(index === 0 ? hue : partner, 'groove', ctx.epicness, {
-            width: 0.45,
-            height: zone.height,
-            x: zone.x,
-            y: zone.y,
-          }),
+          ...washParams(index === 0 ? hue : partner, 'groove', ctx.epicness),
         },
         zone.groupName
       )
@@ -513,7 +505,6 @@ function recipeSoftColorDrift(ctx: SceneBuildContext): BuiltScene {
         {
           modManualAnchors: {
             brightness: 'bottom',
-            width: 'bottom',
             hue: 'center',
             saturation: 'center',
           },
@@ -545,7 +536,6 @@ function recipeBalladWash(ctx: SceneBuildContext): BuiltScene {
         washParams(hue, 'wash', ctx.epicness, {
           brightness: 0.22,
           saturation: 0.55,
-          width: 0.95,
         }),
         defaultRandomizer,
         ALL_GROUPS,
@@ -554,7 +544,6 @@ function recipeBalladWash(ctx: SceneBuildContext): BuiltScene {
             brightness: 'bottom',
             saturation: 'bottom',
             hue: 'center',
-            width: 'bottom',
           },
         }
       ),
@@ -564,20 +553,15 @@ function recipeBalladWash(ctx: SceneBuildContext): BuiltScene {
 
 function recipeSoftPositionDrift(ctx: SceneBuildContext): BuiltScene {
   const hue = ctxHue(ctx, 'violet')
+  // Narrow band sweep — not a full-stage wander (hand-built pad rule).
   return {
     name: 'Soft Position Drift',
     epicness: ctx.epicness,
     modulators: withPeriodSpeedDirector(
       [
-        mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 16), [{ x: 0.45 }], {
+        mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 16), [{ x: 0.78 }], {
           phaseShift: 0,
         }),
-        mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 16), [{ y: 0.32 }], {
-          phaseShift: 0.25,
-        }),
-        mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 16), [
-          { z: 0.28, depth: 0.22 },
-        ], { phaseShift: 0.1 }),
         mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 16), [{ brightness: 0.14 }]),
       ],
       { targets: [0, 1], bars: 16, depth: 'subtle', rng: ctx.rng }
@@ -585,8 +569,8 @@ function recipeSoftPositionDrift(ctx: SceneBuildContext): BuiltScene {
     splitScenes: [
       mkSplit(
         washParams(hue, 'accent', ctx.epicness, {
-          width: 0.5,
-          height: 0.65,
+          width: 0.22,
+          height: 1,
           positionFeather: 0.08,
         }),
         RAND.soft,
@@ -594,9 +578,6 @@ function recipeSoftPositionDrift(ctx: SceneBuildContext): BuiltScene {
         {
           modManualAnchors: {
             x: 'center',
-            y: 'center',
-            z: 'center',
-            depth: 'center',
             brightness: 'bottom',
           },
         }
@@ -611,7 +592,7 @@ function recipeBeatPulse(ctx: SceneBuildContext): BuiltScene {
     name: 'On-Beat Pulse',
     epicness: ctx.epicness,
     modulators: [
-      softBeatPulse([{ brightness: 0.48, width: 0.22, saturation: 0.12 }], 1, {
+      softBeatPulse([{ brightness: 0.48, saturation: 0.12 }], 1, {
         sinePeakWidth: 0.26,
       }),
     ],
@@ -625,7 +606,7 @@ function recipeOffbeatPulse(ctx: SceneBuildContext): BuiltScene {
     name: 'Offbeat Pulse',
     epicness: ctx.epicness,
     modulators: [
-      softBeatPulse([{ brightness: 0.44, width: 0.2, saturation: 0.1 }], 1, {
+      softBeatPulse([{ brightness: 0.44, saturation: 0.1 }], 1, {
         phaseShift: 0.5,
         sinePeakWidth: 0.28,
       }),
@@ -640,7 +621,7 @@ function recipeHalfTimeGate(ctx: SceneBuildContext): BuiltScene {
     name: 'Half-Time Gate',
     epicness: ctx.epicness,
     modulators: [
-      softBeatPulse([{ brightness: 0.55, width: 0.22, hue: 0.04 }], 2, {
+      softBeatPulse([{ brightness: 0.55, hue: 0.04 }], 2, {
         sinePeakWidth: 0.3,
       }),
     ],
@@ -821,7 +802,7 @@ function recipePeakDrive(ctx: SceneBuildContext): BuiltScene {
     name: 'Peak Drive',
     epicness: ctx.epicness,
     modulators: [
-      softBeatPulse([{ brightness: 0.62, width: 0.28, saturation: 0.18 }], 1, {
+      softBeatPulse([{ brightness: 0.62, saturation: 0.18 }], 1, {
         sinePeakWidth: 0.24,
       }),
       mkAudioBand([{ brightness: 0.32, hue: 0.04 }], 'kick', {
@@ -832,7 +813,6 @@ function recipePeakDrive(ctx: SceneBuildContext): BuiltScene {
     splitScenes: [
       mkSplit(
         washParams(hue, 'peak', ctx.epicness, {
-          width: 0.58,
           brightness: 0.18,
         }),
         RAND.light,
@@ -840,7 +820,6 @@ function recipePeakDrive(ctx: SceneBuildContext): BuiltScene {
         {
           modManualAnchors: {
             brightness: 'bottom',
-            width: 'bottom',
             hue: 'center',
           },
         }
@@ -859,10 +838,9 @@ function recipeOpenPeak(ctx: SceneBuildContext): BuiltScene {
         sinePeakWidth: 0.32,
       }),
       mkEnergyLfo([{ brightness: 0.3, hue: 0.06 }], 'hot', { audioMax: 0.62 }),
-      mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 16), [{ depth: 0.35, z: 0.2 }]),
     ],
     splitScenes: [
-      fullStageSplit(ctx, hue, 'peak', { width: 0.9, brightness: 0.26 }),
+      fullStageSplit(ctx, hue, 'peak', { brightness: 0.26 }),
     ],
   }
 }
@@ -906,8 +884,7 @@ function recipeMoverShowcase(
               hue,
               saturation: 0.55,
               yAxis: 0.16,
-              z: 0.12,
-              depth: 0.55,
+              brightness: 0.12,
             }
 
   const mods = [
@@ -947,7 +924,7 @@ function recipeMoverShowcase(
   } as const
 
   const wash = withColorOrgan(
-    fullStageSplit(ctx, hue, 'wash', { brightness: 0.28, width: 0.8 }),
+    fullStageSplit(ctx, hue, 'wash', { brightness: 0.28 }),
     colorOrganCraft(family, mode === 'peak' ? 'peak' : 'energy')
   )
 
@@ -983,12 +960,12 @@ function recipeMoverChoreoShowcase(
       ],
       splitScenes: [
         withColorOrgan(
-          fullStageSplit(ctx, hue, 'wash', { brightness: 0.26, width: 0.75 }),
+          fullStageSplit(ctx, hue, 'wash', { brightness: 0.26 }),
           colorOrganCraft('cool', 'audio')
         ),
         moverChoreoSplit(
           ctx.epicness,
-          { hue, yAxis: 0.28, z: 0.18, depth: 0.6 },
+          { hue, yAxis: 0.28 },
           { capabilities: ctx.capabilities }
         ),
       ],
@@ -1039,7 +1016,6 @@ function recipeMoverChoreoShowcase(
         fullStageSplit(ctx, hue, 'wash', {
           brightness: 0.3,
           saturation: 0.65,
-          width: 0.72,
         }),
         colorOrganCraft('cool', 'energy')
       ),
@@ -1235,22 +1211,14 @@ function recipeTravelingBar(
   const hue = paletteHue(ctx.rng, family)
   const barWidth = axis === 'x' ? 0.2 : 0.88
   const barHeight = axis === 'x' ? 0.92 : 0.2
-  // Z tracks horizontal travel; depth tracks vertical — matches aerial feel.
-  const primaryDepth =
-    axis === 'x' ? ({ z: 0.42 } as const) : ({ depth: 0.45 } as const)
-  const secondaryDepth =
-    axis === 'x' ? ({ depth: 0.18 } as const) : ({ z: 0.16 } as const)
 
   return {
     name: label,
     epicness: ctx.epicness,
     modulators: withPeriodSpeedDirector(
       [
-        mkLfo(LfoShape.Ramp, period, [{ [axis]: 0.98 }], { rampCurve: 0.4 }),
-        mkLfo(LfoShape.Sin, period, [primaryDepth], { phaseShift: 0 }),
-        mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 16), [
-          { brightness: 0.12, ...secondaryDepth },
-        ]),
+        mkLfo(LfoShape.Sin, period, [{ [axis]: 0.88 }], { phaseShift: 0 }),
+        mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 16), [{ brightness: 0.12 }]),
       ],
       {
         targets: [0],
@@ -1278,8 +1246,6 @@ function recipeTravelingBar(
             modManualAnchors: {
               brightness: 'bottom',
               [axis]: 'center',
-              z: 'center',
-              depth: 'center',
             },
           }
         ),
@@ -1298,10 +1264,10 @@ function recipePositionSweep(ctx: SceneBuildContext): BuiltScene {
     modulators: withPeriodSpeedDirector(
       [
         mkLfo(LfoShape.Sin, period, [{ x: 0.92 }], { phaseShift: 0 }),
-        mkLfo(LfoShape.Sin, period, [{ width: 0.35, z: 0.38 }], {
+        mkLfo(LfoShape.Sin, period, [{ width: 0.35 }], {
           phaseShift: 0.25,
         }),
-        mkLfo(LfoShape.Sin, period, [{ depth: 0.28, saturation: 0.12 }], {
+        mkLfo(LfoShape.Sin, period, [{ saturation: 0.12 }], {
           phaseShift: 0.5,
         }),
       ],
@@ -1325,8 +1291,6 @@ function recipePositionSweep(ctx: SceneBuildContext): BuiltScene {
               x: 'center',
               width: 'center',
               brightness: 'bottom',
-              z: 'center',
-              depth: 'center',
             },
           }
         ),
@@ -1346,9 +1310,6 @@ function recipeExpandingIris(ctx: SceneBuildContext): BuiltScene {
       [
         mkLfo(LfoShape.Sin, period, [{ width: 0.7, height: 0.7 }], {
           phaseShift: 0,
-        }),
-        mkLfo(LfoShape.Sin, period, [{ depth: 0.4, z: 0.15 }], {
-          phaseShift: 0.15,
         }),
         mkLfo(LfoShape.Sin, pickLfoPeriod(ctx.rng, 16), [
           { brightness: 0.2, saturation: 0.12 },
@@ -1374,8 +1335,6 @@ function recipeExpandingIris(ctx: SceneBuildContext): BuiltScene {
               width: 'bottom',
               height: 'bottom',
               brightness: 'bottom',
-              depth: 'center',
-              z: 'center',
             },
           }
         ),
@@ -1418,7 +1377,6 @@ function recipeStrobeColorGate(ctx: SceneBuildContext): BuiltScene {
     splitScenes: [
       mkSplit(
         washParams(hue, 'peak', ctx.epicness, {
-          width: 0.72,
           brightness: 0.12,
           ...(canStrobe ? { strobe: 0.55 } : {}),
         }),
