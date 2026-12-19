@@ -2,22 +2,52 @@
 
 ## 1.3.2
 
+### Features
+
+- sACN (E1.31) output can be enabled in Connections and sends selected universes by multicast or unicast.
+- Color Organ maps audio bands to color and position, with Left/Right/Center and Front/Back fixture maps, and peak decay.
+- Auto Generate uses a professional look library and hit catalog. Scenes and one-shots follow the Full Rig hand-built look rules: full-stage soft washes, real narrow sweeps, mover split separation, Sin pan/tilt, crowd-side aim, spectrum Color Organ, and Audio Energy to saturation and brightness.
+- Fixture channel and split-range edits preview live on every patched fixture of that type.
+- Nested split maps use absolute DMX ranges, wheel Rotate / Shake / Move subtypes, and absolute priority cascade.
+- Add Params offers Gobo and Prism when those maps live inside split channels. Optics sliders can break out per fixture type.
+- Z Depth pads on splits, including when Add Params arms depth.
+- Free Aim pad guides: pan Left / Center / Right / Rear and tilt Floor / Ceiling from mover calibration, with soft detents.
+- Lighting 3D emitters glow and throw beams; gizmo moves write fixture location.
+- Visualizer sources: Fit Screen, Fill Screen, Tile Image, animated images, and screen capture.
+- VJ pattern generators, Subtract / Lighten / Darken blends, and extra picture effects. Starter looks include Wash Bed, Metaball Drift, Rain Grid, and Tape Rings. New projects include visualizer presets.
+- Projection mapping lives on the visualizer, with a tool ribbon for mirror, rotate, and transform.
+
+### Fixes
+
+- Play NDI and USB cameras from one visualizer preview.
+- Performance pad grid fits the window from a cell size.
+- Remote-control PIN is not disclosed to LAN clients.
+- One-shots are cloned before normalizing a project load.
 - Linux starts when the ALSA sequencer cannot be opened. MIDI stays unavailable until a sequencer is present.
-- Mixer overrides on unpatched addresses stay in the DMX output, including channels shown by All channels.
+- Mixer overrides on unpatched addresses stay in the DMX output, including channels shown by All channels. JSON-null mixer slots stay inactive.
 - Unversioned legacy `.captivate` project samples open again.
 - Clicking a performance pad body selects it while Edit is unlocked.
 - Cancel closes the New Project dialog.
 - Unpackaged About shows the application version.
-- Tour copy points autosave at File > Autosave.
-- sACN (E1.31) output can be enabled in Connections and sends selected universes by multicast or unicast.
-- The unfinished Share page for sharing scenes and fixtures is removed. Share to Library stays available on fixtures.
-- VJ pattern generators cover color wash, gradient, noise, checkerboard, stripes, metaballs, Lissajous, fire, rain, rings, moire, waveform, smoke, grid, ripple, dots, and color bars. They use the existing density, speed, scale, variety, mix, color, beat, and visual slider controls.
-- Layer blend modes include Subtract, Lighten, and Darken.
-- Picture effects include Solarize, Threshold, Sharpen, Emboss, Tile, Twirl, Fisheye, Kaleidoscope, Slice, VHS, Duotone, Contrast, and Saturation. Amount follows the effect slider and can be linked to a visual slider.
-- Layer sources include animated images (GIF, WebP, APNG) and screen capture.
-- Starter looks include Wash Bed, Metaball Drift, Rain Grid, and Tape Rings.
-- Twenty-one additional starter looks cover fire, rain, checker, stripes, scopes, moire, dots, color bars, ripples, smoke, camera and loop sources, and the newer blend modes and picture effects.
-- Auto Generate scenes and one-shots follow the Full Rig hand-built look rules: full-stage soft washes, real narrow sweeps, mover split separation, Sin pan/tilt, crowd-side aim, spectrum Color Organ, and Audio Energy to saturation and brightness.
+- Tour copy points autosave at File > Autosave. Continue / Skip require the click and close open modals.
+- The unfinished Share page is removed. Share to Library stays available on fixtures.
+- Restored windows stay on screen. Resize-observer loop errors are ignored.
+- Visualizer and lighting playback keep running when windows lose focus, are hidden, or minimized.
+- Visualizer window stays responsive during scene list updates.
+- Audio capture settings persist across restarts.
+- Living Fractal reacts more clearly to music and costs less per frame.
+- Tile repeats stay bounded when Tile Scale moves toward smaller tiles.
+- Open DMX USB frames are serialized so BREAK cannot overlap UART TX.
+- Custom channel defaults stay outside their controllable span.
+- Color Organ layouts work for mid-stage banks.
+- Z-Depth pad no longer collapses to a thin border.
+- Mover calibration and color-wheel maps persist after Save DB/Project.
+- Number fields commit on blur, not each keystroke.
+- Scene HTP lets Prism Off and low Patterns beat fixture defaults.
+- Free Aim pad right aims stage right.
+- MIDI pan/tilt updates the live cursor and DMX immediately.
+- Performance page has MIDI and keyboard assign.
+- Sidebar page buttons stay clickable during MIDI learn.
 
 ## 1.3.0
 
