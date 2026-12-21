@@ -1,7 +1,8 @@
 # DMX output and movers
 
-How Captivate builds DMX universes, routes them to USB / Art-Net, and drives
-moving-head pan/tilt (raw pad or optional kinematics).
+How Captivate builds DMX universes and drives moving-head pan/tilt (raw pad or
+optional kinematics). USB, Art-Net, and sACN routing live in
+[DMX connections](dmx-connections.md).
 
 ## Architecture
 
@@ -11,7 +12,7 @@ Realtime loop (~90 Hz)
   → calculateDmx (scenes → HTP / axis overrides → mixer)
   → AtmosphericsOutputManager.apply (fog / FX channels)
   → finalizeDmxUniverses (blackout + zero unpatched)
-  → USB DMX devices and/or Art-Net UDP
+  → USB DMX devices, Art-Net UDP, and/or sACN UDP
 ```
 
 Entry points:
@@ -33,9 +34,10 @@ Entry points:
 |------------|--------|
 | Channels per universe | 512 (`DMX_NUM_CHANNELS`) |
 | Max universes | 16 (`DMX_MAX_UNIVERSES`) |
-| Open DMX USB default rate | 30 Hz (UI range 5–40) |
+| Open DMX USB default rate | 25 Hz (UI range 5–40) |
 | USB DMX Pro | 40 Hz |
 | Art-Net send period | ~44 Hz (`1000/44` ms), UDP port `0x1936` (6454) |
+| sACN send period | ~44 Hz, UDP port 5568 |
 
 ## Movers: pad → DMX
 
@@ -113,5 +115,6 @@ Values are saved into `moverBounds`. Completing enables kinematics for that grou
 
 ## Related
 
+- [DMX connections (USB, Art-Net, sACN)](dmx-connections.md)
 - [Project files and autosave](PROJECTS.md)
 - [Atmospherics](atmospherics.md)
