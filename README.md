@@ -24,7 +24,7 @@ Captivate 2 builds on the original [Captivate](https://github.com/spensbot/capti
 
 ## Highlights
 
-- **DMX lighting** — fixture library, community online fixtures (QLC+, Open Fixture Library, Captivate library), import/export, multi-universe USB and Art-Net, spatial fixture layout
+- **DMX lighting** — fixture library, community online fixtures (QLC+, Open Fixture Library, Captivate library), import/export, multi-universe USB, Art-Net, and sACN, spatial fixture layout
 - **Synth-style control** — LFOs, modulation, pads, randomizers, [MIDI / OSC / Link show control](docs/show-control.md)
 - **Visuals** — built-in visualizers and effects, synced to the active light scene
 - **Multi-window UI** — detached pages for mixer, 3D lighting preview, and more
@@ -65,7 +65,9 @@ More walkthroughs: **[Wiki](https://github.com/NicholasTracy/captivate-2/wiki)**
 
 **[Community fixture library](docs/CAPTIVATE-FIXTURE-LIBRARY.md)** — browse and share Captivate fixture definitions (no git required to contribute).
 
-**[DMX output and movers](docs/dmx-movers.md)** — universe composition, USB / Art-Net routing, and mover fine-channel pathing.
+**[DMX connections](docs/dmx-connections.md)** — USB adapters, Art-Net / sACN routing, Open DMX refresh, and output-rate pitfalls.
+
+**[DMX output and movers](docs/dmx-movers.md)** — universe composition, mover pad modes, and fine-channel pathing.
 
 **[Atmospherics](docs/atmospherics.md)** — fog / FX arming, pyro gate, emergency stop, and trigger timing.
 
@@ -166,6 +168,7 @@ macOS packaging keeps per-arch natives (koffi, usb/serialport, lipo’d node-gyp
 - [Audio input, beat clock, and music energy](docs/audio-input-sync.md)
 - [Visualizer streaming (RTSP / NDI)](docs/visualizer-streaming.md)
 - [WLED fixtures](docs/wled-fixtures.md)
+- [DMX connections (USB, Art-Net, sACN)](docs/dmx-connections.md)
 - [DMX output and movers](docs/dmx-movers.md)
 - [Atmospherics](docs/atmospherics.md)
 - [Show control hub](docs/show-control.md)
