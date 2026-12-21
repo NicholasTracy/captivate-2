@@ -77,6 +77,8 @@ More walkthroughs: **[Wiki](https://github.com/NicholasTracy/captivate-2/wiki)**
 
 **[Scene generation](docs/scene-generation.md)** — Extras → Generate Scenes…, rig profiling, and what is replaced vs preserved.
 
+**[projectM runtime and presets](docs/projectm.md)** — native bridge, runtime download, preset pack, and Runtime Default.
+
 ## Download
 
 Installers for Windows, macOS, and Linux are on the [Releases](https://github.com/NicholasTracy/captivate-2/releases/latest) page.
@@ -172,6 +174,7 @@ macOS packaging keeps per-arch natives (koffi, usb/serialport, lipo’d node-gyp
 - [MIDI and keyboard mapping](docs/midi-mapping.md)
 - [OSC mapping](docs/osc-mapping.md)
 - [Scene generation](docs/scene-generation.md)
+- [projectM runtime and presets](docs/projectm.md)
 - [macOS packaging and native modules](docs/macos-packaging-natives.md)
 
 ---
