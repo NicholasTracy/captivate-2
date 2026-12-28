@@ -62,6 +62,7 @@ Use **PWM RGB (3ch)** or **PWM RGBW (4ch)** for WLED analog/PWM outputs. In PWM 
 - PWM fixtures post changed colors to `POST /json/state` on port **80**, throttled to at most once every 50 ms per host.
 - Multiple Captivate fixtures can target one WLED host. Pixel fixtures are merged into one dense span per host; overlapping pixels use the maximum red/green/blue channel values.
 - Pixel output follows active light scene split groups. If no split group matches while split state exists, the first split is used as a fallback.
+- Color Organ on a matching split mixes hue across pixel indices. PWM fixtures skip that mix and send one peak color. See [Color Organ](color-organ.md).
 - When a pixel host has no new active colors, configured spans send black frames; hosts without a configured span may reuse the previous span as a realtime keepalive.
 
 Packet constraints come from WLED realtime UDP formats:
@@ -84,6 +85,7 @@ Packet constraints come from WLED realtime UDP formats:
 | Only part of a strip updates | Check selected segment, start pixel, pixel limit, fixture pixel count, and WLED's configured LED count. |
 | RGBW strip loses white on large or offset ranges | Use start pixel 0 with 367 or fewer pixels for DRGBW, split the fixture, or use RGB transport; indexed RGBW packets are not supported by the WLED UDP protocol path used here. |
 | PWM fixture ignores placement | Expected: PWM output sends one shared fixture/segment color, not per-pixel layout. |
+| Pixel strip ignores Color Organ | Confirm the split has Color Organ mix above 0, Audio Mode is on, transport is playing, and the fixture is pixel stream rather than PWM. |
 | Debugging runtime errors | Export diagnostics and look for `wled`, `wled.device`, `wled.discovery`, or `ipc` telemetry counters and health messages. |
 
 ## Implementation map
