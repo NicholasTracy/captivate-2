@@ -63,6 +63,8 @@ More walkthroughs: **[Wiki](https://github.com/NicholasTracy/captivate-2/wiki)**
 
 **[Audio input and music energy](docs/audio-input.md)** — audio setup, beat detection, Advanced Music Energy controls, and how live energy drives scenes and visuals.
 
+**[Color Organ](docs/color-organ.md)** — per-split audio spectrum bands, fixture maps, peak decay, and hue mix.
+
 **[Community fixture library](docs/CAPTIVATE-FIXTURE-LIBRARY.md)** — browse and share Captivate fixture definitions (no git required to contribute).
 
 **[DMX output and movers](docs/dmx-movers.md)** — universe composition, USB / Art-Net routing, and mover fine-channel pathing.
@@ -161,6 +163,7 @@ macOS packaging keeps per-arch natives (koffi, usb/serialport, lipo’d node-gyp
 - **[Wiki](https://github.com/NicholasTracy/captivate-2/wiki)** — user guides and troubleshooting
 - [Project files and autosave](docs/PROJECTS.md)
 - [Audio input and music energy](docs/audio-input.md)
+- [Color Organ](docs/color-organ.md)
 - [Community fixture library](docs/CAPTIVATE-FIXTURE-LIBRARY.md)
 - [Remote control (LAN)](docs/remote-control.md)
 - [Audio input, beat clock, and music energy](docs/audio-input-sync.md)

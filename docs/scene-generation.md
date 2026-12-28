@@ -139,7 +139,7 @@ hand-built show:
 - When the rig has movers, wash splits set `Movers: false` and movers keep a dedicated split.
 - Mover pan/tilt uses Sin only; pan amount stays ≤ 0.85; `yAxis` base plus swing stays ≤ 0.55.
 - Arch looks gate mover brightness with a Square LFO at ~48% duty.
-- Color Organ uses the spectrum palette (`#1a5cff`, `#8a2be2`, `#f2e14a`, `#2ec4b6`, `#ff7a3d`, `#3dcc62`).
+- Color Organ uses the spectrum palette (`#1a5cff`, `#8a2be2`, `#f2e14a`, `#2ec4b6`, `#ff7a3d`, `#3dcc62`). See [Color Organ](color-organ.md).
 - Color/RGB splits drop specialty wash (`white` / `warmWhite` / `amber` / `uv`) except UV-named scenes.
 - Audio Energy drives saturation (bottom, base ~0.22) and brightness on organ scenes.
 

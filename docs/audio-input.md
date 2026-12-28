@@ -26,12 +26,14 @@ on the show computer.
 |--------|---------|---------|
 | Level | Current input loudness after gain. | Setup and troubleshooting. |
 | Energy | Smoothed musical loudness after adaptive normalization and shaping. | Energy-style effects, auto-scene matching, visualizers, and modulation. |
+| Spectrum | Per-bin audio magnitudes while Audio Mode is on. | Color Organ bands, audio LFOs, and visualizers. |
 | BPM Lock | Confidence in the detected tempo when audio beat clock is enabled. | Beat-clock troubleshooting. |
 
 When an auto scene has energy matching enabled and its **audio** toggle is
 active, Captivate uses live `audio.energyLevel` instead of the scene's manual
 energy slider. Built-in visualizers and projectM also receive audio energy, beat
-pulse, input level, and spectrum data.
+pulse, input level, and spectrum data. Color Organ reads that spectrum only
+while Audio Mode is on; see [Color Organ](color-organ.md).
 
 ## Advanced Beat Detection
 
@@ -94,3 +96,4 @@ tempo, beat pulse, and build/drop trends, then smooths the result into
 - Modulation audio energy source: `src/shared/modulation.ts`
 - Visualizer audio inputs: `src/visualizer/threejs/layers/BuiltinVisualizer.ts`
   and `src/visualizer/threejs/layers/ProjectM.ts`
+- Color Organ spectrum bands: `src/shared/colorOrgan.ts`
