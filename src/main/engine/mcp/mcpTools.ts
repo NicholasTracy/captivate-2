@@ -104,7 +104,12 @@ async function waitFor(
     if (latest && predicate(latest)) return latest
     await new Promise((resolve) => setTimeout(resolve, POLL_MS))
   }
-  return bridge.getControlState() ?? latest
+  latest = bridge.getControlState() ?? latest
+  return latest && predicate(latest) ? latest : null
+}
+
+function unchangedResult(): McpToolResult {
+  return errorResult('The show did not apply that change.')
 }
 
 function sceneList(state: CleanReduxState, sceneType: SceneType) {
@@ -551,7 +556,8 @@ export async function executeMcpTool(
         bridge,
         (s) => s.control[sceneType].active === s.control[sceneType].ids[index]
       )
-      return textResult(snapshotStatus(next ?? state, bridge.getRealtimeState()))
+      if (!next) return unchangedResult()
+      return textResult(snapshotStatus(next, bridge.getRealtimeState()))
     }
 
     case 'list_one_shots':
@@ -578,7 +584,8 @@ export async function executeMcpTool(
       const next = await waitFor(bridge, (s) =>
         s.control.oneShots.playing.some((play) => play.id === id)
       )
-      return textResult(snapshotStatus(next ?? state, bridge.getRealtimeState()))
+      if (!next) return unchangedResult()
+      return textResult(snapshotStatus(next, bridge.getRealtimeState()))
     }
 
     case 'list_performance_controls':
@@ -615,10 +622,11 @@ export async function executeMcpTool(
         bridge,
         (s) => s.control.performance.controls[id]?.value === nextValue
       )
+      if (!next) return unchangedResult()
       return textResult({
         id,
-        value: next?.control.performance.controls[id]?.value ?? nextValue,
-        status: snapshotStatus(next ?? state, bridge.getRealtimeState()),
+        value: next.control.performance.controls[id]?.value ?? nextValue,
+        status: snapshotStatus(next, bridge.getRealtimeState()),
       })
     }
 
@@ -648,6 +656,7 @@ export async function executeMcpTool(
         bridge,
         (s) => (s.control.performance.controls[id]?.value ?? 0) >= 1
       )
+      if (!next) return unchangedResult()
       setTimeout(() => {
         bridge.dispatch({
           type: 'scenes/setPerformanceControlValue',
@@ -657,7 +666,7 @@ export async function executeMcpTool(
       return textResult({
         id,
         fired: true,
-        status: snapshotStatus(next ?? state, bridge.getRealtimeState()),
+        status: snapshotStatus(next, bridge.getRealtimeState()),
       })
     }
 
@@ -666,7 +675,8 @@ export async function executeMcpTool(
       if (enabled === null) return errorResult('enabled must be true or false.')
       bridge.dispatch({ type: 'gui/setBlackout', payload: enabled })
       const next = await waitFor(bridge, (s) => s.gui.blackout === enabled)
-      return textResult(snapshotStatus(next ?? state, bridge.getRealtimeState()))
+      if (!next) return unchangedResult()
+      return textResult(snapshotStatus(next, bridge.getRealtimeState()))
     }
 
     case 'set_master': {
@@ -678,7 +688,8 @@ export async function executeMcpTool(
         bridge,
         (s) => Math.abs(s.control.master - nextValue) < 1e-6
       )
-      return textResult(snapshotStatus(next ?? state, bridge.getRealtimeState()))
+      if (!next) return unchangedResult()
+      return textResult(snapshotStatus(next, bridge.getRealtimeState()))
     }
 
     case 'set_group_intensity': {
@@ -697,7 +708,8 @@ export async function executeMcpTool(
           Math.abs(getGroupIntensityLevel(s.control.groupIntensity, group) - nextValue) <
           1e-6
       )
-      return textResult(snapshotStatus(next ?? state, bridge.getRealtimeState()))
+      if (!next) return unchangedResult()
+      return textResult(snapshotStatus(next, bridge.getRealtimeState()))
     }
 
     case 'set_base_param': {
@@ -716,7 +728,8 @@ export async function executeMcpTool(
         const stored = scene?.splitScenes[splitIndex]?.baseParams[paramKey]
         return typeof stored === 'number' && Math.abs(stored - nextValue) < 1e-6
       })
-      return textResult(snapshotStatus(next ?? state, bridge.getRealtimeState()))
+      if (!next) return unchangedResult()
+      return textResult(snapshotStatus(next, bridge.getRealtimeState()))
     }
 
     case 'get_mixer': {
@@ -765,10 +778,11 @@ export async function executeMcpTool(
         const stored = s.mixer.overwritesByUniverse[universe]?.[index]
         return typeof stored === 'number' && Math.abs(stored - nextValue) < 1e-6
       })
+      if (!next) return unchangedResult()
       return textResult({
         universe,
         channel: index + 1,
-        value: next?.mixer.overwritesByUniverse[universe]?.[index] ?? nextValue,
+        value: next.mixer.overwritesByUniverse[universe]?.[index] ?? nextValue,
       })
     }
 
@@ -787,10 +801,11 @@ export async function executeMcpTool(
           (value) => typeof value !== 'number' || !Number.isFinite(value)
         )
       })
+      if (!next) return unchangedResult()
       return textResult({
         universe,
         cleared: true,
-        status: snapshotStatus(next ?? state, bridge.getRealtimeState()),
+        status: snapshotStatus(next, bridge.getRealtimeState()),
       })
     }
 
@@ -800,10 +815,18 @@ export async function executeMcpTool(
       const nextBpm = Math.min(1000, Math.max(1, bpm))
       bridge.userCommand({ type: 'SetBPM', bpm: nextBpm })
       const deadline = Date.now() + WAIT_MS
+      let matched = false
       while (Date.now() < deadline) {
         const time = bridge.getRealtimeState()?.time
-        if (time && Math.abs(time.bpm - nextBpm) < 0.05) break
+        if (time && Math.abs(time.bpm - nextBpm) < 0.05) {
+          matched = true
+          break
+        }
         await new Promise((resolve) => setTimeout(resolve, POLL_MS))
+      }
+      const latestBpm = bridge.getRealtimeState()?.time.bpm
+      if (!matched && !(typeof latestBpm === 'number' && Math.abs(latestBpm - nextBpm) < 0.05)) {
+        return unchangedResult()
       }
       return textResult(
         snapshotStatus(bridge.getControlState() ?? state, bridge.getRealtimeState())
@@ -821,10 +844,17 @@ export async function executeMcpTool(
       if (playing === null) return errorResult('playing must be true or false.')
       bridge.userCommand({ type: 'SetIsPlaying', isPlaying: playing })
       const deadline = Date.now() + WAIT_MS
+      let matched = false
       while (Date.now() < deadline) {
         const time = bridge.getRealtimeState()?.time
-        if (time && time.isPlaying === playing) break
+        if (time && time.isPlaying === playing) {
+          matched = true
+          break
+        }
         await new Promise((resolve) => setTimeout(resolve, POLL_MS))
+      }
+      if (!matched && bridge.getRealtimeState()?.time.isPlaying !== playing) {
+        return unchangedResult()
       }
       return textResult(
         snapshotStatus(bridge.getControlState() ?? state, bridge.getRealtimeState())
@@ -843,7 +873,8 @@ export async function executeMcpTool(
         bridge,
         (s) => s.control[sceneType].auto.enabled === enabled
       )
-      return textResult(snapshotStatus(next ?? state, bridge.getRealtimeState()))
+      if (!next) return unchangedResult()
+      return textResult(snapshotStatus(next, bridge.getRealtimeState()))
     }
 
     default:

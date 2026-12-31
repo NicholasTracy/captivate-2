@@ -7,7 +7,8 @@ server does not connect out to other MCP servers.
 Live tools use the same control path as the host UI, MIDI, OSC, and the LAN
 remote: scenes, one-shots, Performance, mixer, blackout, master, and transport.
 Rig tools use the same Redux operations as Fixture Manager, Universe patch,
-Fixture Placement, stage settings, and Connections.
+Fixture Placement, stage settings, and Connections. If the project library is
+empty, import fixture types before patching.
 
 ## Enable on the show computer
 
@@ -69,6 +70,8 @@ use this URL. After connecting, the client lists tools and can call them.
 | `set_auto_scene` | Auto scene changes for light or visual |
 | `get_rig` | Patched fixtures, universes, stage, and DMX routing |
 | `list_fixture_types` | Fixture library types that can be patched |
+| `import_fixture_library` | Import fixture types from a local library file or JSON |
+| `remove_fixture_type` | Delete an unused fixture type from the project library |
 | `list_fixtures` | Patched fixtures with address, universe, and position |
 | `add_fixture` | Patch a library fixture onto a universe and start channel |
 | `edit_fixture` | Rename, regroup, remount, or change a patched fixture type |
@@ -81,6 +84,8 @@ use this URL. After connecting, the client lists tools and can call them.
 | `set_universe_count` | Project universe count, 1..16 |
 | `set_active_universe` | Active patch universe |
 | `assign_dmx_universe` | Assign a USB DMX device to a universe |
+| `set_dmx_device_enabled` | Enable or disable a USB DMX adapter |
+| `set_dmx_usb_widget_protocol` | Force USB Pro / widget framing for an adapter |
 | `set_artnet_route` | Art-Net destination IP for a universe |
 | `set_sacn` | sACN enable, priority, and universe routes |
 | `set_open_dmx_refresh_rate` | Open DMX USB refresh rate |

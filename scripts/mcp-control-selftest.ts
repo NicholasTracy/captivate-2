@@ -94,9 +94,11 @@ function createMockShow(): MockShow {
       master: 1,
       groupIntensity: {},
       device: {
+        connectable: { midi: [], midiOut: [], dmx: [], artNet: [] },
         connectionSettings: {
           universeCount: 1,
           dmxUniverseByDevice: {},
+          dmxUsbUseWidgetProtocolByDevice: {},
           artNetIpByUniverse: {},
           sacnEnabled: false,
           sacnPriority: 100,
@@ -194,6 +196,12 @@ function createMockShow(): MockShow {
         const fixture = { ...(payload as Fixture) }
         if (!fixture.id) fixture.id = `fx-${state.dmx.universe.length + 1}`
         state.dmx.universe.push(fixture)
+      } else if (type === 'dmx/addFixtureType') {
+        const fixtureType = payload as { id: string; name: string }
+        if (!state.dmx.fixtureTypes.includes(fixtureType.id)) {
+          state.dmx.fixtureTypes.push(fixtureType.id)
+        }
+        state.dmx.fixtureTypesByID[fixtureType.id] = fixtureType as never
       } else if (type === 'dmx/removeFixture' && typeof payload === 'number') {
         state.dmx.universe.splice(payload, 1)
       } else if (type === 'dmx/setFixtureWindow') {
@@ -360,6 +368,10 @@ async function main() {
       tools.some((tool) => tool.name === 'add_fixture'),
       'add_fixture is listed'
     )
+    assert(
+      tools.some((tool) => tool.name === 'import_fixture_library'),
+      'import_fixture_library is listed'
+    )
 
     const before = await request({
       port,
@@ -403,6 +415,74 @@ async function main() {
     }
     assert(afterStatus.blackout === true, 'blackout round-trip updates show state')
     assert(mock.state.gui.blackout === true, 'dispatch reached the show bridge')
+
+    const imported = await request({
+      port,
+      headers: {
+        Authorization: `Bearer ${pin}`,
+        'Mcp-Session-Id': sessionId,
+      },
+      body: {
+        jsonrpc: '2.0',
+        id: 8,
+        method: 'tools/call',
+        params: {
+          name: 'import_fixture_library',
+          arguments: {
+            library: {
+              schema: 'captivate.fixture-library',
+              version: 2,
+              fixtures: [
+                {
+                  id: 'par-import',
+                  name: 'Imported Par',
+                  manufacturer: 'Test',
+                  intensity: 1,
+                  channels: [{}, {}, {}],
+                  subFixtures: [],
+                  groups: [],
+                },
+              ],
+            },
+          },
+        },
+      },
+    })
+    const importedResult = (
+      imported.json as { result?: { content?: { text?: string }[]; isError?: boolean } }
+    ).result
+    assert(
+      importedResult?.isError !== true,
+      `import_fixture_library succeeds: ${importedResult?.content?.[0]?.text ?? ''}`
+    )
+    assert(
+      mock.state.dmx.fixtureTypesByID['par-import'] !== undefined,
+      'import_fixture_library added the type'
+    )
+
+    const missingDevice = await request({
+      port,
+      headers: {
+        Authorization: `Bearer ${pin}`,
+        'Mcp-Session-Id': sessionId,
+      },
+      body: {
+        jsonrpc: '2.0',
+        id: 9,
+        method: 'tools/call',
+        params: {
+          name: 'assign_dmx_universe',
+          arguments: { connectionId: 'no-device', universe: 1 },
+        },
+      },
+    })
+    const missingDeviceResult = (
+      missingDevice.json as { result?: { isError?: boolean } }
+    ).result
+    assert(
+      missingDeviceResult?.isError === true,
+      'assign_dmx_universe rejects an unknown device'
+    )
 
     const added = await request({
       port,
