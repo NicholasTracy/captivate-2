@@ -22,6 +22,8 @@ import { universeHasAtmospherics } from '../shared/atmosphericsMapping'
 import FullscreenOverlay from './overlays/FullscreenOverlay'
 import BottomStatus from './menu/BottomStatus'
 import LedPage from './pages/LedPage'
+import LotusLanternPage from './pages/LotusLanternPage'
+import { stopLotusLanternFind } from './lotusLantern/scanSession'
 import { ErrorBoundary } from 'react-error-boundary'
 import ErrorBoundaryFallback from './error-boundary/ErrorBoundaryFallback'
 import useGlobalControlTooltips from './hooks/useGlobalControlTooltips'
@@ -39,6 +41,9 @@ export default function App() {
   const dispatch = useDispatch()
   const activePage = useTypedSelector((state) => state.gui.activePage)
   const ledSidebarEnabled = useTypedSelector((state) => state.gui.ledSidebarEnabled)
+  const lotusLanternEnabled = useTypedSelector(
+    (state) => state.gui.lotusLanternEnabled
+  )
   const hasMoverFixtures = useTypedSelector((state) =>
     universeHasMovers(state.dmx.present.universe, state.dmx.present.fixtureTypesByID)
   )
@@ -63,6 +68,16 @@ export default function App() {
       dispatch(setActivePage('Universe'))
     }
   }, [activePage, dispatch, ledSidebarEnabled])
+  useEffect(() => {
+    if (activePage === 'LotusLantern' && !lotusLanternEnabled) {
+      dispatch(setActivePage('Universe'))
+    }
+  }, [activePage, dispatch, lotusLanternEnabled])
+  useEffect(() => {
+    if (!lotusLanternEnabled) {
+      stopLotusLanternFind()
+    }
+  }, [lotusLanternEnabled])
   const detachedPage = new URLSearchParams(window.location.search).get('page')
   const isDedicatedLighting3DWindow = detachedPage === 'Lighting3D'
   const isDedicatedVisualizerWindow = detachedPage === 'Video'
@@ -82,6 +97,7 @@ export default function App() {
     if (activePage == 'Streaming') return <VisualizerProxy />
     if (activePage == 'Mixer') return <Mixer />
     if (activePage == 'Led') return <LedPage />
+    if (activePage == 'LotusLantern') return <LotusLanternPage />
     console.error(`Bad activePage value: ${activePage}`)
     return null
   }

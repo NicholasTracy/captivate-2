@@ -5,12 +5,16 @@ Captivate 2 can drive **Lotus Lantern** Bluetooth LED flow toys as an experiment
 ## Enable the feature
 
 1. Choose **Extras → Enable Lotus Lantern Feature (Beta)**.
-2. Open **Connections**.
+2. Click the **lotus** button on the left sidebar. It appears only while the beta is on.
 3. Use **Find toys**, then **Connect**.
 
 The flag is stored with the project GUI profile. Saved toys stay in the project; Bluetooth connections themselves are live and must be restored on the show computer.
 
-Captivate turns on Electron Web Bluetooth for the main window. Linux also needs BlueZ and Chromium's experimental Web Bluetooth support. If Connections says Bluetooth is not available, the window is not exposing that API.
+The Lotus Lantern page is an in-app view, like Universe or Scenes. The visualizer opens a separate window because it is an output surface. Lotus Lantern stays in the main window: Web Bluetooth is attached there, and leaving the page keeps connections, an in-progress scan, and synced output.
+
+Captivate turns on Electron Web Bluetooth for the main window. Linux also needs BlueZ and Chromium's experimental Web Bluetooth support. If the Lotus Lantern page says Bluetooth is not available, the main window is not exposing that API.
+
+If the beta is turned off while the Lotus Lantern page is open, Captivate returns to Universe and hides the sidebar button. A saved project that last showed this page opens Universe when the beta is off.
 
 ## Find, connect, and group
 
@@ -34,7 +38,7 @@ A dedicated **Lotus Lantern** split is created while the feature is on and at le
 
 ## Patterns
 
-The Connections panel lists the documented Lotus Lantern / ELK-BLEDOM effects (jump, crossfade, and strobe). Set a pattern on a group to hold that onboard effect; split brightness still applies. **Follow scene colors** returns the group to live hue/saturation.
+The Lotus Lantern page lists the documented Lotus Lantern / ELK-BLEDOM effects (jump, crossfade, and strobe). Set a pattern on a group to hold that onboard effect; split brightness still applies. **Follow scene colors** returns the group to live hue/saturation.
 
 Exact pattern names and counts can differ by toy firmware. Hardware confirmation is required.
 
@@ -56,7 +60,7 @@ This environment has no Lotus Lantern hardware. Confirm on a show computer with 
 - Discovery names and whether **Show all nearby Bluetooth devices** is required
 - GATT connect on `FFF0/FFF3` versus `FFE0/FFE1`
 - Color order, brightness scale, and whether brightness is independent of RGB
-- Pattern IDs versus the list in Connections
+- Pattern IDs versus the list on the Lotus Lantern page
 - Group sync with two or more toys
 - That phone-app connections are released first (many controllers allow one central)
 
@@ -65,7 +69,8 @@ This environment has no Lotus Lantern hardware. Confirm on a show computer with 
 - Protocol frames and patterns: `src/shared/lotusLantern/protocol.ts`
 - Toy / group state: `src/shared/lotusLantern/state.ts`
 - Split color and brightness mapping: `src/shared/lotusLantern/output.ts`
-- Connections UI: `src/renderer/overlays/LotusLanternConnections.tsx`
+- Lotus Lantern page: `src/renderer/pages/LotusLanternPage.tsx`
 - Web Bluetooth transport: `src/renderer/lotusLantern/bluetooth.ts`
+- Scan session that survives leaving the page: `src/renderer/lotusLantern/scanSession.ts`
 - Live output loop: `src/renderer/lotusLantern/runtime.ts`
 - Self-test without hardware: `scripts/lotus-lantern-selftest.ts`

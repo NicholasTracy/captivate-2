@@ -307,7 +307,11 @@ const guiSlice = createSlice({
       }
     },
     setLotusLanternEnabled: (state, { payload }: PayloadAction<boolean>) => {
-      state.lotusLanternEnabled = payload === true
+      const on = payload === true
+      state.lotusLanternEnabled = on
+      if (!on && state.activePage === 'LotusLantern') {
+        state.activePage = 'Universe'
+      }
     },
     pushStatusMessage: (
       state,

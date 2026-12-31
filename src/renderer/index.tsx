@@ -354,6 +354,7 @@ function parsePageFromLocation(): Page | null {
     'Streaming',
     'Mixer',
     'Led',
+    'LotusLantern',
   ]
   if (page && validPages.includes(page as Page)) {
     return page as Page
@@ -1229,6 +1230,9 @@ function installScreenshotHarness() {
         store.dispatch(setNewProjectDialog(false))
         if (page === 'Led') {
           store.dispatch(setLedSidebarEnabled(true))
+        }
+        if (page === 'LotusLantern') {
+          store.dispatch(setLotusLanternEnabled(true))
         }
         store.dispatch(setActivePage(page))
         await sleep(50)

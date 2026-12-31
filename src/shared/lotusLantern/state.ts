@@ -45,7 +45,7 @@ export function defaultLotusLanternToyGroups(): string[] {
 }
 
 /**
- * Extra group chosen in Connections. Every toy stays in Lotus Lantern, so the
+ * Extra group chosen on the Lotus Lantern page. Every toy stays in Lotus Lantern, so the
  * default group is skipped when a more specific assignment is present.
  */
 export function lotusLanternToyAssignedGroup(
@@ -61,7 +61,7 @@ export function lotusLanternToyAssignedGroup(
   return LOTUS_LANTERN_GROUP_NAME
 }
 
-/** Groups stored after a Connections assignment. Default membership is kept. */
+/** Groups stored after a Lotus Lantern page assignment. Default membership is kept. */
 export function lotusLanternToyGroupsForAssignment(groupName: string): string[] {
   const name = normalizeFixtureGroupName(groupName) ?? LOTUS_LANTERN_GROUP_NAME
   if (name.toLowerCase() === LOTUS_LANTERN_GROUP_NAME.toLowerCase()) {

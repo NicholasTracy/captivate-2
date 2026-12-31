@@ -136,7 +136,7 @@ function testGroupingAndMatching() {
   )
   assert(
     lotusLanternToyAssignedGroup(state.toys[0]!.groups) === 'Left Poi',
-    'Connections assignment shows the extra group, not the default'
+    'Lotus Lantern page assignment shows the extra group, not the default'
   )
   assert(
     lotusLanternToyAssignedGroup(state.toys[1]!.groups) === 'Right Poi',
