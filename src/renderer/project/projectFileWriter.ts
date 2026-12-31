@@ -36,6 +36,7 @@ export async function buildProjectSaveState(
     videoEnabled: state.gui.videoEnabled,
     fxtrDepthOn: state.gui.fxtrDepthOn,
     ledSidebarEnabled: state.gui.ledSidebarEnabled,
+    lotusLanternEnabled: state.gui.lotusLanternEnabled,
     groupIntensity: control.groupIntensity,
   }
 

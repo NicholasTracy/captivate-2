@@ -35,6 +35,14 @@ import { clampNormalized } from '../../math/util'
 import { defaultParamsList } from '../../shared/params'
 import { initLedState, LedState } from './ledState'
 import {
+  createLotusLanternToy,
+  initLotusLanternState,
+  LOTUS_LANTERN_GROUP_NAME,
+  normalizeLotusLanternState,
+  normalizeLotusLanternToyGroups,
+  type LotusLanternState,
+} from '../../shared/lotusLantern/state'
+import {
   initLedFixture,
   LedFixture,
   normalizeLedFixtureForRuntime,
@@ -68,6 +76,7 @@ export interface DmxState {
   stage: StageDimensions
   lighting3d: Lighting3DSettings
   led: LedState
+  lotusLantern: LotusLanternState
 }
 
 export function getCustomChannels(dmx: DmxState): Set<string> {
@@ -360,6 +369,7 @@ export function initDmxState(): DmxState {
     stage: initStageDimensions(),
     lighting3d: initLighting3DSettings(),
     led: initLedState(),
+    lotusLantern: initLotusLanternState(),
   }
 }
 
@@ -1541,6 +1551,97 @@ export const dmxSlice = createSlice({
         }
       })
     },
+    upsertLotusLanternToy: (
+      state,
+      {
+        payload,
+      }: PayloadAction<{ deviceId: string; name: string; groups?: string[] }>
+    ) => {
+      state.lotusLantern = normalizeLotusLanternState(state.lotusLantern)
+      const deviceId = payload.deviceId.trim()
+      if (deviceId.length === 0) return
+      const existing = state.lotusLantern.toys.find(
+        (toy) => toy.deviceId === deviceId
+      )
+      if (existing !== undefined) {
+        existing.name = payload.name.trim() || existing.name
+        if (payload.groups !== undefined) {
+          existing.groups = normalizeLotusLanternToyGroups(payload.groups)
+        }
+      } else {
+        state.lotusLantern.toys.push(
+          createLotusLanternToy({
+            deviceId,
+            name: payload.name,
+            groups: payload.groups,
+          })
+        )
+      }
+      state.lotusLantern = normalizeLotusLanternState(state.lotusLantern)
+    },
+    removeLotusLanternToy: (state, { payload }: PayloadAction<string>) => {
+      state.lotusLantern = normalizeLotusLanternState(state.lotusLantern)
+      state.lotusLantern.toys = state.lotusLantern.toys.filter(
+        (toy) => toy.id !== payload && toy.deviceId !== payload
+      )
+      state.lotusLantern = normalizeLotusLanternState(state.lotusLantern)
+    },
+    setLotusLanternToyGroups: (
+      state,
+      { payload }: PayloadAction<{ toyId: string; groups: string[] }>
+    ) => {
+      state.lotusLantern = normalizeLotusLanternState(state.lotusLantern)
+      const toy = state.lotusLantern.toys.find((entry) => entry.id === payload.toyId)
+      if (toy === undefined) return
+      toy.groups = normalizeLotusLanternToyGroups(payload.groups)
+      state.lotusLantern = normalizeLotusLanternState(state.lotusLantern)
+    },
+    addLotusLanternGroup: (state, { payload }: PayloadAction<string>) => {
+      state.lotusLantern = normalizeLotusLanternState(state.lotusLantern)
+      const name = payload.trim()
+      if (name.length === 0) return
+      if (
+        state.lotusLantern.groups.some(
+          (group) => group.name.toLowerCase() === name.toLowerCase()
+        )
+      ) {
+        return
+      }
+      state.lotusLantern.groups.push({
+        name,
+        patternId: null,
+        patternSpeed: 50,
+      })
+      state.lotusLantern = normalizeLotusLanternState(state.lotusLantern)
+    },
+    setLotusLanternGroupPattern: (
+      state,
+      {
+        payload,
+      }: PayloadAction<{
+        groupName: string
+        patternId: number | null
+        patternSpeed?: number
+      }>
+    ) => {
+      state.lotusLantern = normalizeLotusLanternState(state.lotusLantern)
+      const group = state.lotusLantern.groups.find(
+        (entry) => entry.name.toLowerCase() === payload.groupName.trim().toLowerCase()
+      )
+      if (group === undefined) {
+        state.lotusLantern.groups.push({
+          name: payload.groupName.trim() || LOTUS_LANTERN_GROUP_NAME,
+          patternId: payload.patternId,
+          patternSpeed: payload.patternSpeed ?? 50,
+        })
+      } else {
+        group.patternId = payload.patternId
+        if (payload.patternSpeed !== undefined) {
+          group.patternSpeed = payload.patternSpeed
+        }
+      }
+      state.lotusLantern = normalizeLotusLanternState(state.lotusLantern)
+    },
   },
 })
 
@@ -1594,6 +1695,11 @@ export const {
   addLedFixturePoint,
   removeLedFixturePoint,
   updateLedFixturePoint,
+  upsertLotusLanternToy,
+  removeLotusLanternToy,
+  setLotusLanternToyGroups,
+  addLotusLanternGroup,
+  setLotusLanternGroupPattern,
 } = dmxSlice.actions
 
 export default dmxSlice.reducer

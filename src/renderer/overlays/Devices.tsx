@@ -59,6 +59,7 @@ import {
 import DmxTroubleShoot from './DmxTroubleshoot'
 import RemoteControlSection from './RemoteControlSection'
 import McpControlSection from './McpControlSection'
+import LotusLanternConnections from './LotusLanternConnections'
 import Input from 'renderer/base/Input'
 import DraggableNumber from 'renderer/base/DraggableNumber'
 import ToggleSwitch from 'renderer/base/ToggleSwitch'
@@ -90,6 +91,9 @@ export default function Devices({
   const midi = useTypedSelector((state) => state.gui.midi)
   const midiOut = useTypedSelector((state) => state.gui.midiOut)
   const osc = useTypedSelector((state) => state.gui.osc)
+  const lotusLanternEnabled = useTypedSelector(
+    (state) => state.gui.lotusLanternEnabled
+  )
 
   const hasOpenDmx =
     dmx.available.find((device) => device.type === 'OpenDmxUsb') !== undefined
@@ -351,6 +355,11 @@ export default function Devices({
           </SectionHeader>
           <ProDjLinkConnections />
         </ConnectionSection>
+        {lotusLanternEnabled && !hideRemoteControl ? (
+          <ConnectionSection>
+            <LotusLanternConnections />
+          </ConnectionSection>
+        ) : null}
         </div>
         {!hideRemoteControl ? <RemoteControlSection /> : null}
         {!hideRemoteControl ? <McpControlSection /> : null}

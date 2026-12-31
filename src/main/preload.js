@@ -20,7 +20,10 @@ contextBridge.exposeInMainWorld('electron', {
         'open_page_window',
         'reconcile_video_enabled',
         'sync_led_sidebar_menu',
+        'sync_lotus_lantern_menu',
         'sync_autosave_menu',
+        'lotus_bt_choose_device',
+        'lotus_bt_cancel_scan',
         'audio_engine_metrics',
         'diagnostics_event',
         'telemetry_mark',
@@ -56,6 +59,7 @@ contextBridge.exposeInMainWorld('electron', {
         'fixture_library_submit_progress',
         'visualizer_preview_frame',
         'visualizer_preview_demand',
+        'lotus_bt_scan_devices',
       ]
       if (validChannels.includes(channel)) {
         // Deliberately strip event as it includes `sender`

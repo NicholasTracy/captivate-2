@@ -28,8 +28,10 @@ import {
   setConnectionsMenu,
   setStatusLogOpen,
   setLedSidebarEnabled,
+  setLotusLanternEnabled,
   setInteractiveTourActive,
 } from './redux/guiSlice'
+import { startLotusLanternRuntime } from './lotusLantern/runtime'
 import type { Page } from '../shared/pages'
 import type { Lighting3dRealtimeTick } from '../shared/lighting3dPreviewTransport'
 import {
@@ -46,6 +48,7 @@ import {
   send_dispatch_to_main,
   send_control_state,
   send_sync_led_sidebar_menu,
+  send_sync_lotus_lantern_menu,
   send_sync_autosave_menu,
   send_open_page_window,
   send_detached_window_close_prompt_ack,
@@ -237,6 +240,7 @@ const LOCAL_ONLY_ACTION_TYPES = new Set<string>([
   'gui/setAboutOpen',
   'gui/clearAtmosManualTriggers',
   'gui/setLedSidebarEnabled',
+  'gui/setLotusLanternEnabled',
   'reset-state',
   'reset-remote-state',
   'reset-universe',
@@ -582,6 +586,8 @@ ipc_setup({
       }
     } else if (command.type === 'set-led-sidebar-enabled') {
       store.dispatch(setLedSidebarEnabled(command.enabled === true))
+    } else if (command.type === 'set-lotus-lantern-enabled') {
+      store.dispatch(setLotusLanternEnabled(command.enabled === true))
     } else if (command.type === 'open-settings') {
       if (typeof document === 'undefined' || document.hasFocus()) {
         store.dispatch(setSettingsOpen(true))
@@ -841,16 +847,24 @@ ipc_setup({
 
 if (isPrimaryWindow) {
   let lastLedSidebarMenu = store.getState().gui.ledSidebarEnabled
+  let lastLotusLanternMenu = store.getState().gui.lotusLanternEnabled
   store.subscribe(() => {
-    const next = store.getState().gui.ledSidebarEnabled
-    if (next !== lastLedSidebarMenu) {
-      lastLedSidebarMenu = next
-      send_sync_led_sidebar_menu(next)
+    const nextLed = store.getState().gui.ledSidebarEnabled
+    if (nextLed !== lastLedSidebarMenu) {
+      lastLedSidebarMenu = nextLed
+      send_sync_led_sidebar_menu(nextLed)
+    }
+    const nextLotus = store.getState().gui.lotusLanternEnabled
+    if (nextLotus !== lastLotusLanternMenu) {
+      lastLotusLanternMenu = nextLotus
+      send_sync_lotus_lantern_menu(nextLotus)
     }
   })
   queueMicrotask(() => {
     send_sync_led_sidebar_menu(store.getState().gui.ledSidebarEnabled)
+    send_sync_lotus_lantern_menu(store.getState().gui.lotusLanternEnabled)
   })
+  startLotusLanternRuntime()
 }
 
 let realtimeFrameHandle: number | null = null

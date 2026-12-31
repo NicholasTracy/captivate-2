@@ -51,6 +51,16 @@ export default function GroupSelection({ splitIndex }: Props) {
     .flatMap((fixture) => fixture.groups)
     .map((group) => group.trim())
     .filter((group) => group.length > 0)
+  const lotusLanternEnabled = useTypedSelector(
+    (state) => state.gui.lotusLanternEnabled
+  )
+  const lotusGroups =
+    lotusLanternEnabled && (dmx.lotusLantern?.toys.length ?? 0) > 0
+      ? (dmx.lotusLantern?.toys ?? [])
+          .flatMap((toy) => toy.groups)
+          .map((group) => group.trim())
+          .filter((group) => group.length > 0)
+      : []
   const activeGroups = useActiveLightScene(
     (scene) => scene.splitScenes[splitIndex]?.groups ?? {}
   )
@@ -62,6 +72,9 @@ export default function GroupSelection({ splitIndex }: Props) {
   let allAvailableGroups = new Set(availableGroups)
   allAvailableGroups.add(ALL_GROUP_NAME)
   for (const group of ledGroups) {
+    allAvailableGroups.add(group)
+  }
+  for (const group of lotusGroups) {
     allAvailableGroups.add(group)
   }
   if (showVisualizerGroup) {

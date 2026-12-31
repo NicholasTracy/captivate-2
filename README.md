@@ -168,6 +168,7 @@ macOS packaging keeps per-arch natives (koffi, usb/serialport, lipo’d node-gyp
 - [Audio input, beat clock, and music energy](docs/audio-input-sync.md)
 - [Visualizer streaming (RTSP / NDI)](docs/visualizer-streaming.md)
 - [WLED fixtures](docs/wled-fixtures.md)
+- [Lotus Lantern Bluetooth flow toys (Beta)](docs/lotus-lantern.md)
 - [DMX output and movers](docs/dmx-movers.md)
 - [Atmospherics](docs/atmospherics.md)
 - [Show control hub](docs/show-control.md)

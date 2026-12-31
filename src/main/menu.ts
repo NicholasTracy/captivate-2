@@ -38,6 +38,8 @@ export default class MenuBuilder {
   res: MenuResource
   /** Mirrored from renderer: WLED sidebar feature on (`true` = show “Disable…”, off = show “Enable…”). */
   ledSidebarMenuChecked = false
+  /** Mirrored from renderer: experimental Lotus Lantern beta connections. */
+  lotusLanternMenuChecked = false
   autosaveMenuChecked = true
   recentProjects: RecentProjectEntry[] = []
 
@@ -48,6 +50,10 @@ export default class MenuBuilder {
 
   setLedSidebarMenuChecked(checked: boolean) {
     this.ledSidebarMenuChecked = checked
+  }
+
+  setLotusLanternMenuChecked(checked: boolean) {
+    this.lotusLanternMenuChecked = checked
   }
 
   setAutosaveMenuChecked(checked: boolean) {
@@ -353,6 +359,17 @@ export default class MenuBuilder {
             })
           },
         },
+        {
+          label: this.lotusLanternMenuChecked
+            ? 'Disable Lotus Lantern Feature (Beta)'
+            : 'Enable Lotus Lantern Feature (Beta)',
+          click: () => {
+            this.res.ipcCallbacks.send_main_command({
+              type: 'set-lotus-lantern-enabled',
+              enabled: !this.lotusLanternMenuChecked,
+            })
+          },
+        },
         { type: 'separator' },
         {
           label: 'Generate Scenes…',
@@ -541,6 +558,17 @@ export default class MenuBuilder {
               this.res.ipcCallbacks.send_main_command({
                 type: 'set-led-sidebar-enabled',
                 enabled: !this.ledSidebarMenuChecked,
+              })
+            },
+          },
+          {
+            label: this.lotusLanternMenuChecked
+              ? 'Disable Lotus Lantern Feature (Beta)'
+              : 'Enable Lotus Lantern Feature (Beta)',
+            click: () => {
+              this.res.ipcCallbacks.send_main_command({
+                type: 'set-lotus-lantern-enabled',
+                enabled: !this.lotusLanternMenuChecked,
               })
             },
           },

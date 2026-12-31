@@ -43,6 +43,14 @@ export default function GroupIntensityButton() {
         }
       }
     }
+    for (const toy of dmx.lotusLantern?.toys ?? []) {
+      for (const group of toy.groups ?? []) {
+        const trimmed = group.trim()
+        if (trimmed.length > 0 && trimmed.toLowerCase() !== 'all') {
+          names.add(trimmed)
+        }
+      }
+    }
     if (universeHasMovers(dmx.universe, dmx.fixtureTypesByID)) {
       names.add('Movers')
     }
@@ -66,6 +74,7 @@ export default function GroupIntensityButton() {
     dmx.universe,
     dmx.fixtureTypesByID,
     dmx.led.ledFixtures,
+    dmx.lotusLantern,
     splitScenes,
     groupIntensity,
   ])

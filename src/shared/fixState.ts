@@ -27,6 +27,10 @@ import {
 } from 'renderer/redux/deviceState'
 import { DmxState, normalizeLighting3DSettings } from 'renderer/redux/dmxSlice'
 import { initLedState } from 'renderer/redux/ledState'
+import {
+  initLotusLanternState,
+  normalizeLotusLanternState,
+} from './lotusLantern/state'
 import { normalizeAppSettings } from './appSettings'
 import { normalizeGroupIntensityMap } from './groupIntensity'
 import {
@@ -452,6 +456,13 @@ function fixGuiState(gui: CleanReduxState['gui']) {
   _gui.fixtureChannelPreviewOverride = normalizeFixtureChannelPreviewOverride(
     _gui.fixtureChannelPreviewOverride
   )
+
+  if (
+    typeof (_gui as { lotusLanternEnabled?: unknown }).lotusLanternEnabled !==
+    'boolean'
+  ) {
+    ;(_gui as { lotusLanternEnabled: boolean }).lotusLanternEnabled = false
+  }
 }
 
 function fixScenesAuto(auto: AutoScene_t): void {
@@ -1267,6 +1278,11 @@ export function fixDmxState(dmx: DmxState) {
   if (dmx.led === undefined) {
     dmx.led = initLedState()
   }
+
+  const maybeLotus = dmx as DmxState & { lotusLantern?: unknown }
+  maybeLotus.lotusLantern = normalizeLotusLanternState(
+    maybeLotus.lotusLantern ?? initLotusLanternState()
+  )
 }
 
 export function fixDeviceState(deviceState: DeviceState) {

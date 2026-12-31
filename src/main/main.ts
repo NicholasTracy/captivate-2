@@ -48,6 +48,10 @@ import {
   saveDefaultFixtureLibrary,
 } from './fixtureLibraryStorage'
 import './prevent_sleep'
+import {
+  attachLotusLanternBluetooth,
+  registerLotusLanternBluetoothIpc,
+} from './lotusLanternBluetooth'
 import { reportDiagnostic } from './diagnostics'
 import {
   startMainTelemetry,
@@ -669,6 +673,9 @@ function createAppWindow({
     window.setMenu(null)
   }
   telemetryCounter(isMain ? 'window.main' : 'window.detached', 'created')
+  if (isMain) {
+    attachLotusLanternBluetooth(window)
+  }
 
   const baseUrl = resolveHtmlPath('index.html')
   const pageQuery = defaultPage
@@ -1224,6 +1231,17 @@ const createWindow = async () => {
       menuBuilder.buildMenu()
     }
   )
+  ipcMain.on(
+    ipcChannels.sync_lotus_lantern_menu,
+    (_event, enabled: unknown) => {
+      if (typeof enabled !== 'boolean') {
+        return
+      }
+      menuBuilder.setLotusLanternMenuChecked(enabled)
+      menuBuilder.buildMenu()
+    }
+  )
+  registerLotusLanternBluetoothIpc()
   ipcMain.on(ipcChannels.sync_autosave_menu, (_event, enabled: unknown) => {
     if (typeof enabled !== 'boolean') {
       return

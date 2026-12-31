@@ -243,6 +243,10 @@ export function send_sync_led_sidebar_menu(enabled: boolean) {
   ipcRenderer.send(ipc_channels.sync_led_sidebar_menu, enabled)
 }
 
+export function send_sync_lotus_lantern_menu(enabled: boolean) {
+  ipcRenderer.send(ipc_channels.sync_lotus_lantern_menu, enabled)
+}
+
 export function send_sync_autosave_menu(enabled: boolean) {
   ipcRenderer.send(ipc_channels.sync_autosave_menu, enabled)
 }

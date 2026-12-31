@@ -69,6 +69,7 @@ const RESERVED_GROUPS = new Set([
   'All',
   'LEDs',
   'Pixels',
+  'Lotus Lantern',
 ])
 
 const QUADRANT_LABELS = [
