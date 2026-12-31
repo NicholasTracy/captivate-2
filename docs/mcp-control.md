@@ -83,7 +83,7 @@ use this URL. After connecting, the client lists tools and can call them.
 | `set_stage` | Stage units/dimensions, Z-depth, Lighting 3D room |
 | `set_universe_count` | Project universe count, 1..16 |
 | `set_active_universe` | Active patch universe |
-| `assign_dmx_universe` | Assign a USB DMX device to a universe |
+| `assign_dmx_universe` | Assign a USB DMX device to a universe, or pass universe 0 to clear |
 | `set_dmx_device_enabled` | Enable or disable a USB DMX adapter |
 | `set_dmx_usb_widget_protocol` | Force USB Pro / widget framing for an adapter |
 | `set_artnet_route` | Art-Net destination IP for a universe |

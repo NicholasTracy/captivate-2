@@ -1509,6 +1509,8 @@ const scenesSlice = createSlice({
       midiActions.setUniverseCount(state.device, action),
     setDmxDeviceUniverse: (state, action) =>
       midiActions.setDmxDeviceUniverse(state.device, action),
+    clearDmxDeviceUniverse: (state, action) =>
+      midiActions.clearDmxDeviceUniverse(state.device, action),
     setDmxUsbWidgetProtocol: (state, action) =>
       midiActions.setDmxUsbWidgetProtocol(state.device, action),
     setArtNetUniverseRoute: (state, action) =>
@@ -1734,6 +1736,7 @@ export const {
   setOpenDmxRefreshRateHz,
   setUniverseCount,
   setDmxDeviceUniverse,
+  clearDmxDeviceUniverse,
   setDmxUsbWidgetProtocol,
   setArtNetUniverseRoute,
   setSacnEnabled,

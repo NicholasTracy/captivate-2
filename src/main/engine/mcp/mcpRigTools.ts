@@ -482,7 +482,8 @@ export const MCP_RIG_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'assign_dmx_universe',
-    description: 'Assign a USB DMX device to a universe.',
+    description:
+      'Assign a USB DMX device to a universe. Pass universe 0 to clear a stale assignment.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1136,6 +1137,21 @@ export async function executeMcpRigTool(
       const universe = asNumber(args.universe)
       if (!connectionId || universe === null) {
         return errorResult('connectionId and universe are required.')
+      }
+      if (Math.round(universe) === 0) {
+        bridge.dispatch({
+          type: 'scenes/clearDmxDeviceUniverse',
+          payload: { connectionId },
+        })
+        const cleared = await waitFor(
+          bridge,
+          (s) =>
+            s.control.device.connectionSettings.dmxUniverseByDevice[
+              connectionId
+            ] === undefined
+        )
+        if (!cleared) return unchangedResult()
+        return textResult(rigSnapshot(cleared))
       }
       const device = state.gui.dmx.available.find(
         (item) => item.connectionId === connectionId

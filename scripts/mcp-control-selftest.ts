@@ -196,6 +196,11 @@ function createMockShow(): MockShow {
         const fixture = { ...(payload as Fixture) }
         if (!fixture.id) fixture.id = `fx-${state.dmx.universe.length + 1}`
         state.dmx.universe.push(fixture)
+      } else if (type === 'scenes/clearDmxDeviceUniverse') {
+        const p = payload as { connectionId: string }
+        delete state.control.device.connectionSettings.dmxUniverseByDevice[
+          p.connectionId
+        ]
       } else if (type === 'dmx/addFixtureType') {
         const fixtureType = payload as { id: string; name: string }
         if (!state.dmx.fixtureTypes.includes(fixtureType.id)) {
@@ -482,6 +487,36 @@ async function main() {
     assert(
       missingDeviceResult?.isError === true,
       'assign_dmx_universe rejects an unknown device'
+    )
+    mock.state.control.device.connectionSettings.dmxUniverseByDevice['no-device'] = 1
+    const clearedDevice = await request({
+      port,
+      headers: {
+        Authorization: `Bearer ${pin}`,
+        'Mcp-Session-Id': sessionId,
+      },
+      body: {
+        jsonrpc: '2.0',
+        id: 10,
+        method: 'tools/call',
+        params: {
+          name: 'assign_dmx_universe',
+          arguments: { connectionId: 'no-device', universe: 0 },
+        },
+      },
+    })
+    const clearedDeviceResult = (
+      clearedDevice.json as { result?: { isError?: boolean } }
+    ).result
+    assert(
+      clearedDeviceResult?.isError !== true,
+      'assign_dmx_universe can clear a stale assignment'
+    )
+    assert(
+      mock.state.control.device.connectionSettings.dmxUniverseByDevice[
+        'no-device'
+      ] === undefined,
+      'stale DMX assignment was removed'
     )
 
     const added = await request({
