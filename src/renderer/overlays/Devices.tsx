@@ -105,254 +105,256 @@ export default function Devices({
           </Tooltip>
         </Row>
       )}
-      <ConnectionsGrid>
-        <ConnectionSection>
-          <SectionHeader title="DMX" helpAriaLabel="How to set up DMX output">
-            <HelpTitle>How to set up DMX output</HelpTitle>
-            <HelpIntro>
-              Turn on the USB adapters that should send DMX from this computer,
-              then assign each one to a universe.
-            </HelpIntro>
-            <HelpList>
-              <li>
-                To enable or disable an adapter, click it in the list below.
-              </li>
-              <li>
-                Set <strong>Universe Count</strong> to how many universes your
-                show uses (shared with Art-Net routing).
-              </li>
-              <li>
-                Assign each enabled adapter the universe number it should drive.
-              </li>
-              <li>
-                If <strong>Open DMX USB</strong> hardware is present, set its
-                refresh rate when the control appears.
-              </li>
-              <li>
-                If an FTDI adapter is not detected correctly, switch that device
-                to <strong>USB Pro protocol</strong> so output matches Enttec /
-                Euro Light USB Pro framing.
-              </li>
-            </HelpList>
-          </SectionHeader>
-          <SettingRow>
-            <SettingLabel>Universe Count</SettingLabel>
-            <Tooltip title="Total universes available for DMX and Art-Net routing">
-              <div>
-                <DraggableNumber
-                  value={deviceSetup.connectionSettings.universeCount}
-                  min={1}
-                  max={16}
-                  onChange={(newVal) => dispatch(setUniverseCount(newVal))}
-                />
-              </div>
-            </Tooltip>
-          </SettingRow>
-          {dmx.available.map((device) => (
-            <DmxDevice
-              key={device.connectionId}
-              device={device}
-              connected={dmx.connected}
-              connectable={connectable.dmx}
-            />
-          ))}
-          {dmx.available.length === 0 && <NoneFound />}
-          {hasOpenDmx && (
+      <ConnectionsGrid data-tour="tour-show-control">
+        <ConnectionsColumn>
+          <ConnectionSection>
+            <SectionHeader title="DMX" helpAriaLabel="How to set up DMX output">
+              <HelpTitle>How to set up DMX output</HelpTitle>
+              <HelpIntro>
+                Turn on the USB adapters that should send DMX from this computer,
+                then assign each one to a universe.
+              </HelpIntro>
+              <HelpList>
+                <li>
+                  To enable or disable an adapter, click it in the list below.
+                </li>
+                <li>
+                  Set <strong>Universe Count</strong> to how many universes your
+                  show uses (shared with Art-Net routing).
+                </li>
+                <li>
+                  Assign each enabled adapter the universe number it should drive.
+                </li>
+                <li>
+                  If <strong>Open DMX USB</strong> hardware is present, set its
+                  refresh rate when the control appears.
+                </li>
+                <li>
+                  If an FTDI adapter is not detected correctly, switch that device
+                  to <strong>USB Pro protocol</strong> so output matches Enttec /
+                  Euro Light USB Pro framing.
+                </li>
+              </HelpList>
+            </SectionHeader>
             <SettingRow>
-              <SettingLabel>Open Dmx Refresh Rate</SettingLabel>
-              <Tooltip title="Open DMX / FTDI refresh. Captivate finishes each BREAK+UART frame (plus settle) before the next. Use ≤25 Hz with wireless DMX; lower further if movers glitch.">
+              <SettingLabel>Universe Count</SettingLabel>
+              <Tooltip title="Total universes available for DMX and Art-Net routing">
                 <div>
                   <DraggableNumber
-                    value={deviceSetup.connectionSettings.openDmxRefreshRateHz}
-                    min={OPEN_DMX_REFRESH_HZ_MIN}
-                    max={OPEN_DMX_REFRESH_HZ_MAX}
-                    onChange={(newVal) =>
-                      dispatch(setOpenDmxRefreshRateHz(newVal))
-                    }
-                    suffix="hz"
+                    value={deviceSetup.connectionSettings.universeCount}
+                    min={1}
+                    max={16}
+                    onChange={(newVal) => dispatch(setUniverseCount(newVal))}
                   />
                 </div>
               </Tooltip>
             </SettingRow>
-          )}
-        </ConnectionSection>
-        <ConnectionSection>
-          <SectionHeader title="Art-Net" helpAriaLabel="How to route Art-Net">
-            <HelpTitle>How to route Art-Net</HelpTitle>
-            <HelpIntro>
-              Send each universe to a destination on your network. Leave an IP
-              blank to turn off output on that universe.
-            </HelpIntro>
-            <HelpList>
-              <li>
-                Enter the destination IP for each universe you want to transmit.
-              </li>
-              <li>
-                Clear the field for a universe you are not using over Art-Net.
-              </li>
-            </HelpList>
-          </SectionHeader>
-          <ArtNetDevices />
-        </ConnectionSection>
-        <ConnectionSection>
-          <SectionHeader title="sACN" helpAriaLabel="How to send sACN">
-            <HelpTitle>How to send sACN</HelpTitle>
-            <HelpIntro>
-              Enable E1.31 output, then choose which universes to send. A blank
-              destination uses the universe multicast address on UDP port 5568.
-            </HelpIntro>
-            <HelpList>
-              <li>Turn on Enable sACN to start sending.</li>
-              <li>
-                Each universe can use its own sACN universe number and an
-                optional unicast address.
-              </li>
-              <li>Clear Send to stop output for that universe.</li>
-            </HelpList>
-          </SectionHeader>
-          <SacnDevices />
-        </ConnectionSection>
-        <div data-tour="tour-show-control" style={{ display: 'contents' }}>
-        <ConnectionSection>
-          <SectionHeader title="MIDI" helpAriaLabel="How to set up MIDI">
-            <HelpTitle>How to set up MIDI</HelpTitle>
-            <HelpIntro>
-              Enable MIDI inputs for control / clock-in, and outputs for CC publish
-              and MIDI clock out. Use the piano icon for input learn and the upload
-              icon for MIDI out assign.
-            </HelpIntro>
-            <HelpList>
-              <li>
-                Click a port under Inputs or Outputs to enable or disable it.
-              </li>
-              <li>
-                Clock in and clock out are mutually exclusive (loop guard).
-              </li>
-            </HelpList>
-          </SectionHeader>
-          <DeviceSubLabel>Inputs</DeviceSubLabel>
-          {midi.available.map((device) => (
-            <MidiDevice
-              key={`in-${device.name}`}
-              device={device}
-              connected={midi.connected}
-              connectable={connectable.midi}
-              direction="in"
+            {dmx.available.map((device) => (
+              <DmxDevice
+                key={device.connectionId}
+                device={device}
+                connected={dmx.connected}
+                connectable={connectable.dmx}
+              />
+            ))}
+            {dmx.available.length === 0 && <NoneFound />}
+            {hasOpenDmx && (
+              <SettingRow>
+                <SettingLabel>Open Dmx Refresh Rate</SettingLabel>
+                <Tooltip title="Open DMX / FTDI refresh. Captivate finishes each BREAK+UART frame (plus settle) before the next. Use ≤25 Hz with wireless DMX; lower further if movers glitch.">
+                  <div>
+                    <DraggableNumber
+                      value={deviceSetup.connectionSettings.openDmxRefreshRateHz}
+                      min={OPEN_DMX_REFRESH_HZ_MIN}
+                      max={OPEN_DMX_REFRESH_HZ_MAX}
+                      onChange={(newVal) =>
+                        dispatch(setOpenDmxRefreshRateHz(newVal))
+                      }
+                      suffix="hz"
+                    />
+                  </div>
+                </Tooltip>
+              </SettingRow>
+            )}
+          </ConnectionSection>
+          <ConnectionSection>
+            <SectionHeader title="MIDI" helpAriaLabel="How to set up MIDI">
+              <HelpTitle>How to set up MIDI</HelpTitle>
+              <HelpIntro>
+                Enable MIDI inputs for control / clock-in, and outputs for CC publish
+                and MIDI clock out. Use the piano icon for input learn and the upload
+                icon for MIDI out assign.
+              </HelpIntro>
+              <HelpList>
+                <li>
+                  Click a port under Inputs or Outputs to enable or disable it.
+                </li>
+                <li>
+                  Clock in and clock out are mutually exclusive (loop guard).
+                </li>
+              </HelpList>
+            </SectionHeader>
+            <DeviceSubLabel>Inputs</DeviceSubLabel>
+            {midi.available.map((device) => (
+              <MidiDevice
+                key={`in-${device.name}`}
+                device={device}
+                connected={midi.connected}
+                connectable={connectable.midi}
+                direction="in"
+              />
+            ))}
+            {midi.available.length === 0 && <NoneFound />}
+            <DeviceSubLabel style={{ marginTop: '0.45rem' }}>Outputs</DeviceSubLabel>
+            {midiOut.available.map((device) => (
+              <MidiDevice
+                key={`out-${device.name}`}
+                device={device}
+                connected={midiOut.connected}
+                connectable={connectable.midiOut ?? []}
+                direction="out"
+              />
+            ))}
+            {midiOut.available.length === 0 && <NoneFound />}
+            <MidiClockBpmControl midiConnected={midi.connected.length > 0} />
+            <MidiClockOutControl midiOutConnected={midiOut.connected.length > 0} />
+          </ConnectionSection>
+          <ConnectionSection>
+            <SectionHeader title="OSC" helpAriaLabel="How to set up OSC">
+              <HelpTitle>How to set up OSC</HelpTitle>
+              <HelpIntro>
+                Listen for Open Sound Control over UDP and/or auto-publish Captivate
+                control-bus values to another host. Mapped input controls use the same
+                learn/action system as MIDI.
+              </HelpIntro>
+              <HelpList>
+                <li>
+                  Turn <strong>Listen for OSC</strong> on to bind the UDP listen port.
+                </li>
+                <li>
+                  Turn <strong>Send OSC</strong> on to auto-publish
+                  <code> /captivate/… </code> at ~30 Hz (changed values only).
+                </li>
+                <li>
+                  Send host/port default to {DEFAULT_OSC_SEND_HOST}:{DEFAULT_OSC_SEND_PORT}.
+                  Sending to the same localhost listen port is blocked (loop guard).
+                </li>
+              </HelpList>
+            </SectionHeader>
+            <OscListenControl
+              enabled={deviceSetup.connectionSettings.oscEnabled === true}
+              port={
+                typeof deviceSetup.connectionSettings.oscPort === 'number'
+                  ? deviceSetup.connectionSettings.oscPort
+                  : DEFAULT_OSC_PORT
+              }
+              listening={osc.listening}
+              error={osc.error}
+              sendEnabled={deviceSetup.connectionSettings.oscSendEnabled === true}
+              sendHost={
+                typeof deviceSetup.connectionSettings.oscSendHost === 'string'
+                  ? deviceSetup.connectionSettings.oscSendHost
+                  : DEFAULT_OSC_SEND_HOST
+              }
+              sendPort={
+                typeof deviceSetup.connectionSettings.oscSendPort === 'number'
+                  ? deviceSetup.connectionSettings.oscSendPort
+                  : DEFAULT_OSC_SEND_PORT
+              }
+              sending={osc.sending === true}
+              sendError={osc.sendError ?? null}
             />
-          ))}
-          {midi.available.length === 0 && <NoneFound />}
-          <DeviceSubLabel style={{ marginTop: '0.85rem' }}>Outputs</DeviceSubLabel>
-          {midiOut.available.map((device) => (
-            <MidiDevice
-              key={`out-${device.name}`}
-              device={device}
-              connected={midiOut.connected}
-              connectable={connectable.midiOut ?? []}
-              direction="out"
-            />
-          ))}
-          {midiOut.available.length === 0 && <NoneFound />}
-          <MidiClockBpmControl midiConnected={midi.connected.length > 0} />
-          <MidiClockOutControl midiOutConnected={midiOut.connected.length > 0} />
-        </ConnectionSection>
-        <ConnectionSection>
-          <SectionHeader title="OSC" helpAriaLabel="How to set up OSC">
-            <HelpTitle>How to set up OSC</HelpTitle>
-            <HelpIntro>
-              Listen for Open Sound Control over UDP and/or auto-publish Captivate
-              control-bus values to another host. Mapped input controls use the same
-              learn/action system as MIDI.
-            </HelpIntro>
-            <HelpList>
-              <li>
-                Turn <strong>Listen for OSC</strong> on to bind the UDP listen port.
-              </li>
-              <li>
-                Turn <strong>Send OSC</strong> on to auto-publish
-                <code> /captivate/… </code> at ~30 Hz (changed values only).
-              </li>
-              <li>
-                Send host/port default to {DEFAULT_OSC_SEND_HOST}:{DEFAULT_OSC_SEND_PORT}.
-                Sending to the same localhost listen port is blocked (loop guard).
-              </li>
-            </HelpList>
-          </SectionHeader>
-          <OscListenControl
-            enabled={deviceSetup.connectionSettings.oscEnabled === true}
-            port={
-              typeof deviceSetup.connectionSettings.oscPort === 'number'
-                ? deviceSetup.connectionSettings.oscPort
-                : DEFAULT_OSC_PORT
-            }
-            listening={osc.listening}
-            error={osc.error}
-            sendEnabled={deviceSetup.connectionSettings.oscSendEnabled === true}
-            sendHost={
-              typeof deviceSetup.connectionSettings.oscSendHost === 'string'
-                ? deviceSetup.connectionSettings.oscSendHost
-                : DEFAULT_OSC_SEND_HOST
-            }
-            sendPort={
-              typeof deviceSetup.connectionSettings.oscSendPort === 'number'
-                ? deviceSetup.connectionSettings.oscSendPort
-                : DEFAULT_OSC_SEND_PORT
-            }
-            sending={osc.sending === true}
-            sendError={osc.sendError ?? null}
-          />
-        </ConnectionSection>
-        <ConnectionSection>
-          <SectionHeader title="Ableton Link" helpAriaLabel="How to use Ableton Link">
-            <HelpTitle>How to use Ableton Link</HelpTitle>
-            <HelpIntro>
-              Sync tempo with Ableton Live and other Link-enabled apps on this
-              computer and the same network. This uses the network, not a MIDI
-              cable.
-            </HelpIntro>
-            <HelpList>
-              <li>
-                Turn Link on to join a shared tempo with compatible apps nearby.
-              </li>
-              <li>
-                When Link is enabled, you can optionally sync master play/stop
-                with the control in this section.
-              </li>
-            </HelpList>
-          </SectionHeader>
-          <AbletonLinkConnections />
-        </ConnectionSection>
-        <ConnectionSection>
-          <SectionHeader title="Pro DJ Link" helpAriaLabel="How to follow CDJs">
-            <HelpTitle>How to follow CDJs</HelpTitle>
-            <HelpIntro>
-              Captivate listens for Pioneer Pro DJ Link on this network and follows
-              the pitched tempo of a CDJ that is actually playing.
-            </HelpIntro>
-            <HelpList>
-              <li>
-                Checked players are eligible. If one of them is playing, tempo and
-                beat phase follow that deck, including the pitch slider.
-              </li>
-              <li>
-                If several checked players are playing, the tempo master wins.
-                Otherwise the deck that sent the latest beat wins.
-              </li>
-              <li>
-                If none of the checked CDJs are playing, tempo coasts at the last
-                CDJ BPM. A mixer metronome is used only when no player is checked.
-              </li>
-              <li>
-                Link role Follow still blocks local tempo, so use Full or Leader
-                if the CDJs should set the clock. This turns off MIDI clock in and
-                audio beat clock.
-              </li>
-            </HelpList>
-          </SectionHeader>
-          <ProDjLinkConnections />
-        </ConnectionSection>
-        </div>
-        {!hideRemoteControl ? <RemoteControlSection /> : null}
-        {!hideRemoteControl ? <McpControlSection /> : null}
+          </ConnectionSection>
+          {!hideRemoteControl ? <RemoteControlSection /> : null}
+        </ConnectionsColumn>
+        <ConnectionsColumn>
+          <ConnectionSection>
+            <SectionHeader title="Art-Net" helpAriaLabel="How to route Art-Net">
+              <HelpTitle>How to route Art-Net</HelpTitle>
+              <HelpIntro>
+                Send each universe to a destination on your network. Leave an IP
+                blank to turn off output on that universe.
+              </HelpIntro>
+              <HelpList>
+                <li>
+                  Enter the destination IP for each universe you want to transmit.
+                </li>
+                <li>
+                  Clear the field for a universe you are not using over Art-Net.
+                </li>
+              </HelpList>
+            </SectionHeader>
+            <ArtNetDevices />
+          </ConnectionSection>
+          <ConnectionSection>
+            <SectionHeader title="sACN" helpAriaLabel="How to send sACN">
+              <HelpTitle>How to send sACN</HelpTitle>
+              <HelpIntro>
+                Enable E1.31 output, then choose which universes to send. A blank
+                destination uses the universe multicast address on UDP port 5568.
+              </HelpIntro>
+              <HelpList>
+                <li>Turn on Enable sACN to start sending.</li>
+                <li>
+                  Each universe can use its own sACN universe number and an
+                  optional unicast address.
+                </li>
+                <li>Clear Send to stop output for that universe.</li>
+              </HelpList>
+            </SectionHeader>
+            <SacnDevices />
+          </ConnectionSection>
+          <ConnectionSection>
+            <SectionHeader title="Ableton Link" helpAriaLabel="How to use Ableton Link">
+              <HelpTitle>How to use Ableton Link</HelpTitle>
+              <HelpIntro>
+                Sync tempo with Ableton Live and other Link-enabled apps on this
+                computer and the same network. This uses the network, not a MIDI
+                cable.
+              </HelpIntro>
+              <HelpList>
+                <li>
+                  Turn Link on to join a shared tempo with compatible apps nearby.
+                </li>
+                <li>
+                  When Link is enabled, you can optionally sync master play/stop
+                  with the control in this section.
+                </li>
+              </HelpList>
+            </SectionHeader>
+            <AbletonLinkConnections />
+          </ConnectionSection>
+          <ConnectionSection>
+            <SectionHeader title="Pro DJ Link" helpAriaLabel="How to follow CDJs">
+              <HelpTitle>How to follow CDJs</HelpTitle>
+              <HelpIntro>
+                Captivate listens for Pioneer Pro DJ Link on this network and follows
+                the pitched tempo of a CDJ that is actually playing.
+              </HelpIntro>
+              <HelpList>
+                <li>
+                  Checked players are eligible. If one of them is playing, tempo and
+                  beat phase follow that deck, including the pitch slider.
+                </li>
+                <li>
+                  If several checked players are playing, the tempo master wins.
+                  Otherwise the deck that sent the latest beat wins.
+                </li>
+                <li>
+                  If none of the checked CDJs are playing, tempo coasts at the last
+                  CDJ BPM. A mixer metronome is used only when no player is checked.
+                </li>
+                <li>
+                  Link role Follow still blocks local tempo, so use Full or Leader
+                  if the CDJs should set the clock. This turns off MIDI clock in and
+                  audio beat clock.
+                </li>
+              </HelpList>
+            </SectionHeader>
+            <ProDjLinkConnections />
+          </ConnectionSection>
+          {!hideRemoteControl ? <McpControlSection /> : null}
+        </ConnectionsColumn>
       </ConnectionsGrid>
       <DmxTroubleShoot />
     </>
@@ -395,7 +397,7 @@ const Modal = styled.div<{ $embedded: boolean }>`
 
 const Row = styled.div`
   display: flex;
-  padding: 1rem 1rem 0;
+  padding: 0.7rem 0.75rem 0;
   align-items: center;
   justify-content: space-between;
 `
@@ -403,11 +405,9 @@ const Row = styled.div`
 const ConnectionsGrid = styled.div`
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-  padding: 1rem;
-  /* Stretch items in each row so left/right neighbors share the same height;
-     rows remain independent (top/bottom can differ). */
-  align-items: stretch;
+  gap: 0.65rem;
+  padding: 0.7rem 0.75rem 0.8rem;
+  align-items: start;
   box-sizing: border-box;
 
   @media (max-width: 52rem) {
@@ -415,16 +415,21 @@ const ConnectionsGrid = styled.div`
   }
 `
 
+const ConnectionsColumn = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-width: 0;
+`
+
 const ConnectionSection = styled.section`
   border: 1px solid ${(p) => p.theme.colors.divider};
   border-radius: 0.45rem;
-  padding: 0.9rem 1rem 1rem;
+  padding: 0.65rem 0.75rem 0.7rem;
   min-width: 0;
-  min-height: 0;
-  height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.28rem;
   box-sizing: border-box;
 `
 
@@ -433,8 +438,8 @@ const SectionHeaderRow = styled.div`
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  margin: 0 0 0.5rem;
-  min-height: 1.75rem;
+  margin: 0 0 0.28rem;
+  min-height: 1.6rem;
 `
 
 const SectionTitle = styled.h2`
@@ -465,7 +470,7 @@ function SectionHeader({
 const SettingRow = styled.div`
   display: flex;
   align-items: center;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.3rem;
 `
 
 const SettingLabel = styled.p`
