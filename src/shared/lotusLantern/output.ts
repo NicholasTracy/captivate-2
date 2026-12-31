@@ -12,6 +12,7 @@ import {
   lotusLanternPowerFrame,
 } from './protocol'
 import {
+  lotusLanternToyAssignedGroup,
   lotusLanternToyMatchesSceneGroups,
   type LotusLanternGroup,
   type LotusLanternState,
@@ -96,13 +97,13 @@ function groupForToy(
   toy: LotusLanternToy,
   groups: readonly LotusLanternGroup[]
 ): LotusLanternGroup | undefined {
-  const primary = toy.groups[0]
-  if (primary === undefined) return groups[0]
+  const assigned = lotusLanternToyAssignedGroup(toy.groups)
   return (
-    groups.find((group) => group.name.toLowerCase() === primary.toLowerCase()) ??
+    groups.find((group) => group.name.toLowerCase() === assigned.toLowerCase()) ??
     groups.find((group) =>
       toy.groups.some((name) => name.toLowerCase() === group.name.toLowerCase())
-    )
+    ) ??
+    groups[0]
   )
 }
 

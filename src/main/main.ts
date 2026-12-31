@@ -1289,6 +1289,12 @@ if (!gotSingleInstanceLock) {
 } else {
   // Must run before whenReady — Chromium GPU switches are otherwise ignored.
   applyGpuAccelerationFlags()
+  // Web Bluetooth is off by default in Electron. Linux also needs the
+  // experimental platform flag before navigator.bluetooth exists.
+  app.commandLine.appendSwitch('enable-web-bluetooth')
+  if (process.platform === 'linux') {
+    app.commandLine.appendSwitch('enable-experimental-web-platform-features')
+  }
 
   app.on('second-instance', () => {
     telemetryCounter('app', 'second_instance')

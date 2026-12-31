@@ -131,7 +131,7 @@ export function onLotusLanternScanDevices(
 export async function requestLotusLanternBluetoothDevice(): Promise<BluetoothDevice> {
   if (!bluetoothAvailable()) {
     throw new Error(
-      'Bluetooth is not available in this window. Use the main Captivate window on a computer with Bluetooth.'
+      'Bluetooth is not available in this window. Lotus Lantern needs Web Bluetooth on the main Captivate window.'
     )
   }
   return navigator.bluetooth.requestDevice({
@@ -160,6 +160,27 @@ export async function reconnectLotusLanternPermittedDevices(
       /* stay disconnected until the user finds/connects again */
     }
   }
+}
+
+/** User-initiated reconnect for a saved toy. Throws if Bluetooth cannot start. */
+export async function connectLotusLanternSavedDevice(
+  deviceId: string
+): Promise<boolean> {
+  if (!bluetoothAvailable()) {
+    throw new Error(
+      'Bluetooth is not available in this window. Lotus Lantern needs Web Bluetooth on the main Captivate window.'
+    )
+  }
+  if (connected.has(deviceId)) return true
+  if (typeof navigator.bluetooth.getDevices === 'function') {
+    const permitted = await navigator.bluetooth.getDevices()
+    const match = permitted.find((device) => device.id === deviceId)
+    if (match !== undefined) {
+      await connectLotusLanternBluetoothDevice(match)
+      return true
+    }
+  }
+  return false
 }
 
 export function lotusLanternScanLooksLikeToy(name: string): boolean {

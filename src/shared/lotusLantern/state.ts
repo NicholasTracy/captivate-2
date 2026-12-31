@@ -44,6 +44,32 @@ export function defaultLotusLanternToyGroups(): string[] {
   return [LOTUS_LANTERN_GROUP_NAME]
 }
 
+/**
+ * Extra group chosen in Connections. Every toy stays in Lotus Lantern, so the
+ * default group is skipped when a more specific assignment is present.
+ */
+export function lotusLanternToyAssignedGroup(
+  groups: readonly string[]
+): string {
+  for (const group of groups) {
+    const name = normalizeFixtureGroupName(group)
+    if (name === null) continue
+    if (name.toLowerCase() !== LOTUS_LANTERN_GROUP_NAME.toLowerCase()) {
+      return name
+    }
+  }
+  return LOTUS_LANTERN_GROUP_NAME
+}
+
+/** Groups stored after a Connections assignment. Default membership is kept. */
+export function lotusLanternToyGroupsForAssignment(groupName: string): string[] {
+  const name = normalizeFixtureGroupName(groupName) ?? LOTUS_LANTERN_GROUP_NAME
+  if (name.toLowerCase() === LOTUS_LANTERN_GROUP_NAME.toLowerCase()) {
+    return defaultLotusLanternToyGroups()
+  }
+  return [LOTUS_LANTERN_GROUP_NAME, name]
+}
+
 export function normalizeLotusLanternToyGroups(groups: unknown): string[] {
   const list = Array.isArray(groups)
     ? groups.filter((value): value is string => typeof value === 'string')
@@ -213,6 +239,32 @@ export function lotusLanternToyMatchesSceneGroups(
 
 export function lotusLanternHasToys(state: LotusLanternState | undefined): boolean {
   return (state?.toys.length ?? 0) > 0
+}
+
+/**
+ * Auto-created splits start as virtual All. A Lotus Lantern split that still
+ * includes All would also drive every DMX fixture, so that pair is treated as
+ * an unfinished dedication.
+ */
+export function lotusLanternAutoSplitNeedsDedication(
+  groups: SceneGroups | undefined
+): boolean {
+  if (groups === undefined) return false
+  const included = Object.entries(groups)
+    .filter(([, includedGroup]) => includedGroup === true)
+    .map(([name]) => name.trim())
+    .filter((name) => name.length > 0)
+  const hasLotus = included.some(
+    (name) => name.toLowerCase() === LOTUS_LANTERN_GROUP_NAME.toLowerCase()
+  )
+  if (!hasLotus) return false
+  const extras = included.filter(
+    (name) =>
+      name.toLowerCase() !== LOTUS_LANTERN_GROUP_NAME.toLowerCase() &&
+      !isAllGroupName(name)
+  )
+  if (extras.length > 0) return false
+  return included.some((name) => isAllGroupName(name))
 }
 
 export function createLotusLanternToy(input: {

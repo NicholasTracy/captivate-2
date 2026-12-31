@@ -16,12 +16,15 @@ import {
 import {
   LOTUS_LANTERN_GROUP_NAME,
   lotusLanternGroupNames,
+  lotusLanternToyAssignedGroup,
+  lotusLanternToyGroupsForAssignment,
 } from '../../shared/lotusLantern/state'
 import type { LotusLanternDiscoveredDevice } from '../../shared/lotusLantern/transport'
 import {
   cancelLotusLanternScan,
   chooseLotusLanternScanDevice,
   connectLotusLanternBluetoothDevice,
+  connectLotusLanternSavedDevice,
   disconnectLotusLanternBluetoothDevice,
   isLotusLanternDeviceConnected,
   lotusLanternScanLooksLikeToy,
@@ -110,6 +113,22 @@ export default function LotusLanternConnections() {
   const connectDiscovered = async (device: LotusLanternDiscoveredDevice) => {
     setError(null)
     chooseLotusLanternScanDevice(device.deviceId)
+  }
+
+  const connectSaved = async (deviceId: string) => {
+    setError(null)
+    try {
+      const connectedNow = await connectLotusLanternSavedDevice(deviceId)
+      if (!connectedNow) {
+        await startFind()
+      }
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Bluetooth connect failed'
+      if (!/cancel/i.test(message)) {
+        setError(message)
+      }
+    }
   }
 
   const toys = lotus?.toys ?? []
@@ -203,12 +222,14 @@ export default function LotusLanternConnections() {
                   select
                   size="small"
                   label="Group"
-                  value={toy.groups[0] ?? LOTUS_LANTERN_GROUP_NAME}
+                  value={lotusLanternToyAssignedGroup(toy.groups)}
                   onChange={(event) =>
                     dispatch(
                       setLotusLanternToyGroups({
                         toyId: toy.id,
-                        groups: [event.target.value],
+                        groups: lotusLanternToyGroupsForAssignment(
+                          event.target.value
+                        ),
                       })
                     )
                   }
@@ -221,7 +242,16 @@ export default function LotusLanternConnections() {
                 </TextField>
                 <Row>
                   {!live && (
-                    <Hint>Use Find toys to connect this saved device again.</Hint>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      onClick={() => void connectSaved(toy.deviceId)}
+                    >
+                      Connect
+                    </Button>
+                  )}
+                  {!live && (
+                    <Hint>Use Find toys if this saved device is not listed yet.</Hint>
                   )}
                   {live && (
                     <Button
@@ -318,6 +348,19 @@ export default function LotusLanternConnections() {
             ? ''
             : String(selectedGroupState.patternId)
         }
+        InputLabelProps={{ shrink: true }}
+        SelectProps={{
+          displayEmpty: true,
+          renderValue: (selected) => {
+            const value = String(selected ?? '')
+            if (value === '') return 'Scene color / brightness'
+            return (
+              LOTUS_LANTERN_PATTERNS.find(
+                (pattern) => String(pattern.id) === value
+              )?.name ?? 'Scene color / brightness'
+            )
+          },
+        }}
         onChange={(event) => {
           const raw = event.target.value
           dispatch(

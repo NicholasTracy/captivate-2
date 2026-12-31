@@ -21,7 +21,10 @@ import { normalizeChaseOptions } from '../../shared/chase'
 import { normalizeColorOrganOptions } from '../../shared/colorOrgan'
 import { isDedicatedGroupSplit } from '../scenes/splitUiVisibility'
 import { isObsoleteLaserGroupName } from '../../shared/fixtureGroups'
-import { LOTUS_LANTERN_GROUP_NAME } from '../../shared/lotusLantern/state'
+import {
+  LOTUS_LANTERN_GROUP_NAME,
+  lotusLanternAutoSplitNeedsDedication,
+} from '../../shared/lotusLantern/state'
 
 type AutoManagedGroupState = {
   group: string
@@ -208,6 +211,26 @@ export default function AutoManagedSplitSync() {
         }
 
         if (splitIndex < 0 && groupState.autoCreate !== false) {
+          dispatch(
+            ensureSplitSceneForGroup({
+              group: groupState.group,
+              defaultParams:
+                groupState.defaultParams === undefined
+                  ? undefined
+                  : { ...groupState.defaultParams },
+              removeParams: groupState.removeParams,
+            })
+          )
+          didMutate = true
+          break
+        }
+        if (
+          groupState.group === LOTUS_LANTERN_GROUP_NAME &&
+          splitIndex >= 0 &&
+          lotusLanternAutoSplitNeedsDedication(
+            scene.splitScenes[splitIndex]?.groups
+          )
+        ) {
           dispatch(
             ensureSplitSceneForGroup({
               group: groupState.group,

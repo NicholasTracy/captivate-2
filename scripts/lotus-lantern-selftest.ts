@@ -18,6 +18,9 @@ import {
   createLotusLanternToy,
   initLotusLanternState,
   LOTUS_LANTERN_GROUP_NAME,
+  lotusLanternAutoSplitNeedsDedication,
+  lotusLanternToyAssignedGroup,
+  lotusLanternToyGroupsForAssignment,
   lotusLanternToyMatchesSceneGroups,
   normalizeLotusLanternState,
 } from '../src/shared/lotusLantern/state'
@@ -131,6 +134,31 @@ function testGroupingAndMatching() {
     }),
     'other group stays independent'
   )
+  assert(
+    lotusLanternToyAssignedGroup(state.toys[0]!.groups) === 'Left Poi',
+    'Connections assignment shows the extra group, not the default'
+  )
+  assert(
+    lotusLanternToyAssignedGroup(state.toys[1]!.groups) === 'Right Poi',
+    'default Lotus Lantern membership does not hide Right Poi'
+  )
+  assert(
+    lotusLanternToyGroupsForAssignment('Left Poi').includes('Left Poi'),
+    'assignment keeps the extra group'
+  )
+  assert(
+    lotusLanternAutoSplitNeedsDedication({
+      All: true,
+      [LOTUS_LANTERN_GROUP_NAME]: true,
+    }),
+    'auto split that still includes All needs dedication'
+  )
+  assert(
+    !lotusLanternAutoSplitNeedsDedication({
+      [LOTUS_LANTERN_GROUP_NAME]: true,
+    }),
+    'dedicated Lotus Lantern split is already isolated'
+  )
 }
 
 function split(groups: SplitScene_t['groups']): SplitScene_t {
@@ -197,6 +225,30 @@ function testSplitOutputIgnoresLocation() {
   assert(output!.brightness === 50, 'brightness comes from assigned split only')
   assert(output!.blue > output!.red, 'hue 0.66 is blue-ish, not All-split red')
   assert(output!.patternId === null, 'scene color mode by default')
+
+  const grouped = normalizeLotusLanternState({
+    toys: [
+      {
+        id: 'a',
+        deviceId: 'dev-a',
+        name: 'ELK-A',
+        groups: lotusLanternToyGroupsForAssignment('Left Poi'),
+      },
+    ],
+    groups: [
+      { name: LOTUS_LANTERN_GROUP_NAME, patternId: null, patternSpeed: 50 },
+      { name: 'Left Poi', patternId: 3, patternSpeed: 20 },
+    ],
+  })
+  const groupedOutput = computeLotusLanternOutputs({
+    state: grouped,
+    splitScenes,
+    splitStates,
+    master: 1,
+    blackout: false,
+  })[0]!
+  assert(groupedOutput.patternId === 3, 'assigned extra group supplies the pattern')
+  assert(groupedOutput.patternSpeed === 20, 'assigned extra group supplies pattern speed')
 
   const dark = computeLotusLanternOutputs({
     state,

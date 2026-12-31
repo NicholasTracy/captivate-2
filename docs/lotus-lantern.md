@@ -10,11 +10,13 @@ Captivate 2 can drive **Lotus Lantern** Bluetooth LED flow toys as an experiment
 
 The flag is stored with the project GUI profile. Saved toys stay in the project; Bluetooth connections themselves are live and must be restored on the show computer.
 
+Captivate turns on Electron Web Bluetooth for the main window. Linux also needs BlueZ and Chromium's experimental Web Bluetooth support. If Connections says Bluetooth is not available, the window is not exposing that API.
+
 ## Find, connect, and group
 
 - **Find toys** scans nearby Bluetooth devices. Names that look like Lotus Lantern / ELK / XSL controllers are shown first. **Show all nearby Bluetooth devices** lists everything if a toy advertises an unexpected name.
-- **Connect** pairs the selected advertisement and adds it as a fixture.
-- Each toy belongs to the **Lotus Lantern** group by default. Create extra groups (for example Left Poi / Right Poi) and assign toys to them.
+- **Connect** pairs the selected advertisement and adds it as a fixture. A saved toy that is not live also shows **Connect**, which restores a previously permitted device or starts Find again.
+- Each toy belongs to the **Lotus Lantern** group by default. Create extra groups (for example Left Poi / Right Poi) and assign toys to them. The toy card keeps that assignment visible; the toy also stays in Lotus Lantern so the dedicated split can still reach it.
 - **Synchronize group** resends the current color, brightness, or pattern to every connected toy in that group.
 
 Toys do not appear on Universe placement, Lighting 3D, or location / Z pads.
@@ -28,7 +30,7 @@ Assign the toy group on a light-scene split, the same way other fixture groups a
 
 Location, stage-map mix, and the virtual **All** group do not drive these toys. If no assigned split matches, the toys go dark.
 
-A dedicated **Lotus Lantern** split is created while the feature is on and at least one toy is saved.
+A dedicated **Lotus Lantern** split is created while the feature is on and at least one toy is saved. That split targets the Lotus Lantern group only, so changing its color or brightness does not also drive every DMX fixture through virtual All.
 
 ## Patterns
 
