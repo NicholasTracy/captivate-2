@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.3
+
+### Features
+
+- MCP show control: Captivate can run a localhost MCP server so AI tools read show status, drive scenes, one-shots, Performance, mixer, blackout, and transport, and patch fixtures, universes, stage, and DMX routing. Enable it in Connections. It uses the same show PIN as LAN remote control.
+
 ## 1.3.2
 
 ### Features

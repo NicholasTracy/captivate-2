@@ -58,6 +58,7 @@ import {
 } from '../../shared/osc'
 import DmxTroubleShoot from './DmxTroubleshoot'
 import RemoteControlSection from './RemoteControlSection'
+import McpControlSection from './McpControlSection'
 import Input from 'renderer/base/Input'
 import DraggableNumber from 'renderer/base/DraggableNumber'
 import ToggleSwitch from 'renderer/base/ToggleSwitch'
@@ -352,6 +353,7 @@ export default function Devices({
         </ConnectionSection>
         </div>
         {!hideRemoteControl ? <RemoteControlSection /> : null}
+        {!hideRemoteControl ? <McpControlSection /> : null}
       </ConnectionsGrid>
       <DmxTroubleShoot />
     </>

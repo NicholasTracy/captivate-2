@@ -132,6 +132,8 @@ contextBridge.exposeInMainWorld('electron', {
         'remote_control_get_status',
         'remote_control_apply_settings',
         'remote_control_regenerate_pin',
+        'mcp_control_get_status',
+        'mcp_control_apply_settings',
         'submit_fixture_to_community_library',
       ]
       if (validChannels.includes(channel)) {

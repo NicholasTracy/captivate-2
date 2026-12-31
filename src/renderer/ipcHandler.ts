@@ -554,6 +554,16 @@ export async function remoteControlRegeneratePin() {
   return ipcRenderer.invoke(ipc_channels.remote_control_regenerate_pin)
 }
 
+export async function mcpControlGetStatus() {
+  return ipcRenderer.invoke(ipc_channels.mcp_control_get_status)
+}
+
+export async function mcpControlApplySettings(
+  settings: import('../shared/mcpControl').McpControlSettings
+) {
+  return ipcRenderer.invoke(ipc_channels.mcp_control_apply_settings, settings)
+}
+
 export async function heliosScanDevices() {
   return ipcRenderer.invoke(ipc_channels.helios_scan) as Promise<
     import('../shared/heliosOutput').HeliosScanResult
