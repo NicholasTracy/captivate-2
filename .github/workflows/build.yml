@@ -103,18 +103,7 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then
             npx electron-builder build --win --publish never --config.directories.output=release/build
           elif [ "$RUNNER_OS" = "macOS" ]; then
-            npx electron-builder build --mac dmg --arm64 --publish never --config.directories.output=release/build
-            npx electron-builder build --mac dmg --x64 --publish never --config.directories.output=release/build
-            app_arm="release/build/mac-arm64/Captivate 2.app"
-            app_x64="release/build/mac/Captivate 2.app"
-            if [ -d "$app_arm" ]; then
-              codesign --verify --deep --strict "$app_arm"
-            fi
-            if [ -d "$app_x64" ]; then
-              codesign --verify --deep --strict "$app_x64"
-            fi
-            echo "macOS DMG artifacts:"
-            ls -la release/build/*-arm64.dmg release/build/*-x64.dmg 2>/dev/null || ls -la release/build/*.dmg
+            bash tools/package-macos-dmg.sh
           else
             npx electron-builder build --linux --publish never --config.directories.output=release/build
           fi
