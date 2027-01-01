@@ -4,7 +4,14 @@
 
 ### Features
 
-- MCP show control: Captivate can run a localhost MCP server so AI tools read show status, drive scenes, one-shots, Performance, mixer, blackout, and transport, and patch fixtures, universes, stage, and DMX routing. Enable it in Connections. It uses the same show PIN as LAN remote control.
+- MCP show control: Captivate can run a localhost MCP server so AI tools read show status, drive scenes, one-shots, Performance, mixer, blackout, and transport, and set up the rig. Rig tools can import fixture types, patch fixtures, assign universes and USB DMX adapters, and clear a stale adapter assignment. Enable it in Connections. It uses the same show PIN as LAN remote control.
+- Lotus Lantern Bluetooth beta: an experimental Extras toggle adds a sidebar page to find, connect, group, and sync Lotus Lantern flow toys. Scene splits send group color and brightness. This has not been tested with real toys.
+- Connections stacks each column at its own panel height. Pro DJ Link sits directly under Ableton Link, and the menu uses one column on a narrow window.
+
+### Fixes
+
+- Lotus Lantern toys stay in their own groups, saved toys can reconnect, and a Lotus Lantern split does not also drive DMX fixtures through virtual All.
+- MCP rig setup reports an error when a write does not land in show state, and it rejects unknown USB DMX devices.
 
 ## 1.3.2
 
