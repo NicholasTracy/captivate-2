@@ -21,6 +21,10 @@ import { normalizeChaseOptions } from '../../shared/chase'
 import { normalizeColorOrganOptions } from '../../shared/colorOrgan'
 import { isDedicatedGroupSplit } from '../scenes/splitUiVisibility'
 import { isObsoleteLaserGroupName } from '../../shared/fixtureGroups'
+import {
+  LOTUS_LANTERN_GROUP_NAME,
+  lotusLanternAutoSplitNeedsDedication,
+} from '../../shared/lotusLantern/state'
 
 type AutoManagedGroupState = {
   group: string
@@ -89,6 +93,14 @@ export default function AutoManagedSplitSync() {
     () => dmx.led.ledFixtures.length > 0,
     [dmx.led.ledFixtures.length]
   )
+  const lotusLanternEnabled = useTypedSelector(
+    (state) => state.gui.lotusLanternEnabled
+  )
+  const hasLotusLanternToys = useMemo(
+    () =>
+      lotusLanternEnabled && (dmx.lotusLantern?.toys.length ?? 0) > 0,
+    [dmx.lotusLantern?.toys.length, lotusLanternEnabled]
+  )
 
   const autoManagedGroupStates = useMemo((): AutoManagedGroupState[] => {
     return [
@@ -126,6 +138,16 @@ export default function AutoManagedSplitSync() {
         removeParams: ['warmWhite', 'amber', 'uv'],
       },
       {
+        group: LOTUS_LANTERN_GROUP_NAME,
+        present: hasLotusLanternToys,
+        defaultParams: {
+          hue: 0.5,
+          saturation: 0.5,
+          brightness: 0.5,
+        },
+        removeParams: ['warmWhite', 'amber', 'uv', 'white'],
+      },
+      {
         group: 'Visualizer',
         present: videoEnabled,
       },
@@ -133,6 +155,7 @@ export default function AutoManagedSplitSync() {
   }, [
     hasAtmospherics,
     hasLedFixtures,
+    hasLotusLanternToys,
     hasMovers,
     videoEnabled,
   ])
@@ -188,6 +211,26 @@ export default function AutoManagedSplitSync() {
         }
 
         if (splitIndex < 0 && groupState.autoCreate !== false) {
+          dispatch(
+            ensureSplitSceneForGroup({
+              group: groupState.group,
+              defaultParams:
+                groupState.defaultParams === undefined
+                  ? undefined
+                  : { ...groupState.defaultParams },
+              removeParams: groupState.removeParams,
+            })
+          )
+          didMutate = true
+          break
+        }
+        if (
+          groupState.group === LOTUS_LANTERN_GROUP_NAME &&
+          splitIndex >= 0 &&
+          lotusLanternAutoSplitNeedsDedication(
+            scene.splitScenes[splitIndex]?.groups
+          )
+        ) {
           dispatch(
             ensureSplitSceneForGroup({
               group: groupState.group,

@@ -243,6 +243,10 @@ export function send_sync_led_sidebar_menu(enabled: boolean) {
   ipcRenderer.send(ipc_channels.sync_led_sidebar_menu, enabled)
 }
 
+export function send_sync_lotus_lantern_menu(enabled: boolean) {
+  ipcRenderer.send(ipc_channels.sync_lotus_lantern_menu, enabled)
+}
+
 export function send_sync_autosave_menu(enabled: boolean) {
   ipcRenderer.send(ipc_channels.sync_autosave_menu, enabled)
 }
@@ -552,6 +556,16 @@ export async function remoteControlApplySettings(
 
 export async function remoteControlRegeneratePin() {
   return ipcRenderer.invoke(ipc_channels.remote_control_regenerate_pin)
+}
+
+export async function mcpControlGetStatus() {
+  return ipcRenderer.invoke(ipc_channels.mcp_control_get_status)
+}
+
+export async function mcpControlApplySettings(
+  settings: import('../shared/mcpControl').McpControlSettings
+) {
+  return ipcRenderer.invoke(ipc_channels.mcp_control_apply_settings, settings)
 }
 
 export async function heliosScanDevices() {

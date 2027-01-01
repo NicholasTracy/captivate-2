@@ -32,7 +32,13 @@ export default {
   reconcile_video_enabled: 'reconcile_video_enabled',
   /** Primary renderer → main: sync Extras menu checkbox for LED sidebar visibility. */
   sync_led_sidebar_menu: 'sync_led_sidebar_menu',
+  /** Primary renderer → main: sync Extras menu for the Lotus Lantern beta feature. */
+  sync_lotus_lantern_menu: 'sync_lotus_lantern_menu',
   sync_autosave_menu: 'sync_autosave_menu',
+  /** Main → renderer: Bluetooth devices seen during a Lotus Lantern scan. */
+  lotus_bt_scan_devices: 'lotus_bt_scan_devices',
+  lotus_bt_choose_device: 'lotus_bt_choose_device',
+  lotus_bt_cancel_scan: 'lotus_bt_cancel_scan',
   app_close_prompt: 'app_close_prompt',
   detached_window_close_prompt: 'detached_window_close_prompt',
   detached_window_close_prompt_ack: 'detached_window_close_prompt_ack',
@@ -89,6 +95,8 @@ export default {
   remote_control_get_status: 'remote_control_get_status',
   remote_control_apply_settings: 'remote_control_apply_settings',
   remote_control_regenerate_pin: 'remote_control_regenerate_pin',
+  mcp_control_get_status: 'mcp_control_get_status',
+  mcp_control_apply_settings: 'mcp_control_apply_settings',
   submit_fixture_to_community_library: 'submit_fixture_to_community_library',
   fixture_library_submit_progress: 'fixture_library_submit_progress',
   helios_scan: 'helios_scan',
@@ -179,6 +187,10 @@ interface SetLedSidebarEnabled {
   type: 'set-led-sidebar-enabled'
   enabled: boolean
 }
+interface SetLotusLanternEnabled {
+  type: 'set-lotus-lantern-enabled'
+  enabled: boolean
+}
 interface LoadRecentProject {
   type: 'load-recent-project'
   path: string
@@ -208,6 +220,7 @@ export type MainCommand =
   | NewProject
   | About
   | SetLedSidebarEnabled
+  | SetLotusLanternEnabled
   | LoadRecentProject
   | ClearRecentProjects
   | OpenSettings

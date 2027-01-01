@@ -821,6 +821,12 @@ export const midiActions = {
         state.connectionSettings.universeCount
       )
   },
+  clearDmxDeviceUniverse: (
+    state: DeviceState,
+    { payload }: PayloadAction<{ connectionId: ConnectionId }>
+  ) => {
+    delete state.connectionSettings.dmxUniverseByDevice[payload.connectionId]
+  },
   setDmxUsbWidgetProtocol: (
     state: DeviceState,
     {

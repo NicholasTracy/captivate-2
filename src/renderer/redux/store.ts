@@ -117,12 +117,18 @@ export function mergeProjectSave(
           interactiveTourActive: false,
         }
       : state.gui
-  const loadedGui =
+  const loadedGuiAfterLed =
     loadedGuiRaw !== state.gui &&
     loadedGuiRaw.activePage === 'Led' &&
     loadedGuiRaw.ledSidebarEnabled !== true
       ? { ...loadedGuiRaw, activePage: 'Universe' as const }
       : loadedGuiRaw
+  const loadedGui =
+    loadedGuiAfterLed !== state.gui &&
+    loadedGuiAfterLed.activePage === 'LotusLantern' &&
+    loadedGuiAfterLed.lotusLanternEnabled !== true
+      ? { ...loadedGuiAfterLed, activePage: 'Universe' as const }
+      : loadedGuiAfterLed
   // Always clone before fixDeviceState — reusing control.device mutates Immer-
   // frozen Redux state (e.g. midiClockBpmEnabled) and breaks project load.
   const nextDevice =

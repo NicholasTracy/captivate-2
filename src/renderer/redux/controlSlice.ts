@@ -63,6 +63,10 @@ import {
   type GroupIntensityMap,
 } from '../../shared/groupIntensity'
 import {
+  LOTUS_LANTERN_GROUP_NAME,
+  lotusLanternAutoSplitNeedsDedication,
+} from '../../shared/lotusLantern/state'
+import {
   cellsOverlap,
   clampGridToBank,
   createPerformanceControl,
@@ -189,11 +193,25 @@ function ensureGroupSplitOnScene(
       modulator.splitModulations.push({})
     })
     splitIndex = scene.splitScenes.length - 1
-    scene.splitScenes[splitIndex].groups[trimmed] = true
+    if (trimmed.toLowerCase() === LOTUS_LANTERN_GROUP_NAME.toLowerCase()) {
+      // New splits start as All. Toys stay off All, and this split must not
+      // keep driving every DMX fixture.
+      scene.splitScenes[splitIndex].groups = {
+        [LOTUS_LANTERN_GROUP_NAME]: true,
+      }
+    } else {
+      scene.splitScenes[splitIndex].groups[trimmed] = true
+    }
   }
 
   const split = scene.splitScenes[splitIndex]
   split.groups[trimmed] = true
+  if (
+    trimmed.toLowerCase() === LOTUS_LANTERN_GROUP_NAME.toLowerCase() &&
+    lotusLanternAutoSplitNeedsDedication(split.groups)
+  ) {
+    split.groups = { [LOTUS_LANTERN_GROUP_NAME]: true }
+  }
   if (defaultParams !== undefined) {
     for (const [param, value] of Object.entries(defaultParams)) {
       if (split.baseParams[param] === undefined) {
@@ -1509,6 +1527,8 @@ const scenesSlice = createSlice({
       midiActions.setUniverseCount(state.device, action),
     setDmxDeviceUniverse: (state, action) =>
       midiActions.setDmxDeviceUniverse(state.device, action),
+    clearDmxDeviceUniverse: (state, action) =>
+      midiActions.clearDmxDeviceUniverse(state.device, action),
     setDmxUsbWidgetProtocol: (state, action) =>
       midiActions.setDmxUsbWidgetProtocol(state.device, action),
     setArtNetUniverseRoute: (state, action) =>
@@ -1734,6 +1754,7 @@ export const {
   setOpenDmxRefreshRateHz,
   setUniverseCount,
   setDmxDeviceUniverse,
+  clearDmxDeviceUniverse,
   setDmxUsbWidgetProtocol,
   setArtNetUniverseRoute,
   setSacnEnabled,

@@ -16,6 +16,7 @@ authors tempo in a shared session.
 | Ableton Link + tempo role | Sync | This page |
 | Pro DJ Link (CDJ / DJM BPM) | In | This page |
 | LAN remote UI | In/out | [remote-control.md](remote-control.md) |
+| MCP show control | In/out | [mcp-control.md](mcp-control.md) |
 
 Settings live on `control.device` / `connectionSettings` and save with
 **Serial Device Settings (MIDI & DMX)** in the `.cap` file.
@@ -130,3 +131,4 @@ There is no discrete OSC tick protocol.
 - [OSC input and auto-publish](osc-mapping.md)
 - [Audio input, beat clock, and music energy](audio-input-sync.md)
 - [Remote control (LAN)](remote-control.md)
+- [MCP show control](mcp-control.md)

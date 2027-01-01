@@ -11,3 +11,4 @@ export type Page =
   | 'Streaming'
   | 'Mixer'
   | 'Led'
+  | 'LotusLantern'

@@ -492,6 +492,14 @@ export default function ParamAddButton({ splitIndex }: Props) {
       }
       supportsLedColorChannels = true
     }
+    for (const toy of dmx.lotusLantern?.toys ?? []) {
+      if (
+        (toy.groups ?? []).some((group) => splitGroups[group] === true) ||
+        splitGroups['Lotus Lantern'] === true
+      ) {
+        supportsLedColorChannels = true
+      }
+    }
 
     return {
       supportsMovers,

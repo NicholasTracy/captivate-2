@@ -294,7 +294,8 @@ function isKnownPage(value: Page) {
     value === 'VideoViewport' ||
     value === 'Streaming' ||
     value === 'Mixer' ||
-    value === 'Led'
+    value === 'Led' ||
+    value === 'LotusLantern'
   )
 }
 

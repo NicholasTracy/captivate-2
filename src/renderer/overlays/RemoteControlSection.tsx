@@ -216,10 +216,9 @@ export default function RemoteControlSection() {
 }
 
 const Section = styled.section`
-  grid-column: 1 / -1;
   border: 1px solid ${(p) => p.theme.colors.divider};
   border-radius: 0.45rem;
-  padding: 0.65rem 0.85rem 0.75rem;
+  padding: 0.65rem 0.75rem 0.7rem;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
@@ -246,7 +245,7 @@ const SectionTitle = styled.h2`
 const ControlGrid = styled.div<{ $expanded: boolean }>`
   display: grid;
   grid-template-columns: ${(p) =>
-    p.$expanded ? '1fr 1fr 1fr' : '1fr'};
+    p.$expanded ? 'repeat(auto-fit, minmax(7.25rem, 1fr))' : '1fr'};
   gap: 0.5rem 0.75rem;
   align-items: end;
 `

@@ -66,7 +66,9 @@ export default function StatusBar() {
     dispatch(midiSetIsEditing(false))
     dispatch(midiSetMidiOutLearnMode(!midiOutLearnMode))
   }
-  const canPopOutActivePage = activePage !== 'Atmospherics'
+  // Lotus Lantern Bluetooth is attached to the main window only.
+  const canPopOutActivePage =
+    activePage !== 'Atmospherics' && activePage !== 'LotusLantern'
   const audioModeEnabled = useDeviceSelector(
     (state) =>
       normalizeAudioInputSettings(state.connectionSettings.audioInput).enabled ===

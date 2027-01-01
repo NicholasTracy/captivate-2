@@ -30,6 +30,7 @@ Captivate 2 builds on the original [Captivate](https://github.com/spensbot/capti
 - **Multi-window UI** — detached pages for mixer, 3D lighting preview, and more
 - **Ableton Link** — BPM and phase sync with [supported apps](https://www.ableton.com/en/link/products/)
 - **LAN remote** — optional browser UI for scenes, modulation, and mixer ([docs](docs/remote-control.md))
+- **MCP show control** — local MCP server so AI tools can drive the live show and patch the rig ([docs](docs/mcp-control.md))
 
 Configure fixtures once; scenes stay portable when you add gear or change venues.
 
@@ -57,7 +58,7 @@ More walkthroughs: **[Wiki](https://github.com/NicholasTracy/captivate-2/wiki)**
 
 ## Documentation
 
-**[Wiki](https://github.com/NicholasTracy/captivate-2/wiki)** — setup and how-to guides: DMX, connections, light scenes & splits, modulation, MIDI mapping, mixer, remote control, and troubleshooting.
+**[Wiki](https://github.com/NicholasTracy/captivate-2/wiki)** — setup and how-to guides: DMX, connections, light scenes & splits, modulation, MIDI mapping, mixer, remote control, MCP show control, and troubleshooting.
 
 **[Project files and autosave](docs/PROJECTS.md)** — `.cap` / `.cfx` file pairing, selective loads, autosave behavior, and recovery pitfalls.
 
@@ -163,9 +164,11 @@ macOS packaging keeps per-arch natives (koffi, usb/serialport, lipo’d node-gyp
 - [Audio input and music energy](docs/audio-input.md)
 - [Community fixture library](docs/CAPTIVATE-FIXTURE-LIBRARY.md)
 - [Remote control (LAN)](docs/remote-control.md)
+- [MCP show control](docs/mcp-control.md)
 - [Audio input, beat clock, and music energy](docs/audio-input-sync.md)
 - [Visualizer streaming (RTSP / NDI)](docs/visualizer-streaming.md)
 - [WLED fixtures](docs/wled-fixtures.md)
+- [Lotus Lantern Bluetooth flow toys (Beta)](docs/lotus-lantern.md)
 - [DMX output and movers](docs/dmx-movers.md)
 - [Atmospherics](docs/atmospherics.md)
 - [Show control hub](docs/show-control.md)

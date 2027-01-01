@@ -17,6 +17,7 @@ import {
 import NodeLink from 'node-link'
 import { ipcSetup, IPC_Callbacks } from './ipcHandler'
 import { shutdownRemoteControl } from './remoteControl/remoteControlManager'
+import { shutdownMcpControl } from './mcp/mcpManager'
 import { heliosShutdown } from './laser/heliosSession'
 import { CleanReduxState } from '../../renderer/redux/store'
 import {
@@ -805,6 +806,7 @@ export function start(
     visualizerContainer: visualizerContainer,
     on_reconcile_video_enabled: reconcileVideoEnabled,
     get_control_state_snapshot: () => _controlState,
+    get_realtime_state_snapshot: () => _realtimeState,
     on_new_control_state: (newState) => {
       const prevState = _controlState
       const liveOutputChanged = controlStateAffectsLiveDmxOutput(prevState, newState)
@@ -1148,6 +1150,7 @@ export function stop() {
   _visualizerInputRelayManager.stopAll()
   _projectMBridgeManager.shutdownAll()
   void shutdownRemoteControl()
+  void shutdownMcpControl()
   _ipcCallbacks = null
 }
 

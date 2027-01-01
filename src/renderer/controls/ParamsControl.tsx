@@ -47,6 +47,7 @@ import {
   dmxFixtureMatchesSceneGroups,
   ledFixtureMatchesSceneGroups,
 } from '../../shared/sceneGroups'
+import { lotusLanternToyMatchesSceneGroups } from '../../shared/lotusLantern/state'
 import { visSplitIdx } from '../scenes/splitUiVisibility'
 import { getSplitAuxColorGates, type AuxColorGates } from '../../shared/splitAuxColorGates'
 import {
@@ -251,6 +252,13 @@ export default function ParamsControl({ splitIndex }: Params) {
       }
     }
 
+    for (const toy of dmx.lotusLantern?.toys ?? []) {
+      if (!lotusLanternToyMatchesSceneGroups(toy.groups ?? [], splitGroups)) {
+        continue
+      }
+      supportsLed = true
+    }
+
     return {
       supportsMovers,
       supportsAtmosphere,
@@ -295,6 +303,14 @@ export default function ParamsControl({ splitIndex }: Params) {
     hasMoverFixturesInProject && splitGroups.Movers === true
   const splitIncludesAtmosphereGroup = splitGroups.Atmosphere === true
   const splitIncludesLedGroup = splitGroups.LEDs === true || splitGroups.Pixels === true
+  const splitIncludesLotusGroup = Object.entries(splitGroups).some(
+    ([group, included]) =>
+      included === true &&
+      ((dmx.lotusLantern?.toys ?? []).some((toy) =>
+        toy.groups.some((name) => name.toLowerCase() === group.toLowerCase())
+      ) ||
+        group === 'Lotus Lantern')
+  )
   const visualConfig = useActiveVisualScene((scene) => scene.config)
   const visualSliderAssignments = useMemo(
     () => sumVisSliders(visualConfig),
@@ -434,7 +450,7 @@ export default function ParamsControl({ splitIndex }: Params) {
       splitCapabilities.atmosphereExcludedFromAllSplit &&
       splitCapabilities.supportsAtmosphereLightingChannels)
   const shouldTrimExtendedColorControlsForLedSplit =
-    splitIncludesLedGroup &&
+    (splitIncludesLedGroup || splitIncludesLotusGroup) &&
     splitCapabilities.supportsLed &&
     !splitCapabilities.supportsDmxColorChannels
 
@@ -682,7 +698,7 @@ export default function ParamsControl({ splitIndex }: Params) {
       return
     }
 
-    if (splitIncludesLedGroup && splitCapabilities.supportsLed) {
+    if ((splitIncludesLedGroup || splitIncludesLotusGroup) && splitCapabilities.supportsLed) {
       const hasHueSatBright = hsvOnlyParams.every(
         (param) => baseParams[param as DefaultParam] !== undefined
       )

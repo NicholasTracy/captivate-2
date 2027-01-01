@@ -115,6 +115,8 @@ export interface GuiState {
   fxtrDepthOn: boolean
   /** When true, the left sidebar shows the LED editor page (off by default; Extras menu). */
   ledSidebarEnabled: boolean
+  /** Experimental Lotus Lantern Bluetooth flow-toy connections (Extras menu, beta). */
+  lotusLanternEnabled: boolean
   statusMessages: StatusMessage[]
   statusLogOpen: boolean
   appDialog: AppDialogState | null
@@ -156,6 +158,7 @@ export function initGuiState(): GuiState {
     fixtureChannelPreviewOverride: null,
     fxtrDepthOn: false,
     ledSidebarEnabled: false,
+    lotusLanternEnabled: false,
     statusMessages: [],
     statusLogOpen: false,
     appDialog: null,
@@ -303,6 +306,13 @@ const guiSlice = createSlice({
         state.activePage = 'Universe'
       }
     },
+    setLotusLanternEnabled: (state, { payload }: PayloadAction<boolean>) => {
+      const on = payload === true
+      state.lotusLanternEnabled = on
+      if (!on && state.activePage === 'LotusLantern') {
+        state.activePage = 'Universe'
+      }
+    },
     pushStatusMessage: (
       state,
       {
@@ -418,6 +428,7 @@ export const {
   clearFixtureChannelPreviewOverride,
   setFxtrDepthOn,
   setLedSidebarEnabled,
+  setLotusLanternEnabled,
   pushStatusMessage,
   clearStatusMessages,
   setStatusLogOpen,

@@ -8,6 +8,7 @@ import WbIncandescentIcon from '@mui/icons-material/WbIncandescent'
 import AirIcon from '@mui/icons-material/Air'
 import VisualsIcon from '../images/Thick.png'
 import MixerIcon from '@mui/icons-material/BarChart'
+import SpaIcon from '@mui/icons-material/Spa'
 import TuneIcon from '@mui/icons-material/Tune'
 import FlashOnIcon from '@mui/icons-material/FlashOn'
 import { useDmxSelector, useTypedSelector } from '../redux/store'
@@ -34,6 +35,7 @@ type SidebarAccent =
   | 'visualizer'
   | 'mixer'
   | 'atmos'
+  | 'lotusLantern'
 
 function accentColors(accent: SidebarAccent) {
   switch (accent) {
@@ -91,6 +93,12 @@ function accentColors(accent: SidebarAccent) {
         active: 'linear-gradient(180deg, rgba(190, 210, 255, 0.52), rgba(190, 210, 255, 0.2))',
         border: '#bed2ff',
       }
+    case 'lotusLantern':
+      return {
+        base: 'linear-gradient(180deg, rgba(232, 140, 196, 0.22), rgba(232, 140, 196, 0.08))',
+        active: 'linear-gradient(180deg, rgba(232, 140, 196, 0.58), rgba(232, 140, 196, 0.2))',
+        border: '#e88cc4',
+      }
   }
 }
 
@@ -103,6 +111,9 @@ export default function MenuBar() {
     universeHasMovers(state.dmx.present.universe, state.dmx.present.fixtureTypesByID)
   )
   const ledSidebarEnabled = useTypedSelector((state) => state.gui.ledSidebarEnabled)
+  const lotusLanternEnabled = useTypedSelector(
+    (state) => state.gui.lotusLanternEnabled
+  )
   const dispatch = useDispatch()
 
   const setPage = (newPage: Page) => {
@@ -165,6 +176,15 @@ export default function MenuBar() {
       {ledSidebarEnabled && (
         <MenuItem page="Led" tooltipText="Edit LED strip layouts" accent="led">
           <WbIncandescentIcon fontSize="inherit" />
+        </MenuItem>
+      )}
+      {lotusLanternEnabled && (
+        <MenuItem
+          page="LotusLantern"
+          tooltipText="Lotus Lantern Bluetooth flow toys (Beta)"
+          accent="lotusLantern"
+        >
+          <SpaIcon fontSize="inherit" />
         </MenuItem>
       )}
       <MenuItem

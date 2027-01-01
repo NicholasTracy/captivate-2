@@ -33,3 +33,5 @@ The **Performance** tab shares the host snap-grid bank: unlock **Edit** to add/r
 ## Not available on remote
 
 Visualizer, fixture editor, Lighting 3D, wLED, MIDI learn, keyboard shortcuts, save/load dialogs. Audio **capture** stays on the show computer; remotes see **meters** and can change audio **settings** that sync to the host. MIDI/keyboard mapping on the show computer: [MIDI and keyboard mapping](midi-mapping.md).
+
+AI tools on the show computer can use the local [MCP show control](mcp-control.md) server. That server reuses this PIN.

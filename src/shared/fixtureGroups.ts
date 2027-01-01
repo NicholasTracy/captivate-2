@@ -24,6 +24,7 @@ export const RESERVED_FIXTURE_GROUP_NAMES = new Set([
   'Visualizer',
   'LEDs',
   'Pixels',
+  'Lotus Lantern',
 ])
 
 /** Normalize a user-entered fixture group name; returns null if empty after trim. */

@@ -104,6 +104,14 @@ import {
   regenerateRemotePin,
   setRemoteControlIpcBridge,
 } from './remoteControl/remoteControlManager'
+import type { McpControlSettings } from '../../shared/mcpControl'
+import {
+  applyMcpControlSettings,
+  getMcpControlStatus,
+  initMcpControlManager,
+  notifyMcpPinChanged,
+  setMcpControlIpcBridge,
+} from './mcp/mcpManager'
 
 interface Config {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -125,6 +133,7 @@ interface Config {
   on_open_page_window: (page: Page, options?: OpenPageWindowOptions) => void
   on_audio_engine_metrics: (metrics: AudioEngineMetrics) => void
   get_control_state_snapshot?: () => CleanReduxState | null
+  get_realtime_state_snapshot?: () => RealtimeState | null
   on_visualizer_stream_start: (
     config: VisualizerStreamConfig
   ) => VisualizerStreamState
@@ -1005,14 +1014,41 @@ export function ipcSetup(config: Config) {
             ? o.pin.trim()
             : current.pin,
       }
-      return applyRemoteControlSettings(next)
+      const status = await applyRemoteControlSettings(next)
+      if (next.pin !== current.pin) notifyMcpPinChanged()
+      return status
     }
   )
 
   ipcMain.handle(ipcChannels.remote_control_regenerate_pin, async () => {
     const pin = await regenerateRemotePin()
+    notifyMcpPinChanged()
     return { pin, status: getRemoteControlStatus() }
   })
+
+  ipcMain.handle(ipcChannels.mcp_control_get_status, async () => {
+    return getMcpControlStatus()
+  })
+
+  ipcMain.handle(
+    ipcChannels.mcp_control_apply_settings,
+    async (_event, raw: unknown) => {
+      const o =
+        raw !== null && typeof raw === 'object'
+          ? (raw as Partial<McpControlSettings>)
+          : {}
+      const current = getMcpControlStatus()
+      const next: McpControlSettings = {
+        enabled:
+          typeof o.enabled === 'boolean' ? o.enabled : current.enabled,
+        port:
+          typeof o.port === 'number' && Number.isFinite(o.port)
+            ? o.port
+            : current.port,
+      }
+      return applyMcpControlSettings(next)
+    }
+  )
 
   ipcMain.handle(
     ipcChannels.visualizer_stream_start,
@@ -1254,11 +1290,21 @@ export function ipcSetup(config: Config) {
     getControlState: () => _config.get_control_state_snapshot?.() ?? null,
   })
 
+  setMcpControlIpcBridge({
+    dispatch: (action) =>
+      callbacks.send_dispatch(action as PayloadAction<unknown>),
+    userCommand: (command) => _config.on_user_command(command),
+    getControlState: () => _config.get_control_state_snapshot?.() ?? null,
+    getRealtimeState: () =>
+      _config.get_realtime_state_snapshot?.() ?? null,
+  })
+
   return callbacks
 }
 
 export async function bootstrapRemoteControlIpc(): Promise<void> {
   await initRemoteControlManager()
+  await initMcpControlManager()
 }
 
 export type IPC_Callbacks = ReturnType<typeof ipcSetup>
